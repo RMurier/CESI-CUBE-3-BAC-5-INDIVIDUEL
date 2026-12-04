@@ -491,6 +491,13 @@ jobs:
     needs: [build-and-push, scan-images]
     runs-on: self-hosted
     environment: dev
+    # Un push rapproché d'un autre (develop ou master) lancerait deux `helm upgrade` sur la même
+    # release Helm sans garantie d'ordre sur le runner self-hosted partagé : le commit le plus ancien
+    # pourrait finir après le plus récent et écraser son déploiement silencieusement (voir deploy-prometheus
+    # et les autres jobs infra ci-dessous, qui ont déjà ce garde-fou).
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
@@ -513,6 +520,9 @@ jobs:
     needs: [build-and-push, scan-images]
     runs-on: self-hosted
     environment: uat
+    concurrency:
+      group: deploy-uat
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
@@ -541,6 +551,9 @@ jobs:
     if: github.event_name == 'release'
     runs-on: self-hosted
     environment: production # environnement GitHub protégé : reviewers requis (config manuelle)
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
