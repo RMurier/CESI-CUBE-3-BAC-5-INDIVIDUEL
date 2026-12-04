@@ -22,7 +22,7 @@ public sealed class ChatSchemaUpgradesTests(ChatApiFactory factory) : IClassFixt
         await db.EnsureCreatedAndUpToDateAsync();
         await db.EnsureCreatedAndUpToDateAsync();
 
-        int? length = await db.Database.SqlQueryRaw<int?>("SELECT COL_LENGTH(N'Messages', N'DeletedAt') AS [Value]").SingleAsync();
+        int? length = await db.Database.SqlQueryRaw<int?>("SELECT CAST(COL_LENGTH(N'Messages', N'DeletedAt') AS int) AS [Value]").SingleAsync();
         Assert.NotNull(length);
         Assert.Equal(0, await db.Messages.CountAsync(m => m.DeletedAt != null && m.Id == Guid.Empty));
     }

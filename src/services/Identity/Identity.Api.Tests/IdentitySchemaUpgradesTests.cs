@@ -19,8 +19,8 @@ public sealed class IdentitySchemaUpgradesTests(IdentityApiFactory factory) : IC
         await db.EnsureCreatedAndUpToDateAsync();
         await db.EnsureCreatedAndUpToDateAsync();
 
-        int? isSuspended = await db.Database.SqlQueryRaw<int?>("SELECT COL_LENGTH(N'Users', N'IsSuspended') AS [Value]").SingleAsync();
-        int? suspendedAt = await db.Database.SqlQueryRaw<int?>("SELECT COL_LENGTH(N'Users', N'SuspendedAt') AS [Value]").SingleAsync();
+        int? isSuspended = await db.Database.SqlQueryRaw<int?>("SELECT CAST(COL_LENGTH(N'Users', N'IsSuspended') AS int) AS [Value]").SingleAsync();
+        int? suspendedAt = await db.Database.SqlQueryRaw<int?>("SELECT CAST(COL_LENGTH(N'Users', N'SuspendedAt') AS int) AS [Value]").SingleAsync();
         Assert.NotNull(isSuspended);
         Assert.NotNull(suspendedAt);
         Assert.Equal(0, await db.Users.CountAsync(u => u.IsSuspended && u.Id == Guid.Empty));

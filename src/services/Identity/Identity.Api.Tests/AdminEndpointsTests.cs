@@ -14,7 +14,8 @@ namespace Identity.Api.Tests;
 [Trait("Category", "Integration")]
 public sealed class AdminEndpointsTests(IdentityApiFactory factory) : IClassFixture<IdentityApiFactory>
 {
-    private const string Password = "Sup3r-Secret!";
+    // Généré à chaque exécution : un mot de passe littéral dans le code est signalé (à raison) par GitGuardian.
+    private static readonly string Password = $"Pw-{Guid.NewGuid():N}!";
 
     private sealed record TokenResponse(string AccessToken, string RefreshToken, string[] Roles);
 
