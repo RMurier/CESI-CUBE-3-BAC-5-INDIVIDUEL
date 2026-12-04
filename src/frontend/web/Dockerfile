@@ -27,6 +27,11 @@ FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 
+# L'image node:22-alpine publiée peut être en retard sur les correctifs Alpine (ex. busybox, libcrypto3
+# signalés HIGH par Trivy avec une version corrigée disponible) et le cache GHA peut réutiliser une
+# couche de base plus ancienne : on applique les mises à jour de sécurité des paquets système ici.
+RUN apk upgrade --no-cache
+
 # L'image Next.js "standalone" ne lance que "node server.js" : le CLI npm, yarn et corepack
 # embarqués dans l'image de base node:22-alpine ne servent à rien à l'exécution, et Trivy y
 # détecte régulièrement des CVE HIGH (ex. brace-expansion, pacote, picomatch — dépendances de
