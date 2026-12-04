@@ -7,7 +7,7 @@
 - **Évaluation** : Bloc individuel *Superviser et assurer le développement des applications logicielles* (CESI, INFMAALSIA2V)
 - **Rôle joué** : Lead Developer chez Collector (start-up fictive)
 - **Format de rendu** : Soutenance orale 20 min + 15 min d'échange, devant un public "spécialiste du développement" (pas de vulgarisation)
-- **Échéance cible** : soutenance dans **~1 à 2 mois** à partir du 2026-10-11 (date exacte non fixée — voir [Questions ouvertes](#questions-ouvertes))
+- **Échéance cible** : soutenance en **janvier 2027** (jour exact non fixé — voir [Questions ouvertes](#questions-ouvertes))
 - **Documents sources** (à la racine du repo, ne pas modifier) :
   - `Consignes eval bloc Superviser et Assurer Développment.pdf`
   - `contexte_Collector.pdf`
@@ -159,6 +159,7 @@ POC lui-même**, pas seulement sur le papier (ex: HTTPS/TLS + JWT, ou JWT + scan
 | CORS frontend uat/prod | **Non traité** : seule l'origine dev locale (`http://localhost:3000`, `appsettings.Development.json`) est câblée ; `Cors__FrontendOrigin` du ConfigMap pointe déjà vers le bon domaine par environnement (voir section 4 "Nom de domaine") donc le gap n'est que dans les fichiers `appsettings.Development.json`, pas en K8s | 2026-10-24 | Accepté comme limite connue, pas bloquant pour la soutenance (les 3 environnements K8s ont déjà la bonne valeur via le ConfigMap) |
 | Email transactionnel | **SMTP OVH** (`Smtp__Host/Port/User/Password/From` dans Infisical), `SmtpEmailSender` dans Notification.Api. Email résolu via un nouvel endpoint interne `GET /internal/users/{id}/email` sur Identity.Api (même mécanisme `X-Maintenance-Key` que les endpoints Airflow). Secret absent = retombe sur `LoggingEmailSender` (log uniquement) | 2026-10-24 | SMTP déjà disponible côté hébergeur OVH de l'utilisateur, pas de nouveau fournisseur à intégrer |
 | Confirmation d'email | **Flux événementiel** : `/auth/register` (Identity) émet `EmailConfirmationRequestedEvent` (RabbitMQ) après création du jeton (`ConfirmationToken`, même protocole que `RefreshToken`, hash seul persisté, 48h de validité) ; Notification consomme et envoie le lien vers `GET /auth/confirm-email?token=...` (Identity, réponse HTML directe, pas de redirect frontend). `User.IsEmailConfirmed` mis à jour, mais **rien n'est bloqué** pour un compte non confirmé (pas demandé). Purge quotidienne (`collector_purge_confirmation_tokens`, même pattern que `collector_purge_refresh_tokens`) | 2026-10-24 | Mêmes patterns que l'existant (RefreshToken, OrderPaidEvent/Consumer, DAG Airflow) plutôt que d'introduire un nouveau mécanisme |
+| Convention de commits | **Conventional Commits en français, avec un scope** (`fix(airflow): …`, `feat(catalog): …`) | 2026-12-04 | Déjà la pratique observée dans l'historique ; formalisée dans `AGENTS.md` pour que les agents la suivent |
 
 ---
 
@@ -559,7 +560,7 @@ d'intégration xUnit/Testcontainers restent un 3ᵉ type à activer une fois ce 
 - Pas de secret en clair dans le repo (ni `.env` commité) — tout via Infisical.
 - 1 **instance SQL Server dédiée par service** (pas d'instance partagée) — pas d'accès direct
   cross-service à la base d'un autre service (passer par son API ou par un événement RabbitMQ).
-- Conventions de commit et de nommage de branches à définir (voir questions ouvertes).
+- Commits en Conventional Commits français avec scope (section 4) ; branches `develop`/`master` + release (section 4).
 - Chaque service doit être démontrable/déployable indépendamment (image Docker + manifeste K8s dédié).
 - Documenter chaque expérimentation technologique (protocole, environnement, résultats) au fil de
   l'eau plutôt qu'a posteriori — c'est noté explicitement (critère grille #1).
@@ -598,21 +599,18 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
       diagnostiqué et corrigé le 2026-10-24 (voir section 13).
 - [x] **Fournisseur d'envoi d'email** (notifications) : **SMTP OVH**, voir section 4 "Email transactionnel".
 - [x] **Outil de test de charge** : **k6** retenu (scénario `load-tests/catalog-read.js`, seuils p95 < 500 ms / erreurs < 1 %, voir `load-tests/README.md`).
-- [ ] **Convention de commits** : Conventional Commits ou libre ? (la stratégie de branches
-      elle-même est tranchée, voir section 4 — `develop`→dev, `master`→uat, release→prod).
-- [ ] **Repo GitHub public ou privé** ? Impacte la visibilité pour le jury et l'accessibilité GHCR.
+- [x] **Convention de commits** : Conventional Commits en français avec scope, voir section 4.
+- [x] **Repo GitHub public ou privé** : **public** (constaté le 2026-12-04), accessible au jury.
 - [ ] **Clés Infisical à renseigner** avant le premier déploiement réel — uniquement des secrets
       **applicatifs** (liste complète dans `infra/helm/collector/README.md`) : `Jwt__SigningKey`,
       5× `ConnectionStrings__<service>`, 5× `MSSQL_SA_PASSWORD__<service>` (un mot de passe
       **distinct par service**, pas une valeur partagée), `RabbitMq__UserName`/`Password`.
       `KUBE_CONFIG_B64` n'est plus dans Infisical (voir section 4, décision "Séparation des
       secrets") : c'est un secret de **repo** GitHub désormais.
-- [ ] **Validation réelle des Dockerfiles** : toujours non testée — le CLI `docker` est présent sur
-      l'hôte Windows mais l'**intégration WSL de Docker Desktop n'est pas activée** pour cette
-      distro (`Settings → Resources → WSL Integration`, à faire manuellement). Une fois activée,
-      builder/tester avec `docker build -f src/services/.../Dockerfile .` depuis la racine du repo
-      **et** relancer `dotnet test` pour débloquer les tests d'intégration Testcontainers (voir
-      section 10).
+- [x] **Validation réelle des Dockerfiles** : les 6 images sont buildées, scannées (Trivy) et
+      déployées par la CI (run vert du 2026-12-04 sur `develop`). Reste manuel : activer
+      l'**intégration WSL de Docker Desktop** (`Settings → Resources → WSL Integration`) pour lancer
+      `docker build` et les tests d'intégration Testcontainers en local.
 
 ### Priorité basse / à affiner en cours de route
 - [ ] Formation équipe (phase 1.1.3) : quelle action de formation concrète proposer (ex: formation
@@ -625,7 +623,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
       Next.js avec garde de rôle ?
 - [ ] Gestion i18n/accessibilité (exigence transverse du contexte) : ampleur à prévoir pour la V1 du
       POC (support multi-langue réel vs structure prête pour l'étendre) ?
-- [ ] Date de soutenance exacte dès qu'elle est connue, pour affiner le planning des 3 phases.
+- [ ] Jour exact de la soutenance (janvier 2027), pour affiner le planning des 3 phases.
 
 ---
 
@@ -756,6 +754,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2026-10-20 | Suite de la feuille de route. **Commission réellement prélevée** (exigence utilisateur, même en démo) : passage de Stripe Checkout simple à **Stripe Connect Express** (destination charge + `application_fee_amount`), commission figée dans `Order`, onboarding vendeur, vendeur sans compte actif refusé. **Airflow** : l'utilisateur a déjà deux instances (`/opt/airflow-dev`, `/opt/airflow-prod` sur le même VPS) alimentées par les dépôts `omnia-airflow` / `porty-airflow` : DAGs refaits selon leur convention (`collector_config.py`, un fichier par DAG, id = nom de fichier, fichiers à plat préfixés), dev **et** uat sur l'instance dev par `expand`, endpoints `/internal/*` protégés par clé, déploiement par `deploy-dags.sh` (n'écrit et ne supprime que `collector_*`). **Erreur corrigée** : un premier constat (« les workflows omnia/porty effacent des fichiers d'autres projets ») venait de clones locaux périmés — les dépôts distants étaient déjà corrigés ; rien n'a été poussé dans ces dépôts. **Monitoring** : charts séparés `infra/prometheus`, `infra/grafana`, `infra/kube-state-metrics`, `infra/headlamp`, mot de passe Grafana dans Infisical, redémarrage automatique des pods sur changement de config ; déploiements monitoring et Airflow **en parallèle** de deploy-dev/uat/prod avec les mêmes conditions. **Scalabilité visible** : dashboard Grafana « Scalabilité » (charge k6, CPU rapporté au request vs seuil HPA, réplicas demandés/prêts, pods par état), Headlamp en lecture seule, interface locale de test de charge multi-environnements avec envoi des métriques k6 à Prometheus. Routes Traefik (HTTPS + redirection HTTP) pour Grafana et Headlamp. Rien n'est commité ni poussé dans ce dépôt ; aucun de ces éléments n'a été exécuté sur le cluster. |
 
 ---
+| 2026-12-04 | BMAD Method v7 installé (agents dans `.claude/skills`, config `_bmad/`, orchestrateur bmad-loop) ; `AGENTS.md` créé et importé par `CLAUDE.md`. Fins de ligne LF imposées par `.gitattributes` (dépôt renormalisé). Dependabot : seules les montées patch/mineures retenues (#33), majeures écartées (Stripe.net 53, .NET 11, Node 26, TypeScript 7, ESLint 10, Jest 30). Sonar exclut l'outillage BMAD ; image frontend durcie par `apk upgrade` (Trivy). Soutenance fixée en janvier 2027. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*
