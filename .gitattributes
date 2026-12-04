@@ -1,0 +1,8 @@
+# Fins de ligne LF partout : des fichiers basculés en CRLF ont déjà cassé deploy-dags.sh et ingressroute.yaml.
+* text=auto eol=lf
+
+*.pdf  binary
+*.xlsx binary
+*.ico  binary
+*.png  binary
+*.jpg  binary
