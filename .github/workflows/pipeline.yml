@@ -232,7 +232,7 @@ jobs:
           /d:sonar.cs.vstest.reportsPaths="**/*.trx"
           /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
           /d:sonar.javascript.lcov.reportPaths="src/frontend/web/coverage/lcov.info"
-          /d:sonar.exclusions="**/node_modules/**,**/.next/**,**/coverage/**"
+          /d:sonar.exclusions="**/node_modules/**,**/.next/**,**/coverage/**,.claude/**,_bmad/**,.bmad-loop/**"
           /d:sonar.issue.ignore.multicriteria="e1"
           /d:sonar.issue.ignore.multicriteria.e1.ruleKey="css:S4662"
           /d:sonar.issue.ignore.multicriteria.e1.resourceKey="**/globals.css"
