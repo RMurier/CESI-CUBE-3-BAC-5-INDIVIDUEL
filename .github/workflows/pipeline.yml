@@ -97,8 +97,11 @@ jobs:
               - 'src/Directory.Build.props'
               - '.runsettings'
               - 'global.json'
+              # Une PR qui modifie le pipeline doit l'exercer en entier (ex. montée de version des actions).
+              - '.github/workflows/**'
             frontend:
               - 'src/frontend/web/**'
+              - '.github/workflows/**'
 
   test-backend-unit:
     name: Tests backend (.NET) — unitaires
