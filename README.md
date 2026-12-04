@@ -142,7 +142,7 @@ POC lui-même**, pas seulement sur le papier (ex: HTTPS/TLS + JWT, ou JWT + scan
 | Environnements | **3 environnements : dev, uat, prod**, chacun un namespace K8s dédié (`collector-dev`, `collector-uat`, `collector-prod`) | 2026-10-11 | Un seul chart Helm, une valeur par environnement — déployable sans changement de template |
 | Secrets | **Infisical**, synchronisé vers K8s via l'Infisical Secrets Operator | 2026-10-11 | Demandé explicitement par l'utilisateur |
 | Version .NET | **.NET 10 (LTS)** | 2026-10-11 | Dernière LTS disponible à la date du projet |
-| Observabilité (logs) | **Omnia** (outil propriétaire de l'utilisateur, omnia-monitoring.com) | 2026-10-11 | À intégrer — détails d'intégration à préciser (voir questions ouvertes) |
+| Observabilité (logs) | **Omnia** (outil propriétaire de l'utilisateur, omnia-monitoring.com) : exceptions non gérées, connexions, alertes Grafana, et logs `ILogger` >= Warning (file bornée + plafond 60/min, 2026-12-04) | 2026-10-11 | Outil déjà opéré par l'utilisateur ; le plafond évite de rejouer l'incident de flot de logs du 2026-10-24 |
 | Observabilité (métriques) | **Prometheus + Grafana**, en complément d'Omnia si besoin | 2026-10-11 | Standard K8s, dashboards de charge utiles en soutenance |
 | Load testing | **k6** (scénario versionné dans `load-tests/`) | 2026-10-19 | Scriptable en JS, seuils qui font échouer le run (réutilisable en gate), ~50 Mo de RAM ; équivalent accepté par les consignes (« Siege/JMeter ou équivalent ») |
 | Stratégie de branches | **`develop`→dev, `uat`→uat, `master`→prod** (push direct, pas de tags), déploiement prod protégé par l'environnement GitHub "production" (reviewer requis) | 2026-10-14 | Le repo utilise `master` comme branche par défaut (pas `main`) — alignement du pipeline CD sur les branches réelles, schéma tag-based abandonné pour rester simple en solo dev |
@@ -650,7 +650,7 @@ qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline f
 - [x] Prometheus (rétention 2 j, scrape 30 s) — ~200-300 Mo — `infra/prometheus` (chart dédié, config dans `files/prometheus.yml`)
 - [x] Grafana avec dashboards provisionnés (p95, taux d'erreur, req/s, CPU/RAM pods, files RabbitMQ) — ~100-150 Mo — `infra/grafana` (chart dédié, dashboards dans `dashboards/`, mot de passe admin dans Infisical `/monitoring`)
 - [x] `metrics-server` (fourni par k3s) pour l'HPA
-- [ ] Intégration des logs vers Omnia (mécanisme d'ingestion à préciser, voir questions ouvertes)
+- [x] Intégration des logs vers Omnia : `AddOmniaLogging()` (Collector.Observability) transfère les logs `ILogger` >= Warning des 5 services vers `POST /api/log`, via une file bornée (1000) et un plafond de 60 envois/min (`Omnia:LogMinLevel`, `Omnia:MaxLogsPerMinute`) ; les logs jetés sont résumés en un seul log de synthèse
 - [x] **kube-state-metrics** (`infra/kube-state-metrics`), cAdvisor et `remote-write` k6 dans Prometheus -> dashboard Grafana « Scalabilité » (charge k6, CPU/request vs seuil HPA, réplicas demandés/prêts, pods par état, latence p95)
 - [x] **Headlamp** (`infra/headlamp`) : interface Kubernetes en lecture seule pour voir pods, HPA et événements en direct (jeton `view`)
 

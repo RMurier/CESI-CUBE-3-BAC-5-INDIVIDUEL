@@ -20,6 +20,8 @@ builder.Services.AddHttpClient("omnia");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOmniaClient>(sp =>
     new OmniaClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>(), "Identity"));
+// Logs ILogger >= Warning transférés à Omnia (file bornée, plafond par minute).
+builder.AddOmniaLogging();
 
 // Endpoint /metrics sur un port dédié (jamais exposé par Traefik, scrapé par Prometheus via l'IP du pod).
 // Désactivé si Metrics:Port est absent (tests d'intégration : plusieurs hôtes dans le même processus).
