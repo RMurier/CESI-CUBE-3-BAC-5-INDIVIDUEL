@@ -44,6 +44,7 @@ else
     builder.Services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
 }
 builder.Services.AddHostedService<ModerationResultConsumer>();
+builder.Services.AddHostedService<UserSuspendedConsumer>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");
@@ -160,7 +161,7 @@ app.MapGet("/articles", async (Guid? categoryId, CatalogDbContext db) =>
         .ToListAsync());
 
 app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Articles.FindAsync(id) is { } article ? Results.Ok(article) : Results.NotFound());
+    await db.Articles.FindAsync(id) is { Status: not ArticleStatus.Removed } article ? Results.Ok(article) : Results.NotFound());
 
 app.MapPut("/articles/{id:guid}/price", async (
     Guid id,
@@ -188,6 +189,7 @@ app.MapOrderEndpoints();
 app.MapPayoutEndpoints();
 app.MapMaintenanceEndpoints();
 app.MapCategoryEndpoints();
+app.MapAdminArticleEndpoints();
 
 await app.RunAsync();
 

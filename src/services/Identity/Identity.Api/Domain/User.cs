@@ -19,6 +19,11 @@ public sealed class User
     /// Purement informatif pour l'instant : rien ne bloque un compte non confirmé.</summary>
     public bool IsEmailConfirmed { get; set; }
 
+    /// <summary>Compte suspendu par un admin : connexion et renouvellement de jeton refusés.</summary>
+    public bool IsSuspended { get; set; }
+
+    public DateTimeOffset? SuspendedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 
     public IEnumerable<string> Roles()

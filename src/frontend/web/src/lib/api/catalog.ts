@@ -6,6 +6,7 @@ export const ArticleStatus = {
   Published: 1,
   Rejected: 2,
   Sold: 3,
+  Removed: 4,
 } as const;
 
 export type ArticleStatusCode = (typeof ArticleStatus)[keyof typeof ArticleStatus];
@@ -50,6 +51,8 @@ export function articleStatusLabel(status: ArticleStatusCode): string {
       return "Rejeté";
     case ArticleStatus.Sold:
       return "Vendu";
+    case ArticleStatus.Removed:
+      return "Retiré";
     default:
       return "En cours de contrôle";
   }

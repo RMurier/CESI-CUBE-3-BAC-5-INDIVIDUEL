@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Prometheus;
 using Identity.Api.Contracts;
 using System.Security.Claims;
@@ -30,6 +31,7 @@ if (metricsPort is not null)
 }
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminOptions.SectionName));
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddScoped<RefreshTokenService>();
 builder.Services.AddScoped<EmailConfirmationService>();
@@ -123,7 +125,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
 
-app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext db, EmailConfirmationService confirmations, IEventBus eventBus) =>
+app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext db, EmailConfirmationService confirmations, IEventBus eventBus, IOptions<AdminOptions> admins) =>
 {
     if (await db.Users.AnyAsync(u => u.Email == request.Email))
     {
@@ -136,6 +138,7 @@ app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext 
         DisplayName = request.DisplayName,
         PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
     };
+    admins.Value.ApplyTo(user);
 
     db.Users.Add(user);
     await db.SaveChangesAsync();
@@ -156,13 +159,18 @@ app.MapGet("/auth/confirm-email", async (string token, EmailConfirmationService 
         : Results.Content("<!doctype html><title>Lien invalide</title><h1>Lien invalide ou expiré</h1>", "text/html", statusCode: StatusCodes.Status400BadRequest);
 }).AllowAnonymous();
 
-app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOmniaClient omnia) =>
+app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOmniaClient omnia, IOptions<AdminOptions> admins) =>
 {
     var user = await db.Users.SingleOrDefaultAsync(u => u.Email == request.Email);
     if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
     {
         return Results.Unauthorized();
     }
+    if (user.IsSuspended)
+    {
+        return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Compte suspendu par l'administration.");
+    }
+    if (admins.Value.ApplyTo(user)) await db.SaveChangesAsync();
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);
@@ -173,7 +181,7 @@ app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, Jw
 app.MapPost("/auth/refresh", async (RefreshRequest request, JwtTokenService tokenService, RefreshTokenService refreshTokens) =>
 {
     var user = await refreshTokens.ConsumeAsync(request.RefreshToken);
-    if (user is null) return Results.Unauthorized();
+    if (user is null || user.IsSuspended) return Results.Unauthorized();
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);
@@ -243,6 +251,8 @@ app.MapPost("/alerts/grafana", async (System.Text.Json.JsonElement payload, IOmn
 }).AllowAnonymous();
 
 app.MapMaintenanceEndpoints();
+
+app.MapAdminEndpoints();
 
 await app.RunAsync();
 

@@ -26,7 +26,9 @@ public sealed class ModerationResultConsumer(
         var eventBus = scopedServices.GetRequiredService<IEventBus>();
 
         var article = await db.Articles.SingleOrDefaultAsync(a => a.Id == message.ArticleId, cancellationToken);
-        if (article is null)
+        // Seul un article encore en attente prend le verdict : un article retiré entre-temps par un
+        // admin (ou suite à la suspension du vendeur) ne doit pas être remis en ligne.
+        if (article is null || article.Status != ArticleStatus.PendingReview)
         {
             return;
         }
