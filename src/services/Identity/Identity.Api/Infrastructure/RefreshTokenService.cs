@@ -60,7 +60,7 @@ public sealed class RefreshTokenService(IdentityDbContext db, IOptions<JwtOption
         }
     }
 
-    private async Task RevokeAllAsync(Guid userId)
+    public async Task RevokeAllAsync(Guid userId)
     {
         var now = DateTimeOffset.UtcNow;
         var active = await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null).ToListAsync();

@@ -104,6 +104,11 @@ public sealed class StripePaymentGateway : IPaymentGateway
         return link.Url;
     }
 
+    public async Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        await _sessionService.ExpireAsync(sessionId, cancellationToken: cancellationToken);
+    }
+
     public async Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken)
     {
         var account = await _accountService.GetAsync(accountId, cancellationToken: cancellationToken);
@@ -165,6 +170,9 @@ public sealed class DisabledPaymentGateway : IPaymentGateway
 
     public Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();
+
+    // Sans Stripe configuré, aucune session n'a pu être ouverte : rien à fermer.
+    public Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public PaymentWebhookEvent? ParseWebhook(string payload, string? signatureHeader) => null;
 }

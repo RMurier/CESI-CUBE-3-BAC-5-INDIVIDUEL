@@ -46,6 +46,8 @@ else
     builder.Services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
 }
 builder.Services.AddHostedService<ModerationResultConsumer>();
+builder.Services.AddHostedService<UserSuspendedConsumer>();
+builder.Services.AddScoped<PendingOrderCanceller>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");
@@ -115,7 +117,8 @@ app.MapPost("/shops", async (CreateShopRequest request, ClaimsPrincipal principa
 }).RequireAuthorization();
 
 app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Shops.Include(s => s.Articles).SingleOrDefaultAsync(s => s.Id == id)
+    // Les articles retirés (back-office, suspension du vendeur) ne sont plus jamais exposés publiquement.
+    await db.Shops.Include(s => s.Articles.Where(a => a.Status != ArticleStatus.Removed)).SingleOrDefaultAsync(s => s.Id == id)
         is { } shop ? Results.Ok(shop) : Results.NotFound());
 
 // --- Articles ---
@@ -162,7 +165,7 @@ app.MapGet("/articles", async (Guid? categoryId, CatalogDbContext db) =>
         .ToListAsync());
 
 app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Articles.FindAsync(id) is { } article ? Results.Ok(article) : Results.NotFound());
+    await db.Articles.FindAsync(id) is { Status: not ArticleStatus.Removed } article ? Results.Ok(article) : Results.NotFound());
 
 app.MapPut("/articles/{id:guid}/price", async (
     Guid id,
@@ -172,7 +175,7 @@ app.MapPut("/articles/{id:guid}/price", async (
     IEventBus eventBus) =>
 {
     var article = await db.Articles.FindAsync(id);
-    if (article is null) return Results.NotFound();
+    if (article is null or { Status: ArticleStatus.Removed }) return Results.NotFound();
 
     var owner = await db.Shops.Where(sh => sh.Id == article.ShopId).Select(sh => sh.SellerId).SingleAsync();
     if (owner != CurrentUserId(principal)) return Results.Forbid();
@@ -190,6 +193,7 @@ app.MapOrderEndpoints();
 app.MapPayoutEndpoints();
 app.MapMaintenanceEndpoints();
 app.MapCategoryEndpoints();
+app.MapAdminArticleEndpoints();
 
 await app.RunAsync();
 

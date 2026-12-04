@@ -6,3 +6,8 @@ public sealed record EmailConfirmationRequestedEvent(
     string Email,
     string ConfirmationToken,
     DateTimeOffset ExpiresAt);
+
+/// <summary>Publié par Identity quand un admin suspend un compte ; Catalog retire alors les articles en vente de ses boutiques.</summary>
+public sealed record UserSuspendedEvent(
+    Guid UserId,
+    DateTimeOffset SuspendedAt);

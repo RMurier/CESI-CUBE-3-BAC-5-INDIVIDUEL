@@ -6,6 +6,7 @@ describe("articleStatusLabel", () => {
     expect(articleStatusLabel(ArticleStatus.Published)).toBe("En ligne");
     expect(articleStatusLabel(ArticleStatus.Rejected)).toBe("Rejeté");
     expect(articleStatusLabel(ArticleStatus.Sold)).toBe("Vendu");
+    expect(articleStatusLabel(ArticleStatus.Removed)).toBe("Retiré");
   });
 });
 
