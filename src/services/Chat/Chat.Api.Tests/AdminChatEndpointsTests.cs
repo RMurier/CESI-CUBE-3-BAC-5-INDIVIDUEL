@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Chat.Api.Domain;
 using Chat.Api.Infrastructure;
 using Collector.Testing;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -59,5 +62,49 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
         HttpResponseMessage delete = await ClientWithRoles("Buyer", "Seller").DeleteAsync($"/admin/messages/{message.Id}");
 
         Assert.Equal(HttpStatusCode.Forbidden, delete.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_non_admin_cannot_read_the_moderation_feed()
+    {
+        HttpResponseMessage response = await ClientWithRoles("Buyer", "Seller").GetAsync("/admin/messages");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Deleting_a_message_twice_is_idempotent()
+    {
+        ChatMessage message = await SeedMessageAsync($"article-{Guid.NewGuid()}:buyer", "Doublon");
+        HttpClient admin = ClientWithRoles("Admin");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/admin/messages/{message.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/admin/messages/{message.Id}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Connected_participants_receive_the_deletion_live()
+    {
+        string conversationId = $"article-{Guid.NewGuid()}:buyer";
+        ChatMessage message = await SeedMessageAsync(conversationId, "À modérer");
+        TaskCompletionSource<JsonElement> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        string participantToken = TestJwtTokenFactory.IssueToken(Guid.NewGuid(), "Buyer");
+        await using HubConnection connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(factory.Server.BaseAddress, "hubs/chat"), options =>
+            {
+                options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
+                options.Transports = HttpTransportType.LongPolling;
+                options.AccessTokenProvider = () => Task.FromResult<string?>(participantToken);
+            })
+            .Build();
+        connection.On<JsonElement>("MessageDeleted", payload => received.TrySetResult(payload));
+        await connection.StartAsync();
+        await connection.InvokeAsync("JoinConversation", conversationId);
+
+        await ClientWithRoles("Admin").DeleteAsync($"/admin/messages/{message.Id}");
+
+        JsonElement payload = await received.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(message.Id, payload.GetProperty("id").GetGuid());
+        Assert.Equal(ChatMessage.DeletedPlaceholder, payload.GetProperty("content").GetString());
     }
 }

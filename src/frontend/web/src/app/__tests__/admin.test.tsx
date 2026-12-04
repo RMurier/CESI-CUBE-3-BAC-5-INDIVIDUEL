@@ -3,9 +3,11 @@ import AdminPage from "../admin/page";
 import { useAuth } from "@/lib/auth-context";
 import { listCategories } from "@/lib/api/catalog";
 import {
+  deleteMessage,
   listAdminArticles,
   listRecentMessages,
   listUsers,
+  reactivateUser,
   removeArticle,
   suspendUser,
   type AdminArticle,
@@ -60,6 +62,7 @@ const seller: AdminUser = {
 describe("back-office admin", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(window, "confirm").mockReturnValue(true);
     (listCategories as jest.Mock).mockResolvedValue([{ id: "c1", name: "Posters", createdAt: "2026-11-01T10:00:00Z" }]);
     (listAdminArticles as jest.Mock).mockResolvedValue([article]);
     (listUsers as jest.Mock).mockResolvedValue([seller]);
@@ -106,5 +109,42 @@ describe("back-office admin", () => {
     (listCategories as jest.Mock).mockRejectedValue(new Error("Impossible de charger les catégories."));
     render(<AdminPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger les catégories.");
+  });
+
+  it("n'agit pas si l'admin annule la confirmation", async () => {
+    (useAuth as jest.Mock).mockReturnValue(signedInWith(["Admin"]));
+    (window.confirm as jest.Mock).mockReturnValue(false);
+    render(<AdminPage />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Articles" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Retirer l'article Poster dédicacé" }));
+
+    expect(removeArticle).not.toHaveBeenCalled();
+  });
+
+  it("supprime un message depuis l'onglet Chat", async () => {
+    (useAuth as jest.Mock).mockReturnValue(signedInWith(["Admin"]));
+    (listRecentMessages as jest.Mock).mockResolvedValue([
+      { id: "m1", conversationId: "a1:b1", senderId: "u2", content: "Message insultant", sentAt: "2026-12-01T10:00:00Z", deletedAt: null },
+    ]);
+    (deleteMessage as jest.Mock).mockResolvedValue(undefined);
+    render(<AdminPage />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Chat" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Supprimer ce message" }));
+
+    await waitFor(() => expect(deleteMessage).toHaveBeenCalledWith("t", "m1"));
+  });
+
+  it("réactive un compte suspendu", async () => {
+    (useAuth as jest.Mock).mockReturnValue(signedInWith(["Admin"]));
+    (listUsers as jest.Mock).mockResolvedValue([{ ...seller, isSuspended: true }]);
+    (reactivateUser as jest.Mock).mockResolvedValue(seller);
+    render(<AdminPage />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Utilisateurs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Réactiver Vendeur Test" }));
+
+    await waitFor(() => expect(reactivateUser).toHaveBeenCalledWith("t", "seller-1"));
   });
 });

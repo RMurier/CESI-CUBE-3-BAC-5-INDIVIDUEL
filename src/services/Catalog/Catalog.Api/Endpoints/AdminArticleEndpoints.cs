@@ -1,5 +1,6 @@
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
+using Catalog.Api.Payments;
 using Microsoft.EntityFrameworkCore;
 
 namespace Catalog.Api.Endpoints;
@@ -34,7 +35,7 @@ public static class AdminArticleEndpoints
                 .Take(500)
                 .ToListAsync(cancellationToken));
 
-        group.MapPost("/{id:guid}/remove", async (Guid id, CatalogDbContext db, CancellationToken cancellationToken) =>
+        group.MapPost("/{id:guid}/remove", async (Guid id, CatalogDbContext db, PendingOrderCanceller orders, CancellationToken cancellationToken) =>
         {
             Article? article = await db.Articles.FindAsync([id], cancellationToken);
             if (article is null) return Results.NotFound();
@@ -44,6 +45,7 @@ public static class AdminArticleEndpoints
             }
 
             article.Status = ArticleStatus.Removed;
+            await orders.CancelForArticlesAsync([article.Id], cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
             return Results.NoContent();
         });

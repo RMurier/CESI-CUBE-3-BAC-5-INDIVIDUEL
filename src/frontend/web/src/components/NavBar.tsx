@@ -34,7 +34,7 @@ export function NavBar() {
               Notifications
             </Link>
           )}
-          {auth?.roles.includes("Admin") && (
+          {auth?.roles?.includes("Admin") && (
             <Link href="/admin" className="text-zinc-600 hover:text-foreground dark:text-zinc-400">
               Back-office
             </Link>

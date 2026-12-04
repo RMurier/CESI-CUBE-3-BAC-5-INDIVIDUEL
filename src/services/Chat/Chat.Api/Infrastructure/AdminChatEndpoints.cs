@@ -23,11 +23,13 @@ public static class AdminChatEndpoints
         {
             ChatMessage? message = await db.Messages.FindAsync([id], cancellationToken);
             if (message is null) return Results.NotFound();
-            if (message.DeletedAt is not null) return Results.NoContent();
-
-            message.DeletedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
-            // Les participants connectés voient la suppression en direct.
+            if (message.DeletedAt is null)
+            {
+                message.DeletedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            // Diffusé à chaque appel (idempotent côté client) : un nouvel essai rattrape une diffusion
+            // échouée après l'enregistrement. Les clients SignalR de la conversation remplacent le message.
             await hub.Clients.Group(message.ConversationId)
                 .SendAsync("MessageDeleted", new { message.Id, message.ConversationId, Content = ChatMessage.DeletedPlaceholder }, cancellationToken);
             return Results.NoContent();

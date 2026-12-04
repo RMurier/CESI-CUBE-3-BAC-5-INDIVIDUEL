@@ -136,4 +136,123 @@ public sealed class AdminBackOfficeTests(CatalogApiFactory factory) : IClassFixt
 
         Assert.Equal(ArticleStatus.Removed, await StatusOfAsync(article.Id));
     }
+
+    private async Task<Order> SeedPendingOrderAsync(Article article)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        Order order = new()
+        {
+            ArticleId = article.Id, ArticleTitle = article.Title, BuyerId = Guid.NewGuid(), SellerId = Guid.NewGuid(),
+            ItemPrice = article.Price, ShippingCost = article.ShippingCost, CommissionAmount = 0.6m,
+            SellerAccountId = "acct_test", CheckoutSessionId = $"cs_test_{Guid.NewGuid():N}",
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        return order;
+    }
+
+    private async Task<OrderStatus> OrderStatusOfAsync(Guid orderId)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        return await db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => o.Status).SingleAsync();
+    }
+
+    [Fact]
+    public async Task Removing_an_article_cancels_its_pending_order_and_closes_the_payment_session()
+    {
+        Article article = await SeedArticleAsync(ArticleStatus.Published);
+        Order order = await SeedPendingOrderAsync(article);
+
+        await ClientWithRoles("Admin").PostAsync($"/admin/articles/{article.Id}/remove", null);
+
+        Assert.Equal(OrderStatus.Cancelled, await OrderStatusOfAsync(order.Id));
+        Assert.Contains(order.CheckoutSessionId!, factory.Payments.ExpiredSessions);
+    }
+
+    [Fact]
+    public async Task A_payment_completed_after_removal_keeps_the_article_removed()
+    {
+        Article article = await SeedArticleAsync(ArticleStatus.Removed);
+        Order order = await SeedPendingOrderAsync(article);
+        HttpRequestMessage request = new(HttpMethod.Post, "/webhooks/stripe")
+        {
+            Content = JsonContent.Create(new { kind = "Completed", orderId = order.Id, sessionId = order.CheckoutSessionId }),
+        };
+        request.Headers.Add("Stripe-Signature", FakePaymentGateway.ValidSignature);
+
+        HttpResponseMessage webhook = await factory.CreateClient().SendAsync(request);
+
+        Assert.Equal(HttpStatusCode.OK, webhook.StatusCode);
+        Assert.Equal(ArticleStatus.Removed, await StatusOfAsync(article.Id));
+        Assert.Equal(OrderStatus.Paid, await OrderStatusOfAsync(order.Id));
+    }
+
+    [Fact]
+    public async Task Suspending_a_seller_cancels_pending_orders_on_their_articles()
+    {
+        Guid sellerId = Guid.NewGuid();
+        Article article = await SeedArticleAsync(ArticleStatus.Published, sellerId);
+        Order order = await SeedPendingOrderAsync(article);
+        UserSuspendedConsumer consumer = new(
+            Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<UserSuspendedConsumer>.Instance);
+
+        using (IServiceScope scope = factory.Services.CreateScope())
+        {
+            await ConsumerTestHelper.HandleAsync(consumer, new UserSuspendedEvent(sellerId, DateTimeOffset.UtcNow), scope.ServiceProvider);
+        }
+
+        Assert.Equal(OrderStatus.Cancelled, await OrderStatusOfAsync(order.Id));
+    }
+
+    [Fact]
+    public async Task A_removed_article_is_hidden_from_its_public_shop_page()
+    {
+        Guid sellerId = Guid.NewGuid();
+        Article removed = await SeedArticleAsync(ArticleStatus.Removed, sellerId);
+
+        HttpResponseMessage response = await factory.CreateClient().GetAsync($"/shops/{removed.ShopId}");
+
+        string body = await response.Content.ReadAsStringAsync();
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.DoesNotContain(removed.Id.ToString(), body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task The_seller_cannot_reprice_a_removed_article()
+    {
+        Guid sellerId = Guid.NewGuid();
+        Article removed = await SeedArticleAsync(ArticleStatus.Removed, sellerId);
+        HttpClient seller = factory.CreateClient();
+        seller.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", TestJwtTokenFactory.IssueToken(sellerId, "Buyer", "Seller"));
+
+        HttpResponseMessage response = await seller.PutAsJsonAsync($"/articles/{removed.Id}/price", new { NewPrice = 5m });
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.DoesNotContain(factory.EventBus.PublishedOf<PriceChangedEvent>(), e => e.ArticleId == removed.Id);
+    }
+
+    [Fact]
+    public async Task Removing_an_unknown_article_or_category_returns_not_found()
+    {
+        HttpClient admin = ClientWithRoles("Admin");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.PostAsync($"/admin/articles/{Guid.NewGuid()}/remove", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await admin.DeleteAsync($"/categories/{Guid.NewGuid()}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_non_admin_cannot_delete_a_category()
+    {
+        HttpResponseMessage created = await ClientWithRoles("Admin").PostAsJsonAsync("/categories", new { Name = $"Protégée {Guid.NewGuid()}" });
+        Category category = (await created.Content.ReadFromJsonAsync<Category>())!;
+
+        HttpResponseMessage response = await ClientWithRoles("Buyer", "Seller").DeleteAsync($"/categories/{category.Id}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        List<Category>? categories = await factory.CreateClient().GetFromJsonAsync<List<Category>>("/categories");
+        Assert.Contains(categories!, c => c.Id == category.Id);
+    }
 }

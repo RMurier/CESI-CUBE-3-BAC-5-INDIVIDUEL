@@ -125,7 +125,7 @@ app.UseAuthorization();
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
 
-app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext db, EmailConfirmationService confirmations, IEventBus eventBus, IOptions<AdminOptions> admins) =>
+app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext db, EmailConfirmationService confirmations, IEventBus eventBus) =>
 {
     if (await db.Users.AnyAsync(u => u.Email == request.Email))
     {
@@ -138,7 +138,6 @@ app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext 
         DisplayName = request.DisplayName,
         PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
     };
-    admins.Value.ApplyTo(user);
 
     db.Users.Add(user);
     await db.SaveChangesAsync();
@@ -170,7 +169,7 @@ app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, Jw
     {
         return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Compte suspendu par l'administration.");
     }
-    if (admins.Value.ApplyTo(user)) await db.SaveChangesAsync();
+    if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync();
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);
@@ -178,10 +177,11 @@ app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, Jw
     return Results.Ok(new { accessToken = token, refreshToken, roles = user.Roles() });
 }).RequireRateLimiting("auth");
 
-app.MapPost("/auth/refresh", async (RefreshRequest request, JwtTokenService tokenService, RefreshTokenService refreshTokens) =>
+app.MapPost("/auth/refresh", async (RefreshRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOptions<AdminOptions> admins) =>
 {
     var user = await refreshTokens.ConsumeAsync(request.RefreshToken);
     if (user is null || user.IsSuspended) return Results.Unauthorized();
+    if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync();
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);

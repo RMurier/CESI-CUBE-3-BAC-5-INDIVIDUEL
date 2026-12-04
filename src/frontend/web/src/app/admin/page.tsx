@@ -54,7 +54,7 @@ export default function AdminPage() {
   const [tab, setTab] = useState<Tab>("categories");
   const [error, setError] = useState<string | null>(null);
 
-  const isAdmin: boolean = auth?.roles.includes("Admin") ?? false;
+  const isAdmin: boolean = auth?.roles?.includes("Admin") ?? false;
 
   useEffect(() => {
     if (!loading && !auth) router.push("/login");
@@ -126,9 +126,31 @@ export default function AdminPage() {
 
 type Run = (action: (token: string) => Promise<void>) => Promise<void>;
 
+/**
+ * Action destructive d'un panneau : demande confirmation, bloque les doubles clics (une action à la
+ * fois par panneau) et expose l'identifiant en cours pour désactiver le bouton concerné.
+ */
+function usePanelAction(run: Run): { busyId: string | null; act: (id: string, confirmation: string, action: (token: string) => Promise<void>) => Promise<void> } {
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const act = useCallback(
+    async (id: string, confirmation: string, action: (token: string) => Promise<void>): Promise<void> => {
+      if (busyId !== null || !window.confirm(confirmation)) return;
+      setBusyId(id);
+      try {
+        await run(action);
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [busyId, run],
+  );
+  return { busyId, act };
+}
+
 function CategoriesPanel({ run }: { run: Run }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState<string>("");
+  const { busyId, act } = usePanelAction(run);
 
   const reload = useCallback(() => run(async () => setCategories(await listCategories())), [run]);
   useEffect(() => {
@@ -168,8 +190,9 @@ function CategoriesPanel({ run }: { run: Run }) {
             <button
               className={buttonClass}
               aria-label={`Supprimer la catégorie ${c.name}`}
+              disabled={busyId !== null}
               onClick={() =>
-                run(async (token) => {
+                act(c.id, `Supprimer la catégorie « ${c.name} » ?`, async (token) => {
                   await deleteCategory(token, c.id);
                   setCategories(await listCategories());
                 })
@@ -187,14 +210,19 @@ function CategoriesPanel({ run }: { run: Run }) {
 function ArticlesPanel({ run }: { run: Run }) {
   const [articles, setArticles] = useState<AdminArticle[]>([]);
   const [status, setStatus] = useState<AdminArticleStatus | "">("");
+  const { busyId, act } = usePanelAction(run);
 
-  const reload = useCallback(
-    () => run(async (token) => setArticles(await listAdminArticles(token, status || undefined))),
-    [run, status],
-  );
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    // Changer vite de filtre peut faire arriver une ancienne réponse après la nouvelle : on l'ignore.
+    let cancelled: boolean = false;
+    void run(async (token) => {
+      const list: AdminArticle[] = await listAdminArticles(token, status || undefined);
+      if (!cancelled) setArticles(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [run, status]);
 
   return (
     <Section title="Articles">
@@ -235,8 +263,9 @@ function ArticlesPanel({ run }: { run: Run }) {
                   <button
                     className={buttonClass}
                     aria-label={`Retirer l'article ${a.title}`}
+                    disabled={busyId !== null}
                     onClick={() =>
-                      run(async (token) => {
+                      act(a.id, `Retirer « ${a.title} » de la vente ? Une commande en attente sera annulée.`, async (token) => {
                         await removeArticle(token, a.id);
                         setArticles(await listAdminArticles(token, status || undefined));
                       })
@@ -256,6 +285,7 @@ function ArticlesPanel({ run }: { run: Run }) {
 
 function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string }) {
   const [users, setUsers] = useState<AdminUser[]>([]);
+  const { busyId, act } = usePanelAction(run);
 
   const reload = useCallback(() => run(async (token) => setUsers(await listUsers(token))), [run]);
   useEffect(() => {
@@ -263,7 +293,10 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
   }, [reload]);
 
   async function toggle(user: AdminUser): Promise<void> {
-    await run(async (token) => {
+    const confirmation: string = user.isSuspended
+      ? `Réactiver ${user.displayName} ? Ses articles retirés ne sont pas remis en vente.`
+      : `Suspendre ${user.displayName} ? Ses articles en vente seront retirés et ses commandes en attente annulées.`;
+    await act(user.id, confirmation, async (token) => {
       if (user.isSuspended) await reactivateUser(token, user.id);
       else await suspendUser(token, user.id);
       setUsers(await listUsers(token));
@@ -273,7 +306,9 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
   return (
     <Section title="Utilisateurs">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Suspendre un vendeur retire ses articles en vente. Les comptes admin ne peuvent pas être suspendus.
+        Suspendre un compte bloque sa connexion et retire définitivement ses articles en vente : une réactivation ne
+        les remet pas en ligne, le vendeur doit les republier (nouvelle modération). Le compte reste actif jusqu&apos;à
+        15 minutes (durée du jeton d&apos;accès). Les comptes admin ne peuvent pas être suspendus.
       </p>
       <table className="w-full text-left text-sm">
         <thead>
@@ -298,6 +333,7 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
                   <button
                     className={buttonClass}
                     aria-label={`${u.isSuspended ? "Réactiver" : "Suspendre"} ${u.displayName}`}
+                    disabled={busyId !== null}
                     onClick={() => toggle(u)}
                   >
                     {u.isSuspended ? "Réactiver" : "Suspendre"}
@@ -314,6 +350,7 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
 
 function ChatPanel({ run }: { run: Run }) {
   const [messages, setMessages] = useState<AdminChatMessage[]>([]);
+  const { busyId, act } = usePanelAction(run);
 
   const reload = useCallback(() => run(async (token) => setMessages(await listRecentMessages(token))), [run]);
   useEffect(() => {
@@ -335,8 +372,9 @@ function ChatPanel({ run }: { run: Run }) {
               <button
                 className={buttonClass}
                 aria-label="Supprimer ce message"
+                disabled={busyId !== null}
                 onClick={() =>
-                  run(async (token) => {
+                  act(m.id, "Supprimer ce message ? Les participants verront « message supprimé par la modération ».", async (token) => {
                     await deleteMessage(token, m.id);
                     setMessages(await listRecentMessages(token));
                   })

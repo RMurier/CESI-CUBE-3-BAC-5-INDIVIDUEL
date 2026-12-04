@@ -1,5 +1,6 @@
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
+using Catalog.Api.Payments;
 using Collector.Contracts.Events;
 using Collector.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -33,6 +34,8 @@ public sealed class UserSuspendedConsumer(
             select article).ToListAsync(cancellationToken);
 
         foreach (Article article in articles) article.Status = ArticleStatus.Removed;
+        await scopedServices.GetRequiredService<PendingOrderCanceller>()
+            .CancelForArticlesAsync(articles.Select(a => a.Id).ToList(), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
     }
 }

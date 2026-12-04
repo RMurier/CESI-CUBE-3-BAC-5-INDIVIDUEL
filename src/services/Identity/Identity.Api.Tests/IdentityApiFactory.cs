@@ -10,6 +10,9 @@ public sealed class IdentityApiFactory : SqlServerWebApplicationFactory<Program,
     /// <summary>Email déclaré admin par configuration (Admin:Emails) pour les tests du back-office.</summary>
     public const string AdminEmail = "admin-bootstrap@collector.shop";
 
+    /// <summary>Email listé mais jamais confirmé : ne doit pas obtenir le rôle Admin.</summary>
+    public const string UnconfirmedAdminEmail = "admin-non-confirme@collector.shop";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
@@ -19,7 +22,7 @@ public sealed class IdentityApiFactory : SqlServerWebApplicationFactory<Program,
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["RateLimiting:AuthPermitLimit"] = "1000",
-            ["Admin:Emails"] = AdminEmail,
+            ["Admin:Emails"] = $"{AdminEmail};{UnconfirmedAdminEmail}",
         }));
     }
 }

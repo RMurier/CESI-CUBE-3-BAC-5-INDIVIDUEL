@@ -160,6 +160,7 @@ POC lui-même**, pas seulement sur le papier (ex: HTTPS/TLS + JWT, ou JWT + scan
 | Email transactionnel | **SMTP OVH** (`Smtp__Host/Port/User/Password/From` dans Infisical), `SmtpEmailSender` dans Notification.Api. Email résolu via un nouvel endpoint interne `GET /internal/users/{id}/email` sur Identity.Api (même mécanisme `X-Maintenance-Key` que les endpoints Airflow). Secret absent = retombe sur `LoggingEmailSender` (log uniquement) | 2026-10-24 | SMTP déjà disponible côté hébergeur OVH de l'utilisateur, pas de nouveau fournisseur à intégrer |
 | Confirmation d'email | **Flux événementiel** : `/auth/register` (Identity) émet `EmailConfirmationRequestedEvent` (RabbitMQ) après création du jeton (`ConfirmationToken`, même protocole que `RefreshToken`, hash seul persisté, 48h de validité) ; Notification consomme et envoie le lien vers `GET /auth/confirm-email?token=...` (Identity, réponse HTML directe, pas de redirect frontend). `User.IsEmailConfirmed` mis à jour, mais **rien n'est bloqué** pour un compte non confirmé (pas demandé). Purge quotidienne (`collector_purge_confirmation_tokens`, même pattern que `collector_purge_refresh_tokens`) | 2026-10-24 | Mêmes patterns que l'existant (RefreshToken, OrderPaidEvent/Consumer, DAG Airflow) plutôt que d'introduire un nouveau mécanisme |
 | Convention de commits | **Conventional Commits en français, avec un scope** (`fix(airflow): …`, `feat(catalog): …`) | 2026-12-04 | Déjà la pratique observée dans l'historique ; formalisée dans `AGENTS.md` pour que les agents la suivent |
+| Back-office admin | **Pages `/admin` du frontend existant** (garde de rôle), pas d'application séparée. Admins déclarés par `Admin__Emails` (Infisical), rôle accordé seulement à un email **confirmé** et recalculé à chaque connexion. « Suppression vendeur » = **suspension réversible** : connexion bloquée, articles en vente retirés (statut `Removed`), paiements Stripe en cours expirés ; la réactivation ne remet pas les articles en vente. Articles et messages retirés en suppression douce (historique et commandes conservés) | 2026-12-04 | Décisions prises lors de la revue BMAD : pas de destruction de données liées à des commandes, liste d'admins pilotée par la config sans endpoint d'élévation |
 
 ---
 
@@ -619,8 +620,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
       Backend .NET, Frontend React, QA...).
 - [ ] Seuils cibles précis pour les 4 indicateurs qualité (section 9) — à fixer une fois une première
       mesure de référence disponible.
-- [ ] Faut-il un service de back-office admin distinct, ou des routes admin dans le même frontend
-      Next.js avec garde de rôle ?
+- [x] Back-office admin : routes `/admin` dans le même frontend Next.js avec garde de rôle (section 4).
 - [ ] Gestion i18n/accessibilité (exigence transverse du contexte) : ampleur à prévoir pour la V1 du
       POC (support multi-langue réel vs structure prête pour l'étendre) ?
 - [ ] Jour exact de la soutenance (janvier 2027), pour affiner le planning des 3 phases.
@@ -679,7 +679,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 - [x] `IFraudDetector` (implémentation par règles + point d'extension pour un outil externe, répond à « build vs buy non tranché »)
 - [ ] i18n FR/EN (`next-intl`) + audit accessibilité (axe-core / Lighthouse en CI)
 - [ ] Test d'acceptation de bout en bout : soumission d'article → modération → notification
-- [ ] Back-office admin : catégories, suppression article/vendeur, modération du chat
+- [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR) — revue BMAD (`bmad-code-review`) appliquée
 - [ ] ADR (`docs/adr/`) dérivés du tableau de la section 4
 - [ ] Vidéo de secours de la démo (à faire en dernier)
 
@@ -692,7 +692,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 - **CSP avec `'unsafe-inline'`** sur `script-src` (hydratation Next.js) : passer à des nonces par requête.
 - **`EnsureCreated`** : les tables `Orders` (Catalog) et `RefreshTokens` (Identity) sont ajoutées aux bases existantes par un SQL idempotent (`CatalogSchemaUpgrades`, `IdentitySchemaUpgrades`), à remplacer par de vraies migrations EF Core.
 - **Prometheus sans persistance** (`emptyDir`, rétention 2 j) et sans alerting : choix assumé vu la RAM disponible.
-- **JWT d'accès non révocable** avant expiration (15 min) ; seul le refresh token est révocable (`/auth/logout`, détection de rejeu).
+- **JWT d'accès non révocable** avant expiration (15 min) ; seul le refresh token est révocable (`/auth/logout`, détection de rejeu). Conséquence pour le back-office : un compte suspendu peut encore agir jusqu'à 15 min (publier un article, écrire dans le chat ; une connexion SignalR déjà ouverte reste active). Piste : Catalog et Chat tiennent la liste des comptes suspendus via `UserSuspendedEvent` et refusent ces actions.
 
 ### Mise en service (actions manuelles restantes)
 

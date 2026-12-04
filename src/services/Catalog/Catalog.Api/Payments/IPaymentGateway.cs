@@ -38,6 +38,12 @@ public interface IPaymentGateway
     /// <summary>Lien d'onboarding hébergé par Stripe (identité, IBAN) : usage unique, expire vite.</summary>
     Task<string> CreateOnboardingLinkAsync(string accountId, string returnUrl, string refreshUrl, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Ferme une session de paiement encore ouverte (l'acheteur ne peut plus payer). Utilisé quand
+    /// l'article est retiré de la vente pendant que la commande est en attente.
+    /// </summary>
+    Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken);
+
     /// <summary>Vrai si le compte peut recevoir des transferts (onboarding terminé côté Stripe).</summary>
     Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken);
 

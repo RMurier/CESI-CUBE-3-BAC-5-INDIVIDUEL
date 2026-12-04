@@ -10,7 +10,9 @@ namespace Identity.Api.Infrastructure;
 /// <summary>
 /// Comptes administrateurs déclarés par configuration (<c>Admin:Emails</c>, liste séparée par des
 /// virgules ou points-virgules, renseignée dans Infisical) : aucun endpoint ne permet de se déclarer
-/// admin, et le rôle est accordé à l'inscription ou à la connexion d'un email de la liste.
+/// admin. La liste fait foi : le rôle est recalculé à chaque connexion et renouvellement de jeton
+/// (retirer un email retire le rôle), et n'est accordé qu'à un email confirmé — sinon le premier
+/// venu qui s'inscrit avec l'adresse de l'admin deviendrait admin.
 /// </summary>
 public sealed class AdminOptions
 {
@@ -23,11 +25,12 @@ public sealed class AdminOptions
             .Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Contains(email, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Accorde le rôle Admin si l'email figure dans la liste. Renvoie true si l'utilisateur a changé.</summary>
-    public bool ApplyTo(User user)
+    /// <summary>Aligne IsAdmin sur la liste (email confirmé requis). Renvoie true si l'utilisateur a changé.</summary>
+    public bool SyncAdminRole(User user)
     {
-        if (user.IsAdmin || !IsAdminEmail(user.Email)) return false;
-        user.IsAdmin = true;
+        bool shouldBeAdmin = user.IsEmailConfirmed && IsAdminEmail(user.Email);
+        if (user.IsAdmin == shouldBeAdmin) return false;
+        user.IsAdmin = shouldBeAdmin;
         return true;
     }
 }
@@ -66,15 +69,18 @@ public static class AdminEndpoints
             if (user is null) return Results.NotFound();
             if (user.Id == CurrentUserId(principal)) return Results.Conflict(new { message = "Un admin ne peut pas suspendre son propre compte." });
             if (user.IsAdmin) return Results.Conflict(new { message = "Un compte admin ne peut pas être suspendu depuis le back-office." });
-            if (user.IsSuspended) return Results.Ok(ToView(user));
-
-            user.IsSuspended = true;
-            user.SuspendedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
+            // Déjà suspendu : on rejoue révocation et évènement (idempotents) plutôt que de sortir tout de
+            // suite, pour qu'un nouvel essai répare une suspension dont la publication avait échoué.
+            if (!user.IsSuspended)
+            {
+                user.IsSuspended = true;
+                user.SuspendedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(cancellationToken);
+            }
             // Le jeton d'accès en cours reste valide jusqu'à son expiration (15 min, limite connue) ;
             // les jetons de renouvellement sont révoqués tout de suite.
             await refreshTokens.RevokeAllAsync(user.Id);
-            await eventBus.PublishAsync(new UserSuspendedEvent(user.Id, user.SuspendedAt.Value), cancellationToken);
+            await eventBus.PublishAsync(new UserSuspendedEvent(user.Id, user.SuspendedAt!.Value), cancellationToken);
             return Results.Ok(ToView(user));
         });
 

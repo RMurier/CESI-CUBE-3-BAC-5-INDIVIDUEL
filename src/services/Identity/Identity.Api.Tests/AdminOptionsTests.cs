@@ -28,13 +28,27 @@ public sealed class AdminOptionsTests
     }
 
     [Fact]
-    public void ApplyTo_grants_the_role_once_and_reports_the_change()
+    public void SyncAdminRole_grants_the_role_only_to_a_confirmed_listed_email()
     {
         AdminOptions options = new() { Emails = "admin@collector.shop" };
         User user = new() { Email = "admin@collector.shop", DisplayName = "Admin", PasswordHash = "x" };
 
-        Assert.True(options.ApplyTo(user));
+        Assert.False(options.SyncAdminRole(user));
+        Assert.False(user.IsAdmin);
+
+        user.IsEmailConfirmed = true;
+        Assert.True(options.SyncAdminRole(user));
         Assert.True(user.IsAdmin);
-        Assert.False(options.ApplyTo(user));
+        Assert.False(options.SyncAdminRole(user));
+    }
+
+    [Fact]
+    public void SyncAdminRole_revokes_the_role_when_the_email_leaves_the_list()
+    {
+        AdminOptions options = new() { Emails = "autre@collector.shop" };
+        User user = new() { Email = "ancien-admin@collector.shop", DisplayName = "Ex", PasswordHash = "x", IsEmailConfirmed = true, IsAdmin = true };
+
+        Assert.True(options.SyncAdminRole(user));
+        Assert.False(user.IsAdmin);
     }
 }
