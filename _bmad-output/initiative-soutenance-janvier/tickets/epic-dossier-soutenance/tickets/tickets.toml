@@ -1,0 +1,23 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Chaque décision actée a son ADR"
+description = "docs/adr/ contient un ADR daté par ligne du tableau du README §4, au format Contexte / Décision / Conséquences, et le README y renvoie."
+verify = "Le nombre d'ADR égale le nombre de lignes du §4 ; chaque ADR cite sa date et sa justification."
+covers = ["CAP-3"]
+after = []
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Le plan de remédiation couvre chaque limite connue"
+description = "docs/plan-remediation.md reprend chaque limite connue avec impact, priorité et piste, dont les ressources volontairement réduites en dev."
+verify = "Chaque puce de « Limites connues » du README a une ligne dans le plan, avec priorité et piste."
+covers = ["CAP-3"]
+after = []
+hitl = false
+risk = "low"
+refine = true

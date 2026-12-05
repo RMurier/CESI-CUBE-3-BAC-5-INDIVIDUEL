@@ -621,8 +621,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 - [ ] Seuils cibles précis pour les 4 indicateurs qualité (section 9) — à fixer une fois une première
       mesure de référence disponible.
 - [x] Back-office admin : routes `/admin` dans le même frontend Next.js avec garde de rôle (section 4).
-- [ ] Gestion i18n/accessibilité (exigence transverse du contexte) : ampleur à prévoir pour la V1 du
-      POC (support multi-langue réel vs structure prête pour l'étendre) ?
+- [x] i18n/accessibilité : **site uniquement en français** (marché français, choix assumé) ; accessibilité vérifiée par **axe-core** en CI (décision du 2026-12-05, initiative BMAD `_bmad-output/initiative-soutenance-janvier`).
 - [ ] Jour exact de la soutenance (janvier 2027), pour affiner le planning des 3 phases.
 
 ---
@@ -677,7 +676,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 
 ### Étape 5 — Extensibilité et finition
 - [x] `IFraudDetector` (implémentation par règles + point d'extension pour un outil externe, répond à « build vs buy non tranché »)
-- [ ] i18n FR/EN (`next-intl`) + audit accessibilité (axe-core / Lighthouse en CI)
+- [ ] ~~i18n FR/EN~~ (abandonnée : site en français uniquement) + audit accessibilité axe-core en CI → epic `epic-accessibilite`
 - [ ] Test d'acceptation de bout en bout : soumission d'article → modération → notification
 - [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR) — revue BMAD (`bmad-code-review`) appliquée
 - [ ] ADR (`docs/adr/`) dérivés du tableau de la section 4

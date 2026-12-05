@@ -1,0 +1,12 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Les pages principales passent l'audit axe-core et la CI le garantit"
+description = "axe-core audite les pages principales dans les tests Jest, les violations graves sont corrigées, et toute nouvelle violation grave fait échouer la CI."
+verify = "Le job Tests frontend passe ; une image sans texte alternatif ajoutée volontairement le fait échouer."
+covers = ["CAP-4"]
+invariants = ["INV-1"]
+after = []
+hitl = false
+risk = "medium"
+refine = true
