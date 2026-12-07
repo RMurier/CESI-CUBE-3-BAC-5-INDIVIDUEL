@@ -25,6 +25,6 @@
        Pin porté à 10.0.15 : EF Core 10.0.15 exige Pkcs >= 10.0.13, un pin plus bas provoque une
        rétrogradation NU1605 qui casse le build. -->
   <ItemGroup>
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
   </ItemGroup>
 </Project>
