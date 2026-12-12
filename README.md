@@ -616,7 +616,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 - [x] **Outil de test de charge** : **k6** retenu (scénario `load-tests/catalog-read.js`, seuils p95 < 500 ms / erreurs < 1 %, voir `load-tests/README.md`).
 - [x] **Convention de commits** : Conventional Commits en français avec scope, voir section 4.
 - [x] **Repo GitHub public ou privé** : **public** (constaté le 2026-12-04), accessible au jury.
-- [ ] **Clés Infisical à renseigner** avant le premier déploiement réel — uniquement des secrets
+- [x] **Clés Infisical renseignées** (vérifié le 2026-12-12 : l'opérateur synchronise les secrets, les déploiements CI passent) avant le premier déploiement réel — uniquement des secrets
       **applicatifs** (liste complète dans `infra/helm/collector/README.md`) : `Jwt__SigningKey`,
       5× `ConnectionStrings__<service>`, 5× `MSSQL_SA_PASSWORD__<service>` (un mot de passe
       **distinct par service**, pas une valeur partagée), `RabbitMq__UserName`/`Password`.
@@ -668,9 +668,9 @@ qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline f
 - [x] **Headlamp** (`infra/headlamp`) : interface Kubernetes en lecture seule pour voir pods, HPA et événements en direct (jeton `view`)
 
 ### Étape 3 — Scalabilité démontrable (critère #5)
-- [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), `requests` CPU volontairement petit en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur
+- [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), HPA et `limits` réduits en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur ; `requests` CPU à 50m partout, contrainte du nœud partagé (voir [plan de remédiation](docs/plan-remediation.md), L8)
 - [x] **k6** dans `load-tests/` : scénarios `catalog-read` (`GET /articles`, lecture seule) et `browse` (catalogue + détail), seuils `p(95)<500ms` et `http_req_failed<1%`, lancés via l'interface `load-tests/ui`
-- [ ] Documenter dans le plan de remédiation que les limites dev sont réduites volontairement
+- [x] Documenter dans le plan de remédiation que les limites dev sont réduites volontairement ([docs/plan-remediation.md](docs/plan-remediation.md), L8)
 
 ### Étape 4 — Paiement Stripe (fonctionnalité métier, critère #3)
 Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait avant).
@@ -699,6 +699,8 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 ---
 
 ### Limites connues / dette assumée (à citer dans le plan de remédiation, phase 3)
+Impact, priorité et piste de chaque limite : [docs/plan-remediation.md](docs/plan-remediation.md).
+
 - **Commission 5 % réellement prélevée** (Stripe Connect, mode test) : destination charge avec `application_fee_amount` = `Order.CommissionAmount` (figée et persistée à la commande) ; le net part sur le compte Express du vendeur, la commission reste sur le compte plateforme. Un vendeur sans compte Connect actif ne peut pas vendre (`POST /orders` → 409). Limite : pas de remboursement/litige géré (voir ci-dessous).
 - **Pas d'outbox transactionnelle** : si la publication de `OrderPaidEvent` échoue après le commit de la commande, l'évènement est perdu (le webhook rejoué est idempotent et ne le republie pas). Solution : table outbox + publisher en tâche de fond.
 - **Pas de remboursement** : deux paiements simultanés du même objet sont évités par le refus d'une 2ᵉ commande `Pending` (< 30 min), pas par un remboursement automatique.
