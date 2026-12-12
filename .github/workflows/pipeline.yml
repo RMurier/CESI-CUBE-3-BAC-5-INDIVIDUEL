@@ -2,16 +2,19 @@ name: CI/CD
 
 # Pipeline unique, en jobs séparés par type d'étape :
 #   test-backend-unit ────┐
-#   test-backend-integration ─┼──→ sonar (needs les deux ci-dessus) ─┐
-#   test-frontend ─────────┤                                          ├──→ build-and-push ──→ scan-images (Trivy) ──→ deploy-*
-#   vulnerabilities ───────┘                                          ┘
-# test-backend-unit/test-backend-integration/test-frontend/vulnerabilities tournent en parallèle
+#   test-backend-integration ─┼──→ sonar (needs les trois tests backend) ─┐
+#   test-acceptance ───────┤                                               │
+#   test-frontend ─────────┤                                               ├──→ build-and-push ──→ scan-images (Trivy) ──→ deploy-*
+#   vulnerabilities ───────┘                                               ┘
+# test-backend-unit/test-backend-integration/test-acceptance/test-frontend/vulnerabilities tournent en parallèle
 # (aucune dépendance entre eux) — unitaires (logique pure, [Trait("Category","Unit")]) et intégration
 # (WebApplicationFactory + vraie SQL Server via Testcontainers, [Trait("Category","Integration")])
 # sont deux jobs distincts, filtrés via --filter "Category=...", pour isoler clairement quel type de
-# test échoue. sonar réutilise son propre cycle restore/build/test (requis par le scanner, qui doit
-# encadrer la compilation elle-même) mais needs les deux jobs de tests backend — pas la peine de
-# lancer l'analyse Sonar si les tests de base échouent déjà. build-and-push exige que LES CINQ jobs
+# test échoue. test-acceptance ([Trait("Category","Acceptance")]) joue le fil rouge article →
+# modération → notification sur les vraies images reliées par un vrai RabbitMQ
+# (docker-compose.acceptance.yml, éphémère sur le runner). sonar réutilise son propre cycle restore/build/test (requis par le scanner, qui doit
+# encadrer la compilation elle-même) mais needs les trois jobs de tests backend et test-frontend — pas la peine de
+# lancer l'analyse Sonar si les tests de base échouent déjà. build-and-push exige que LES SIX jobs
 # de qualité aient réussi (needs), donc un test/scan en échec bloque tout déploiement, pas seulement
 # un warning. build-and-push et les jobs de déploiement ne tournent QUE sur push ou release (jamais
 # sur une PR).
@@ -97,6 +100,8 @@ jobs:
               - 'src/Directory.Build.props'
               - '.runsettings'
               - 'global.json'
+              - 'src/tests/**'
+              - 'docker-compose.acceptance.yml'
               # Une PR qui modifie le pipeline doit l'exercer en entier (ex. montée de version des actions).
               - '.github/workflows/**'
             frontend:
@@ -156,6 +161,39 @@ jobs:
         # SQL Server/Testcontainers simultanées sur un runner CI modeste).
         run: dotnet test src/Collector.sln --no-build -c Release --logger "trx" --filter "Category=Integration" --settings .runsettings
 
+  # Fil rouge de la soutenance sur les images Docker réelles (Identity, Catalog, Moderation, Notification)
+  # reliées par un vrai RabbitMQ, contre une instance SQL Server unique (une base par service) :
+  # compose éphémère sur le runner, rien de nouveau à héberger. Comptes réels (inscription/connexion
+  # Identity), chaque attente asynchrone bornée à 60 s. Bloquant : build-and-push et sonar en dépendent.
+  test-acceptance:
+    name: Tests d'acceptation
+    needs: changes
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Démarrer l'environnement d'acceptation
+        run: docker compose -f docker-compose.acceptance.yml up -d --build --wait --wait-timeout 300
+
+      - name: Test d'acceptation
+        run: >
+          dotnet test src/tests/Collector.Acceptance.Tests/Collector.Acceptance.Tests.csproj -c Release
+          --logger "trx" --filter "Category=Acceptance"
+
+      - name: Logs des services (en cas d'échec)
+        if: failure()
+        run: docker compose -f docker-compose.acceptance.yml logs --no-color
+
+      - name: Arrêter l'environnement
+        if: always()
+        run: docker compose -f docker-compose.acceptance.yml down -v
+
   test-frontend:
     name: Tests frontend (Next.js)
     needs: changes
@@ -180,15 +218,16 @@ jobs:
 
   sonar:
     name: Analyse SonarQube (backend + frontend)
-    needs: [changes, test-backend-unit, test-backend-integration, test-frontend]
+    needs: [changes, test-backend-unit, test-backend-integration, test-acceptance, test-frontend]
     # Un job needs skippé (via son propre if) compte comme "pas success" pour le if implicite d'un
     # job dépendant, qui le skipperait donc en cascade — on neutralise ça avec always() et on vérifie
-    # nous-mêmes qu'aucun des 3 n'a échoué (un skip est accepté, un échec ou une annulation non).
+    # nous-mêmes qu'aucun des 4 n'a échoué (un skip est accepté, un échec ou une annulation non).
     if: >
       always() &&
       (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'))) &&
       needs.test-backend-unit.result != 'failure' && needs.test-backend-unit.result != 'cancelled' &&
       needs.test-backend-integration.result != 'failure' && needs.test-backend-integration.result != 'cancelled' &&
+      needs.test-acceptance.result != 'failure' && needs.test-acceptance.result != 'cancelled' &&
       needs.test-frontend.result != 'failure' && needs.test-frontend.result != 'cancelled'
     runs-on: ubuntu-latest
     steps:
@@ -249,9 +288,12 @@ jobs:
 
       - name: Test (.NET) avec couverture
         # --settings .runsettings : exécution séquentielle, voir test-backend-integration.
+        # Category!=Acceptance : les tests d'acceptation exigent l'environnement docker-compose.acceptance.yml,
+        # absent ici (ils tournent dans test-acceptance).
         run: >
           dotnet test src/Collector.sln --no-build -c Release
           --logger "trx" --settings .runsettings --collect "XPlat Code Coverage"
+          --filter "Category!=Acceptance"
 
       - name: Test (frontend) avec couverture
         working-directory: src/frontend/web
@@ -371,7 +413,7 @@ jobs:
   build-and-push:
     name: Build & push images (${{ matrix.service }})
     if: github.event_name == 'push'
-    needs: [test-backend-unit, test-backend-integration, test-frontend, sonar, vulnerabilities]
+    needs: [test-backend-unit, test-backend-integration, test-acceptance, test-frontend, sonar, vulnerabilities]
     runs-on: ubuntu-latest
     strategy:
       matrix:

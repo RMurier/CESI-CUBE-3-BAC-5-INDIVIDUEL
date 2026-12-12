@@ -1,0 +1,109 @@
+# Environnement ÉPHÉMÈRE des tests d'acceptation (src/tests/Collector.Acceptance.Tests) : les images
+# réelles de Identity, Catalog, Moderation et Notification, reliées par un vrai RabbitMQ, contre une
+# seule instance SQL Server (une base par service, créée par EnsureCreated au démarrage).
+# Ni le frontend ni Chat : le fil rouge article -> modération -> notification n'en a pas besoin.
+# Ne sert jamais de référence de déploiement (dev/uat/prod tournent sur K3s, une base SQL isolée par
+# service) ni de confort de dev local (voir docker-compose.yml).
+#
+#   docker compose -f docker-compose.acceptance.yml up -d --build --wait
+#   dotnet test src/Collector.sln --filter "Category=Acceptance"
+#   docker compose -f docker-compose.acceptance.yml down -v
+#
+# Valeurs de test en clair (comme docker-compose.yml) : aucun secret réel, l'environnement est détruit
+# à la fin de chaque exécution. Sans Omnia:ProjectId/Secret, Smtp:Host ni Stripe:SecretKey, les services
+# basculent sur leurs stubs (log), dont le lien de confirmation d'email lu par le test.
+
+x-sql-password: &sql-password "Acceptance_Only!1"
+
+x-service-env: &service-env
+  Jwt__SigningKey: "acceptance-only-signing-key-0123456789abcdef0123456789abcdef"
+  Jwt__Issuer: "collector-identity"
+  Jwt__Audience: "collector-api"
+  RabbitMq__HostName: "rabbitmq"
+  RabbitMq__UserName: "collector"
+  RabbitMq__Password: "acceptance_only"
+  Cors__FrontendOrigin: "http://localhost:3000"
+
+x-service-depends: &service-depends
+  sql:
+    condition: service_healthy
+  # Les consumers ne réessaient pas la connexion RabbitMQ (RabbitMqConsumer.ExecuteAsync lève et
+  # arrête l'hôte) : RabbitMQ doit répondre avant le démarrage des services.
+  rabbitmq:
+    condition: service_healthy
+
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: *sql-password
+    ports: ["14330:1433"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      # "guest" est refusé hors localhost : les services s'y connectent depuis d'autres conteneurs.
+      RABBITMQ_DEFAULT_USER: "collector"
+      RABBITMQ_DEFAULT_PASS: "acceptance_only"
+    ports: ["15672:15672"] # API de management : le test y vérifie la liaison des files
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  identity:
+    build:
+      context: .
+      dockerfile: src/services/Identity/Identity.Api/Dockerfile
+    environment:
+      <<: *service-env
+      ConnectionStrings__Default: "Server=sql,1433;Database=identity;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+      # Compte admin de test : le test l'inscrit, confirme son email puis crée la catégorie.
+      Admin__Emails: "admin.acceptance@collector.test"
+      # Défaut 10/min par IP : tous les appels du test arrivent de la même IP.
+      RateLimiting__AuthPermitLimit: "100"
+    ports: ["5101:8080"]
+    depends_on: *service-depends
+
+  catalog:
+    build:
+      context: .
+      dockerfile: src/services/Catalog/Catalog.Api/Dockerfile
+    environment:
+      <<: *service-env
+      ConnectionStrings__Default: "Server=sql,1433;Database=catalog;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+    ports: ["5102:8080"]
+    depends_on: *service-depends
+
+  moderation:
+    build:
+      context: .
+      dockerfile: src/services/Moderation/Moderation.Api/Dockerfile
+    environment:
+      <<: *service-env
+      ConnectionStrings__Default: "Server=sql,1433;Database=moderation;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+    ports: ["5103:8080"]
+    depends_on: *service-depends
+
+  notification:
+    build:
+      context: .
+      dockerfile: src/services/Notification/Notification.Api/Dockerfile
+    environment:
+      <<: *service-env
+      ConnectionStrings__Default: "Server=sql,1433;Database=notification;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+      # Lien de confirmation ouvert depuis l'hôte par le test (port publié d'Identity).
+      Identity__PublicBaseUrl: "http://localhost:5101"
+      Identity__InternalBaseUrl: "http://identity:8080"
+    ports: ["5104:8080"]
+    depends_on: *service-depends

@@ -297,13 +297,23 @@ candidat pour la démo car il active plusieurs services en une seule action util
 |---|---|---|---|
 | Unitaire | xUnit + FluentAssertions + Moq/NSubstitute | Jest / React Testing Library | Logique métier isolée (règles commission, règles modération, validation backlog) |
 | Intégration | xUnit + `WebApplicationFactory` + Testcontainers (SQL Server) | — | Endpoints API avec vraie base (éphémère), interactions RabbitMQ |
-| Acceptation | xUnit (ou SpecFlow si BDD souhaité) sur les critères d'acceptation du backlog | Playwright/Cypress (optionnel) | Fonctionnalité métier retenue — réutilisable comme test(s) obligatoire(s) du pipeline |
+| Acceptation | xUnit (`src/tests/Collector.Acceptance.Tests`, `[Trait("Category", "Acceptance")]`) par HTTP contre les images Docker réelles reliées par RabbitMQ (`docker-compose.acceptance.yml`) | Playwright/Cypress (optionnel) | Fil rouge article → modération → notification (publication + notification de l'abonné, rejet sans notification) — job CI bloquant « Tests d'acceptation » |
 | Charge | Siege ou JMeter (à trancher) | — | Démonstration montée en charge en soutenance |
 | Qualité statique | SonarQube (analyse C#) | SonarQube (analyse JS/TS) | Dette technique, code smells, couverture |
 | Sécurité | `dotnet list package --vulnerable`, Trivy (scan image Docker) | `npm audit` | Scan de vulnérabilités (exigence consignes) |
 
 Le pipeline CI/CD doit intégrer **au minimum 2 types de tests** parmi unitaire/intégration/acceptation
 — viser unitaire + intégration dès la Phase A, ajouter l'acceptation en Phase B/C.
+
+Les trois types tournent en CI. Test d'acceptation en local (Docker requis) : comptes réels créés via
+Identity (l'admin qui crée la catégorie confirme son email grâce au lien lu dans les logs de Notification),
+chaque attente asynchrone bornée à 60 s avec un échec qui nomme l'étape manquante.
+
+```bash
+docker compose -f docker-compose.acceptance.yml up -d --build --wait
+dotnet test src/Collector.sln --filter "Category=Acceptance"
+docker compose -f docker-compose.acceptance.yml down -v
+```
 
 ---
 
@@ -677,7 +687,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 ### Étape 5 — Extensibilité et finition
 - [x] `IFraudDetector` (implémentation par règles + point d'extension pour un outil externe, répond à « build vs buy non tranché »)
 - [ ] ~~i18n FR/EN~~ (abandonnée : site en français uniquement) + audit accessibilité axe-core en CI → epic `epic-accessibilite`
-- [ ] Test d'acceptation de bout en bout : soumission d'article → modération → notification
+- [x] Test d'acceptation de bout en bout : soumission d'article → modération → notification (`src/tests/Collector.Acceptance.Tests`, job CI bloquant « Tests d'acceptation », voir section 6)
 - [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR) — revue BMAD (`bmad-code-review`) appliquée
 - [ ] ADR (`docs/adr/`) dérivés du tableau de la section 4
 - [ ] Vidéo de secours de la démo (à faire en dernier)
