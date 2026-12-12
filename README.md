@@ -300,6 +300,7 @@ candidat pour la démo car il active plusieurs services en une seule action util
 | Unitaire | xUnit + FluentAssertions + Moq/NSubstitute | Jest / React Testing Library | Logique métier isolée (règles commission, règles modération, validation backlog) |
 | Intégration | xUnit + `WebApplicationFactory` + Testcontainers (SQL Server) | — | Endpoints API avec vraie base (éphémère), interactions RabbitMQ |
 | Acceptation | xUnit (`src/tests/Collector.Acceptance.Tests`, `[Trait("Category", "Acceptance")]`) par HTTP contre les images Docker réelles reliées par RabbitMQ (`docker-compose.acceptance.yml`) | Playwright/Cypress (optionnel) | Fil rouge article → modération → notification (publication + notification de l'abonné, rejet sans notification) — job CI bloquant « Tests d'acceptation » |
+| Accessibilité | — | `jest-axe` (axe-core) dans Jest, `src/app/__tests__/accessibilite.test.tsx` | Les 7 pages principales (catalogue, détail article, connexion, inscription, compte, commandes, back-office) rendues avec données simulées : zéro violation serious ou critical, sinon le job « Tests frontend » échoue en nommant la page, la règle et l'élément. `color-contrast` exclue (jsdom ne calcule pas les styles) |
 | Charge | Siege ou JMeter (à trancher) | — | Démonstration montée en charge en soutenance |
 | Qualité statique | SonarQube (analyse C#) | SonarQube (analyse JS/TS) | Dette technique, code smells, couverture |
 | Sécurité | `dotnet list package --vulnerable`, Trivy (scan image Docker) | `npm audit` | Scan de vulnérabilités (exigence consignes) |
