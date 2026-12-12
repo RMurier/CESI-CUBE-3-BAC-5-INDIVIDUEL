@@ -125,6 +125,8 @@ POC lui-même**, pas seulement sur le papier (ex: HTTPS/TLS + JWT, ou JWT + scan
 
 ## 4. Décisions d'architecture actées
 
+Détail de chaque décision : [docs/adr/](docs/adr/README.md).
+
 > Journal daté. Toute décision ici a été validée explicitement par l'utilisateur. Ne pas la remettre
 > en cause sans repasser par une question.
 
@@ -693,7 +695,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 - [ ] ~~i18n FR/EN~~ (abandonnée : site en français uniquement) + audit accessibilité axe-core en CI → epic `epic-accessibilite`
 - [x] Test d'acceptation de bout en bout : soumission d'article → modération → notification (`src/tests/Collector.Acceptance.Tests`, job CI bloquant « Tests d'acceptation », voir section 6)
 - [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR) — revue BMAD (`bmad-code-review`) appliquée
-- [ ] ADR (`docs/adr/`) dérivés du tableau de la section 4
+- [x] ADR (`docs/adr/`) dérivés du tableau de la section 4 ([index](docs/adr/README.md))
 - [ ] Vidéo de secours de la démo (à faire en dernier)
 
 ---
