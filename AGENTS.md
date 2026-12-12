@@ -24,7 +24,8 @@ POC de marketplace d'objets de collection, réalisé pour l'évaluation CESI « 
 
 ## Running and verifying
 
-- Taguer chaque classe de test `[Trait("Category", "Unit")]` ou `[Trait("Category", "Integration")]` : la CI filtre sur ces catégories, un test sans trait n'y tourne jamais.
+- Taguer chaque classe de test `[Trait("Category", "Unit")]`, `[Trait("Category", "Integration")]` ou `[Trait("Category", "Acceptance")]` : la CI filtre sur ces catégories, un test sans trait n'y tourne jamais.
+- Les tests `Acceptance` (`src/tests/Collector.Acceptance.Tests`) visent les vraies images : lancer d'abord `docker compose -f docker-compose.acceptance.yml up -d --build --wait`, puis `dotnet test src/Collector.sln --filter "Category=Acceptance"`. Sonar les exclut (`Category!=Acceptance`).
 - Les tests d'intégration démarrent un SQL Server par projet via Testcontainers (Docker requis, environ 2 Go chacun) : lancer `dotnet test src/Collector.sln --filter "Category=Integration" --settings .runsettings` pour les sérialiser.
 - Builder une image .NET depuis la racine : `docker build -f src/services/<X>/<X>.Api/Dockerfile .`, jamais depuis le dossier du service (le Dockerfile copie `global.json`, `src/Directory.Build.props` et `src/shared/*`).
 - La CI bloque sur le Quality Gate Sonar, les paquets NuGet vulnérables High/Critical, `npm audit --omit=dev --audit-level=high` et le scan Trivy des images.
