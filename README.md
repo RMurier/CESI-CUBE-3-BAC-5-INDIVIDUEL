@@ -439,19 +439,21 @@ voir `infra/helm/collector/README.md`.
 
 ---
 
-## 9. Indicateurs de qualité logicielle (brouillon — ISO 25010)
+## 9. Indicateurs de qualité logicielle (ISO 25010)
 
-> **À valider/affiner** — 4 indicateurs minimum exigés par les consignes, chacun doit être mesuré et
-> justifié vis-à-vis de la dette technique.
+> Seuils cibles validés le 2026-12-13. Les trois premiers sont déjà appliqués par la CI ; le p95 est
+> provisoire jusqu'au premier test de charge k6.
 
-1. **Couverture de tests (%)** → *Fiabilité / Maintenabilité* — mesurée par SonarQube, seuil cible à
-   définir (ex: 70 % sur la logique métier).
+1. **Couverture de tests (%)** → *Fiabilité / Maintenabilité* — mesurée par SonarQube. **Seuil : ≥ 80 % sur le
+   code nouveau** (Quality Gate Sonar, bloquant en CI).
 2. **Dette technique (ratio SonarQube / code smells bloquants)** → *Maintenabilité* — suivi dans le
-   temps pour éviter l'accumulation.
+   temps pour éviter l'accumulation. **Seuil : ratio de dette ≤ 5 %** (note de maintenabilité A).
 3. **Taux de vulnérabilités détectées (dépendances + images) non résolues** → *Sécurité* — suivi par
-   le scan CI, objectif zéro vulnérabilité critique/haute en prod.
+   le scan CI, **seuil : zéro vulnérabilité High ou Critical** (NuGet, `npm audit` et Trivy bloquants en CI).
 4. **Temps de réponse p95 sous charge** → *Performance/Efficacité* — mesuré via les tests de charge
-   (Siege/JMeter) + Prometheus, seuil cible à définir selon le volume simulé.
+   (Siege/JMeter) + Prometheus, **seuil provisoire : p95 < 500 ms sur le
+   catalogue (GET) à 50 utilisateurs virtuels, moins de 1 % d'erreurs**, confirmé ou révisé après le
+   premier k6.
 
 ---
 
@@ -631,12 +633,12 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
       `docker build` et les tests d'intégration Testcontainers en local.
 
 ### Priorité basse / à affiner en cours de route
-- [ ] Formation équipe (phase 1.1.3) : quelle action de formation concrète proposer (ex: formation
-      Kubernetes/sécurité applicative pour les 2 dev confirmé·e·s) ?
-- [ ] Cartographie des compétences nécessaires au projet (profils réalistes à définir : DevOps,
-      Backend .NET, Frontend React, QA...).
-- [ ] Seuils cibles précis pour les 4 indicateurs qualité (section 9) — à fixer une fois une première
-      mesure de référence disponible.
+- [x] Formation équipe (phase 1.1.3) : atelier interne OWASP Top 10 et formation Kubernetes (CKAD) pour
+      les 2 dev confirmé·e·s — [docs/competences.md](docs/competences.md) (décision du 2026-12-13).
+- [x] Cartographie des compétences nécessaires au projet : matrice compétences × équipe, niveaux 0 à 3
+      (niveaux des 2 dev estimés) — [docs/competences.md](docs/competences.md).
+- [x] Seuils cibles des 4 indicateurs qualité (section 9), validés le 2026-12-13 ; p95 provisoire
+      jusqu'au premier k6.
 - [x] Back-office admin : routes `/admin` dans le même frontend Next.js avec garde de rôle (section 4).
 - [x] i18n/accessibilité : **site uniquement en français** (marché français, choix assumé) ; accessibilité vérifiée par **axe-core** en CI (décision du 2026-12-05, initiative BMAD `_bmad-output/initiative-soutenance-janvier`).
 - [ ] Jour exact de la soutenance (janvier 2027), pour affiner le planning des 3 phases.
