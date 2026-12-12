@@ -31,7 +31,7 @@ doit utiliser le `MSSQL_SA_PASSWORD__<service>` **du même service**, jamais cel
 
 | Clé | Utilisée par |
 |---|---|
-| `Jwt__SigningKey` | Identity, Catalog, Chat (vérification JWT) |
+| `Jwt__SigningKey` | Identity, Catalog, Chat, Notification (vérification JWT) |
 | `MSSQL_SA_PASSWORD__identity` | StatefulSet `collector-identity-sql` |
 | `ConnectionStrings__identity` | Identity.Api (`Server=collector-identity-sql,1433;Database=identity;User Id=sa;Password=<valeur de MSSQL_SA_PASSWORD__identity>;TrustServerCertificate=True`) |
 | `MSSQL_SA_PASSWORD__catalog` | StatefulSet `collector-catalog-sql` |

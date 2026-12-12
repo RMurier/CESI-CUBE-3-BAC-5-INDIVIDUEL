@@ -1,8 +1,13 @@
 using Prometheus;
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text;
 using Notification.Api.Contracts;
 using Collector.Messaging;
 using Collector.Observability;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Notification.Api.Domain;
 using Notification.Api.Infrastructure;
 using Notification.Api.Messaging;
@@ -47,6 +52,30 @@ else
     builder.Services.AddSingleton<IEmailSender, LoggingEmailSender>();
 }
 
+string jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
+    ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");
+string jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "collector-identity";
+string jwtAudience = builder.Configuration["Jwt:Audience"] ?? "collector-api";
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        // Sans ça, "sub" est remappé vers ClaimTypes.NameIdentifier et FindFirstValue(Sub) renvoie null.
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtIssuer,
+            ValidAudience = jwtAudience,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSigningKey)),
+        };
+    });
+builder.Services.AddAuthorization();
+
 var frontendOrigin = builder.Configuration["Cors:FrontendOrigin"]
     ?? throw new InvalidOperationException("Configuration 'Cors:FrontendOrigin' manquante.");
 builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => policy
@@ -70,35 +99,48 @@ app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
 app.UseHttpMetrics();
 app.UseCors("Frontend");
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
 
-app.MapPost("/subscriptions", async (CreateSubscriptionRequest request, NotificationDbContext db) =>
+// L'utilisateur vient toujours du jeton (revendication "sub"), jamais du corps ni de l'URL.
+app.MapPost("/subscriptions", async (CreateSubscriptionRequest request, ClaimsPrincipal principal, NotificationDbContext db) =>
 {
-    var subscription = new InterestSubscription { UserId = request.UserId, Keyword = request.Keyword };
+    InterestSubscription subscription = new InterestSubscription { UserId = CurrentUserId(principal), Keyword = request.Keyword };
     db.Subscriptions.Add(subscription);
     await db.SaveChangesAsync();
     return Results.Created($"/subscriptions/{subscription.Id}", subscription);
-});
+}).RequireAuthorization();
 
-app.MapGet("/notifications/{userId:guid}", async (Guid userId, NotificationDbContext db) =>
-    await db.Notifications
+// Route conservée pour le frontend, mais limitée aux notifications de l'appelant.
+app.MapGet("/notifications/{userId:guid}", async (Guid userId, ClaimsPrincipal principal, NotificationDbContext db) =>
+{
+    if (userId != CurrentUserId(principal)) return Results.Forbid();
+
+    List<UserNotification> notifications = await db.Notifications
         .Where(n => n.UserId == userId)
         .OrderByDescending(n => n.CreatedAt)
-        .ToListAsync());
+        .ToListAsync();
+    return Results.Ok(notifications);
+}).RequireAuthorization();
 
-app.MapPost("/notifications/{id:guid}/read", async (Guid id, NotificationDbContext db) =>
+app.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrincipal principal, NotificationDbContext db) =>
 {
-    var notification = await db.Notifications.FindAsync(id);
-    if (notification is null) return Results.NotFound();
+    UserNotification? notification = await db.Notifications.FindAsync(id);
+    // 404 (et non 403) pour la notification d'un autre : ne pas révéler son existence.
+    if (notification is null || notification.UserId != CurrentUserId(principal)) return Results.NotFound();
 
     notification.Read = true;
     await db.SaveChangesAsync();
     return Results.NoContent();
-});
+}).RequireAuthorization();
 
 await app.RunAsync();
+
+static Guid CurrentUserId(ClaimsPrincipal principal) =>
+    Guid.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
 
 
 public partial class Program;

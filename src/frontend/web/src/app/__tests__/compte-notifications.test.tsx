@@ -87,18 +87,19 @@ describe("NotificationsPage", () => {
   });
 
   it("liste les notifications et marque comme lue", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false });
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
     (listNotifications as jest.Mock).mockResolvedValue([notif("1", false), notif("2", true)]);
     (markRead as jest.Mock).mockResolvedValue(undefined);
     render(<NotificationsPage />);
     expect(await screen.findByText("msg-1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Marquer comme lue" }));
-    await waitFor(() => expect(markRead).toHaveBeenCalledWith("1"));
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith("t", "1"));
+    expect(listNotifications).toHaveBeenCalledWith("t", "u1");
     await waitFor(() => expect(listNotifications).toHaveBeenCalledTimes(2));
   });
 
   it("affiche vide, et les erreurs de chargement / marquage", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false });
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
     (listNotifications as jest.Mock).mockResolvedValueOnce([]);
     const { unmount } = render(<NotificationsPage />);
     expect(await screen.findByText(/Aucune notification/)).toBeInTheDocument();
@@ -120,7 +121,7 @@ describe("NotificationsPage", () => {
   });
 
   it("s'abonne à un mot-clé et gère l'échec", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false });
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
     (listNotifications as jest.Mock).mockResolvedValue([]);
     (subscribe as jest.Mock).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Abo KO")).mockRejectedValueOnce("x");
     render(<NotificationsPage />);
@@ -129,6 +130,7 @@ describe("NotificationsPage", () => {
     fireEvent.change(input, { target: { value: "figurine" } });
     fireEvent.click(submit);
     expect(await screen.findByText(/Abonnement créé pour « figurine »/)).toBeInTheDocument();
+    expect(subscribe).toHaveBeenCalledWith("t", "figurine");
     fireEvent.change(input, { target: { value: "k" } });
     fireEvent.click(submit);
     expect(await screen.findByText("Abo KO")).toBeInTheDocument();
