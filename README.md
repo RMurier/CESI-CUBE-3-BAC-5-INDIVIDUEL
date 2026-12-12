@@ -412,6 +412,10 @@ voir `infra/helm/collector/README.md`.
 - **Authentification renforcée** : rate limiting par IP sur `/auth/*` (anti brute force), JWT d'accès 15 min,
   refresh tokens opaques à usage unique (seul leur hash SHA-256 est stocké) avec détection de rejeu (rejeu d'un
   jeton révoqué = révocation de toute la famille), `/auth/logout`.
+- **Traçage des connexions refusées** : chaque refus de `/auth/login` (identifiants invalides, compte suspendu,
+  limite atteinte) part dans Omnia en warning avec sa cause et un email haché (HMAC, jamais d'email ni de mot de
+  passe en clair), via le pont `ILogger` plafonné à 60 logs/min (`LoginFailureLog.cs`). Les rejets de la limite
+  sur les autres routes `/auth/*`, ou avec un corps illisible ou de plus de 4 Ko, sont tracés avec la route, sans hash.
 - **Autorisation** : un vendeur ne publie que dans ses boutiques et ne modifie que ses prix (403 sinon, testé) ;
   une commande n'est lisible que par son acheteur et son vendeur (404 pour un tiers).
 - **Paiement** : Stripe Checkout hébergé (aucune donnée de carte ni bancaire chez Collector), webhook à
