@@ -178,6 +178,12 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Générer le mot de passe SQL éphémère
+        run: |
+          PASSWORD="Acc_$(openssl rand -hex 12)!A1"
+          echo "::add-mask::$PASSWORD"
+          echo "ACCEPTANCE_SQL_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+
       - name: Démarrer l'environnement d'acceptation
         run: docker compose -f docker-compose.acceptance.yml up -d --build --wait --wait-timeout 300
 

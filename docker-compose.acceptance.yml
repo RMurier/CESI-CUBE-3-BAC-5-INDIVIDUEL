@@ -5,15 +5,18 @@
 # Ne sert jamais de référence de déploiement (dev/uat/prod tournent sur K3s, une base SQL isolée par
 # service) ni de confort de dev local (voir docker-compose.yml).
 #
+#   export ACCEPTANCE_SQL_PASSWORD="Acc_$(openssl rand -hex 12)!A1"
 #   docker compose -f docker-compose.acceptance.yml up -d --build --wait
 #   dotnet test src/Collector.sln --filter "Category=Acceptance"
 #   docker compose -f docker-compose.acceptance.yml down -v
 #
 # Valeurs de test en clair (comme docker-compose.yml) : aucun secret réel, l'environnement est détruit
-# à la fin de chaque exécution. Sans Omnia:ProjectId/Secret, Smtp:Host ni Stripe:SecretKey, les services
+# à la fin de chaque exécution. Seul le mot de passe SQL vient de ACCEPTANCE_SQL_PASSWORD (généré à
+# chaque run par la CI) : un mot de passe en clair dans une chaîne de connexion est une vulnérabilité
+# bloquante pour Sonar (secrets:S6703). Sans Omnia:ProjectId/Secret, Smtp:Host ni Stripe:SecretKey, les services
 # basculent sur leurs stubs (log), dont le lien de confirmation d'email lu par le test.
 
-x-sql-password: &sql-password "Acceptance_Only!1"
+x-sql-password: &sql-password "${ACCEPTANCE_SQL_PASSWORD:?définir ACCEPTANCE_SQL_PASSWORD (voir en tête du fichier)}"
 
 x-service-env: &service-env
   Jwt__SigningKey: "acceptance-only-signing-key-0123456789abcdef0123456789abcdef"
@@ -67,7 +70,7 @@ services:
       dockerfile: src/services/Identity/Identity.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=identity;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=identity;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
       # Compte admin de test : le test l'inscrit, confirme son email puis crée la catégorie.
       Admin__Emails: "admin.acceptance@collector.test"
       # Défaut 10/min par IP : tous les appels du test arrivent de la même IP.
@@ -81,7 +84,7 @@ services:
       dockerfile: src/services/Catalog/Catalog.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=catalog;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=catalog;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
     ports: ["5102:8080"]
     depends_on: *service-depends
 
@@ -91,7 +94,7 @@ services:
       dockerfile: src/services/Moderation/Moderation.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=moderation;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=moderation;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
     ports: ["5103:8080"]
     depends_on: *service-depends
 
@@ -101,7 +104,7 @@ services:
       dockerfile: src/services/Notification/Notification.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=notification;User Id=sa;Password=Acceptance_Only!1;TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=notification;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
       # Lien de confirmation ouvert depuis l'hôte par le test (port publié d'Identity).
       Identity__PublicBaseUrl: "http://localhost:5101"
       Identity__InternalBaseUrl: "http://identity:8080"
