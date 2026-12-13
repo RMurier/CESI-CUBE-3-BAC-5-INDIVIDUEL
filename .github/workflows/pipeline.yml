@@ -355,6 +355,9 @@ jobs:
           echo "$OUT" | sed '$d' | jq -r '.facets[]? | "  \(.property): " + ([.values[] | select(.count > 0) | "\(.val)=\(.count)"] | join(" "))' || true
           OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=security_rating,vulnerabilities,new_security_rating,new_vulnerabilities,security_hotspots" || true)
           echo "Mesures sécurité : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=software_quality_security_rating,software_quality_security_issues,new_software_quality_security_rating,software_quality_blocker_issues" || true)
+          echo "Mesures sécurité (MQR) : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
+          echo "Quality Gate brute : $(echo "$QG_JSON" | jq -c '.projectStatus' || true)"
           echo "::endgroup::"
           echo "::group::Bugs (reliability)"
           OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=RELIABILITY&ps=100" || true)
