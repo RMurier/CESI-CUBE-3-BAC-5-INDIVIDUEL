@@ -450,8 +450,8 @@ voir `infra/helm/collector/README.md`.
    temps pour éviter l'accumulation. **Seuil : ratio de dette ≤ 5 %** (note de maintenabilité A).
 3. **Taux de vulnérabilités détectées (dépendances + images) non résolues** → *Sécurité* — suivi par
    le scan CI, **seuil : zéro vulnérabilité High ou Critical** (NuGet, `npm audit` et Trivy bloquants en CI).
-4. **Temps de réponse p95 sous charge** → *Performance/Efficacité* — mesuré via les tests de charge
-   (Siege/JMeter) + Prometheus, **seuil provisoire : p95 < 500 ms sur le
+4. **Temps de réponse p95 sous charge** → *Performance/Efficacité* — mesuré par k6
+   (`load-tests/catalog-read.js`, qui échoue au-delà du seuil) et Prometheus, **seuil provisoire : p95 < 500 ms sur le
    catalogue (GET) à 50 utilisateurs virtuels, moins de 1 % d'erreurs**, confirmé ou révisé après le
    premier k6.
 

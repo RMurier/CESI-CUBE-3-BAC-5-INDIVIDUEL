@@ -8,7 +8,7 @@ import http from "k6/http";
 import { check, sleep } from "k6";
 
 const BASE_URL = __ENV.BASE_URL || "https://dev.collector.romainmurier.com";
-const PEAK_VUS = Number(__ENV.PEAK_VUS || 40);
+const PEAK_VUS = Number(__ENV.PEAK_VUS || 50); // profil du seuil p95 (README §9)
 const RAMP = __ENV.RAMP || "1m";
 const HOLD = __ENV.HOLD || "2m";
 

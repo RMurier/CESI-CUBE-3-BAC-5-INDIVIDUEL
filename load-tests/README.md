@@ -47,7 +47,7 @@ Seuils (échec du run si dépassés) : p95 < 500 ms (800 ms pour `browse`), erre
 ## Ligne de commande (sans interface)
 
 ```bash
-k6 run -e BASE_URL=https://dev.collector.romainmurier.com -e PEAK_VUS=40 -e RAMP=1m -e HOLD=2m load-tests/catalog-read.js
+k6 run -e BASE_URL=https://dev.collector.romainmurier.com -e PEAK_VUS=50 -e RAMP=1m -e HOLD=2m load-tests/catalog-read.js
 kubectl -n collector-dev get hpa collector-catalog -w
 ```
 
