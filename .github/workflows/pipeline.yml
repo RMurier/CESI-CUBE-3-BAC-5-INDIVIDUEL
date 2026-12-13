@@ -347,6 +347,11 @@ jobs:
           sonar_get() {
             curl -sS -u "${{ secrets.SONAR_TOKEN }}:" -w '\n%{http_code}' "${{ secrets.SONAR_HOST_URL }}$1"
           }
+          echo "::group::Vulnérabilités (security)"
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=SECURITY&issueStatuses=OPEN,CONFIRMED&ps=100" || true)
+          echo "HTTP $(echo "$OUT" | tail -1)"
+          echo "$OUT" | sed '$d' | jq -r '"total=\(.total)", (.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) — \(.message)")' || true
+          echo "::endgroup::"
           echo "::group::Bugs (reliability)"
           OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=RELIABILITY&ps=100" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
