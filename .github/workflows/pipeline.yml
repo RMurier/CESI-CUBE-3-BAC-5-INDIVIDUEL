@@ -347,31 +347,36 @@ jobs:
           sonar_get() {
             curl -sS -u "${{ secrets.SONAR_TOKEN }}:" -w '\n%{http_code}' "${{ secrets.SONAR_HOST_URL }}$1"
           }
+          # L'analyse peut porter sur une branche (develop) : sans &branch=, les API lisent la branche principale.
+          SONAR_BRANCH=$(curl -fsS -u "${{ secrets.SONAR_TOKEN }}:" "$CE_TASK_URL" | jq -r '.task.branch // empty')
+          echo "Branche analysée : ${SONAR_BRANCH:-principale}"
+          BR=""
+          if [ -n "$SONAR_BRANCH" ]; then BR="&branch=$SONAR_BRANCH"; fi
           echo "::group::Vulnérabilités (security)"
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&types=VULNERABILITY&resolved=false&ps=100" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&types=VULNERABILITY&resolved=false&ps=100" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
           echo "$OUT" | sed '$d' | jq -r '"total=\(.total)", (.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) — \(.message)")' || true
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&resolved=false&ps=1&facets=types,severities,impactSoftwareQualities,rules" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&resolved=false&ps=1&facets=types,severities,impactSoftwareQualities,rules" || true)
           echo "$OUT" | sed '$d' | jq -r '.facets[]? | "  \(.property): " + ([.values[] | select(.count > 0) | "\(.val)=\(.count)"] | join(" "))' || true
-          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=security_rating,vulnerabilities,new_security_rating,new_vulnerabilities,security_hotspots" || true)
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=security_rating,vulnerabilities,new_security_rating,new_vulnerabilities,security_hotspots" || true)
           echo "Mesures sécurité : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
-          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=software_quality_security_rating,software_quality_security_issues,new_software_quality_security_rating,software_quality_blocker_issues" || true)
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=software_quality_security_rating,software_quality_security_issues,new_software_quality_security_rating,software_quality_blocker_issues" || true)
           echo "Mesures sécurité (MQR) : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
           echo "Quality Gate brute : $(echo "$QG_JSON" | jq -c '.projectStatus' || true)"
           echo "::endgroup::"
           echo "::group::Bugs (reliability)"
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=RELIABILITY&ps=100" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&impactSoftwareQualities=RELIABILITY&ps=100" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
           echo "$OUT" | sed '$d' | jq -r '"total=\(.total)", (.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) — \(.message)")' || true
           echo "::endgroup::"
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&ps=1" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&ps=1" || true)
           echo "Toutes issues : HTTP $(echo "$OUT" | tail -1) total=$(echo "$OUT" | sed '$d' | jq -r '.total' || true)"
-          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=bugs,reliability_rating,new_bugs,coverage,ncloc,lines_to_cover,uncovered_lines" || true)
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=bugs,reliability_rating,new_bugs,coverage,ncloc,lines_to_cover,uncovered_lines" || true)
           echo "Mesures projet : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
           OUT=$(sonar_get "/api/projects/search?projects=$PROJECT_KEY" || true)
           echo "Projet : $(echo "$OUT" | sed '$d' | jq -c '.components' || true)"
           echo "::group::Fichiers les moins couverts"
-          OUT=$(sonar_get "/api/measures/component_tree?component=$PROJECT_KEY&metricKeys=coverage,uncovered_lines&qualifiers=FIL&strategy=all&s=metric&metricSort=uncovered_lines&asc=false&ps=40" || true)
+          OUT=$(sonar_get "/api/measures/component_tree?component=$PROJECT_KEY$BR&metricKeys=coverage,uncovered_lines&qualifiers=FIL&strategy=all&s=metric&metricSort=uncovered_lines&asc=false&ps=40" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
           echo "$OUT" | sed '$d' | jq -r '.components[]? | "  \(.path)  " + ([.measures[] | "\(.metric)=\(.value)"] | join(" "))' || true
           echo "::endgroup::"
