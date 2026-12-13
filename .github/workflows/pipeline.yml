@@ -348,9 +348,13 @@ jobs:
             curl -sS -u "${{ secrets.SONAR_TOKEN }}:" -w '\n%{http_code}' "${{ secrets.SONAR_HOST_URL }}$1"
           }
           echo "::group::Vulnérabilités (security)"
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=SECURITY&issueStatuses=OPEN,CONFIRMED&ps=100" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&types=VULNERABILITY&resolved=false&ps=100" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
           echo "$OUT" | sed '$d' | jq -r '"total=\(.total)", (.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) — \(.message)")' || true
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&resolved=false&ps=1&facets=types,severities,impactSoftwareQualities,rules" || true)
+          echo "$OUT" | sed '$d' | jq -r '.facets[]? | "  \(.property): " + ([.values[] | select(.count > 0) | "\(.val)=\(.count)"] | join(" "))' || true
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=security_rating,vulnerabilities,new_security_rating,new_vulnerabilities,security_hotspots" || true)
+          echo "Mesures sécurité : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
           echo "::endgroup::"
           echo "::group::Bugs (reliability)"
           OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=RELIABILITY&ps=100" || true)
