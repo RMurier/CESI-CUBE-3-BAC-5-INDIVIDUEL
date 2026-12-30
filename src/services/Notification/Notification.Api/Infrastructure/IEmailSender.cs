@@ -15,7 +15,7 @@ public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEm
 {
     public Task SendAsync(Guid userId, string subject, string body, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("[EMAIL STUB] À user {UserId} — {Subject}: {Body}", userId, subject, body);
+        logger.LogInformation("[EMAIL STUB] À user {UserId}, {Subject}: {Body}", userId, subject, body);
         return Task.CompletedTask;
     }
 }

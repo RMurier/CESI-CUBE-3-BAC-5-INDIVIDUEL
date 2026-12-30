@@ -122,7 +122,7 @@ public sealed class StripePaymentGateway : IPaymentGateway
         Event stripeEvent;
         try
         {
-            // throwOnApiVersionMismatch: false — la version d'API du compte Stripe peut être plus récente que le SDK.
+            // throwOnApiVersionMismatch: false : la version d'API du compte Stripe peut être plus récente que le SDK.
             stripeEvent = EventUtility.ConstructEvent(payload, signatureHeader, _options.WebhookSecret, throwOnApiVersionMismatch: false);
         }
         catch (StripeException)

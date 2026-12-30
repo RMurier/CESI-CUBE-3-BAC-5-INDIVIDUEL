@@ -186,12 +186,11 @@ app.MapPost("/auth/register", async (RegisterRequest request, IdentityDbContext 
 
 // Lien cliqué depuis l'email de confirmation (voir EmailConfirmationRequestedConsumer, Notification.Api) :
 // doit rester un GET simple (pas d'appel JS), donc réponse HTML directe plutôt qu'un redirect vers le frontend.
-app.MapGet("/auth/confirm-email", async (string token, EmailConfirmationService confirmations) =>
+app.MapGet("/auth/confirm-email", async (string? token, EmailConfirmationService confirmations) =>
 {
-    bool confirmed = await confirmations.ConfirmAsync(token);
-    return confirmed
-        ? Results.Content("<!doctype html><title>Email confirmé</title><h1>Email confirmé</h1><p>Vous pouvez fermer cette page.</p>", "text/html")
-        : Results.Content("<!doctype html><title>Lien invalide</title><h1>Lien invalide ou expiré</h1>", "text/html", statusCode: StatusCodes.Status400BadRequest);
+    // Lien tronqué par un client mail : même page qu'un jeton inconnu, pas le 400 nu du framework.
+    bool confirmed = !string.IsNullOrEmpty(token) && await confirmations.ConfirmAsync(token);
+    return confirmed ? EmailConfirmationPage.Confirmed(frontendOrigin) : EmailConfirmationPage.Invalid(frontendOrigin);
 }).AllowAnonymous();
 
 app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOmniaClient omnia, IOptions<AdminOptions> admins, ILoggerFactory loggerFactory) =>

@@ -1,6 +1,6 @@
 {
   "uid": "collector-overview",
-  "title": "Collector — vue d'ensemble",
+  "title": "Collector : vue d'ensemble",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "10s",
@@ -203,7 +203,7 @@
     },
     {
       "id": 7,
-      "title": "RabbitMQ — messages en attente",
+      "title": "RabbitMQ : messages en attente",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -235,7 +235,7 @@
     },
     {
       "id": 8,
-      "title": "RabbitMQ — messages publiés / s",
+      "title": "RabbitMQ : messages publiés / s",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",

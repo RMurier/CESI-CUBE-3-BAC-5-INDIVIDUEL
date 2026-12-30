@@ -40,7 +40,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // cacheComponents/partialPrefetching désactivés : l'app est un SPA 100% client (contexte
   // d'auth + fetch côté client vers les API externes), aucune page ne fait de fetch serveur
-  // à mettre en cache — ces flags n'imposeraient que des contraintes de Suspense sans bénéfice.
+  // à mettre en cache, ces flags n'imposeraient que des contraintes de Suspense sans bénéfice.
   turbopack: {
     rules: {
       "*.css": {

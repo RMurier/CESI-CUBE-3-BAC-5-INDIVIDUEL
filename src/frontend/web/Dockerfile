@@ -36,7 +36,7 @@ RUN apk upgrade --no-cache
 
 # L'image Next.js "standalone" ne lance que "node server.js" : le CLI npm, yarn et corepack
 # embarqués dans l'image de base node:22-alpine ne servent à rien à l'exécution, et Trivy y
-# détecte régulièrement des CVE HIGH (ex. brace-expansion, pacote, picomatch — dépendances de
+# détecte régulièrement des CVE HIGH (ex. brace-expansion, pacote, picomatch, dépendances de
 # npm lui-même, pas de l'app). On les retire du stage final.
 RUN rm -rf \
     /usr/local/lib/node_modules/npm \

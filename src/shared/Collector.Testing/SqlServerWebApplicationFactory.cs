@@ -34,7 +34,7 @@ public abstract class SqlServerWebApplicationFactory<TEntryPoint, TDbContext>
         await _sqlContainer.StartAsync();
 
         // Lu par WebApplication.CreateBuilder(args) au tout début de Program.cs (AddEnvironmentVariables
-        // fait partie des sources de config par défaut) — doit donc être positionné AVANT que le host
+        // fait partie des sources de config par défaut), doit donc être positionné AVANT que le host
         // lazy de WebApplicationFactory ne soit construit (donc avant le premier CreateClient()/Services).
         Environment.SetEnvironmentVariable("ConnectionStrings__Default", _sqlContainer.GetConnectionString());
         Environment.SetEnvironmentVariable("Jwt__SigningKey", TestJwtTokenFactory.SigningKey);

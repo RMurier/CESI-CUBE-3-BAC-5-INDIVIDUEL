@@ -39,13 +39,18 @@ public sealed class EmailConfirmationTests(IdentityApiFactory factory) : IClassF
         IdentityDbContext db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
         User user = await db.Users.SingleAsync(u => u.Email == email);
         Assert.True(user.IsEmailConfirmed);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
     }
 
-    [Fact]
-    public async Task Confirming_with_an_unknown_token_is_rejected()
+    [Theory]
+    [InlineData("/auth/confirm-email?token=does-not-exist")]
+    [InlineData("/auth/confirm-email?token=")]
+    [InlineData("/auth/confirm-email")]
+    public async Task Confirming_with_an_unknown_or_missing_token_shows_the_invalid_link_page(string url)
     {
-        HttpResponseMessage response = await factory.CreateClient().GetAsync("/auth/confirm-email?token=does-not-exist");
+        HttpResponseMessage response = await factory.CreateClient().GetAsync(url);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("Lien invalide ou expiré", await response.Content.ReadAsStringAsync());
     }
 }

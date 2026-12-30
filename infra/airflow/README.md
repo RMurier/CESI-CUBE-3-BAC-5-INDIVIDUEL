@@ -1,4 +1,4 @@
-# Airflow — traitements récurrents Collector.shop
+# Airflow : traitements récurrents Collector.shop
 
 Ce dossier **ne déploie pas Airflow** : il contient les DAGs Collector et leur déploiement sur tes instances
 existantes (même serveur, deux instances : `/opt/airflow-dev` et `/opt/airflow-prod`, comme `omnia-airflow` et `porty-airflow`).
@@ -52,7 +52,7 @@ push develop -> `dev`, push master -> `uat`, release publiée -> `production`, d
 `infra/airflow/deploy-dags.sh <dev|prod>` (`prod` sur une release, sinon `dev`) qui :
 1. vérifie : syntaxe Python, id de DAG = nom de fichier, JSON valide, URLs en https ;
 2. envoie les fichiers `collector_*` en SSH (`tar`) à la racine de `dags/` ;
-3. supprime sur le serveur les `collector_*` qui ne sont plus dans le dépôt (DAG renommé/supprimé) — **uniquement ce préfixe** :
+3. supprime sur le serveur les `collector_*` qui ne sont plus dans le dépôt (DAG renommé/supprimé), **uniquement ce préfixe** :
    aucun fichier d'omnia, de porty ou d'un autre projet n'est jamais écrit ni supprimé.
 
 Les DAGs ne sont pas déployés après l'API : si un DAG tourne avant que l'endpoint `/internal/*` qu'il appelle soit déployé, la tâche

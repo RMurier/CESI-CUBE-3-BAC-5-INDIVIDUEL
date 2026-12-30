@@ -29,7 +29,7 @@ export default function CataloguePage() {
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Catalogue</h1>
         <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-          Objets de collection entre particuliers — articles publiés après contrôle automatisé.
+          Objets de collection entre particuliers. Articles publiés après contrôle automatisé.
         </p>
       </div>
 

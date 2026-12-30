@@ -63,7 +63,7 @@ fondé sur le code et les résultats ci-dessous ; aucun test d'intrusion n'a ét
 **Déjà en place** : TLS, jetons courts avec rotation et détection de rejeu, limitation de débit sur `/auth/*`,
 webhooks Stripe signés, NetworkPolicies, conteneurs sans root, scans bloquants et SBOM (README, section 8).
 
-## L8 — Pourquoi les ressources sont réduites, et ce qui est propre à dev
+## L8 : Pourquoi les ressources sont réduites, et ce qui est propre à dev
 
 Dev, uat et prod tournent sur le même nœud k3s (4 cœurs, partagé avec d'autres charges). Le
 scheduler pose un pod selon la somme des `requests` de toute la machine, pas selon l'usage réel.

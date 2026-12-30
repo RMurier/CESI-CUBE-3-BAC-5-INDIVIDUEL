@@ -61,7 +61,7 @@ export function OrderDetailClient({ id }: { id: string }) {
       <p className="text-lg">{order.articleTitle}</p>
       <p role="status" className="text-sm font-medium">
         {orderStatusLabel[order.status]}
-        {pending && " — confirmation du paiement en cours…"}
+        {pending && ", confirmation du paiement en cours…"}
       </p>
       <dl className="grid w-fit grid-cols-2 gap-x-8 gap-y-1 text-sm">
         <dt className="text-zinc-500">Article</dt>

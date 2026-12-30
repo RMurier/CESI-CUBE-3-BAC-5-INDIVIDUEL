@@ -104,7 +104,7 @@ public abstract class RabbitMqConsumer<TEvent> : BackgroundService
             var abandoning = attempt + 1 >= MaxAttempts;
 
             _logger.LogError(ex, "Échec du traitement de l'événement {EventType} sur la queue {Queue} (CorrelationId: {CorrelationId}, tentative {Attempt}/{MaxAttempts}){Abandon}",
-                routingKey, _queueName, correlationId, attempt + 1, MaxAttempts, abandoning ? " — ABANDONNÉ" : "");
+                routingKey, _queueName, correlationId, attempt + 1, MaxAttempts, abandoning ? ", ABANDONNÉ" : "");
 
             // Jusqu'ici invisible ailleurs que dans kubectl logs : un consumer tourne dans un
             // BackgroundService, hors de toute requête HTTP, donc jamais vu par UseOmniaExceptionLogging.

@@ -1,13 +1,13 @@
-# Collector.shop — Bloc "Superviser et assurer le développement des applications logicielles"
+# Collector.shop : Bloc "Superviser et assurer le développement des applications logicielles"
 
 > README de pilotage de projet. Il centralise les consignes, le contexte métier, les décisions
 > d'architecture déjà actées, et surtout les **questions encore ouvertes**. À relire/mettre à jour
-> à chaque session de travail — c'est la source de vérité pour tous les prompts futurs sur ce repo.
+> à chaque session de travail : c'est la source de vérité pour tous les prompts futurs sur ce repo.
 
 - **Évaluation** : Bloc individuel *Superviser et assurer le développement des applications logicielles* (CESI, INFMAALSIA2V)
 - **Rôle joué** : Lead Developer chez Collector (start-up fictive)
 - **Format de rendu** : Soutenance orale 20 min + 15 min d'échange, devant un public "spécialiste du développement" (pas de vulgarisation)
-- **Échéance cible** : soutenance en **janvier 2027** (jour exact non fixé — voir [Questions ouvertes](#questions-ouvertes))
+- **Échéance cible** : soutenance en **janvier 2027** (jour exact non fixé, voir [Questions ouvertes](#questions-ouvertes))
 - **Documents sources** (à la racine du repo, ne pas modifier) :
   - `Consignes eval bloc Superviser et Assurer Développment.pdf`
   - `contexte_Collector.pdf`
@@ -27,7 +27,7 @@ une marketplace web de vente d'objets de collection **entre particuliers**.
   Embauches futures possibles, pas de contrainte budget/RH dans l'exercice (mais rester réaliste,
   pas de "mouton à 5 pattes").
 - SI existant limité : Office 365 Business Standard, Power BI, Exchange, Adobe CC, laptops Windows 11,
-  1 Mac (design), site vitrine WordPress hébergé en France. **Rien d'existant côté app** — tout est à
+  1 Mac (design), site vitrine WordPress hébergé en France. **Rien d'existant côté app** : tout est à
   construire.
 
 ### Rôles utilisateurs
@@ -42,7 +42,7 @@ une marketplace web de vente d'objets de collection **entre particuliers**.
 ### Règles métier clés
 
 - Chat acheteur ↔ vendeur accessible depuis les espaces dédiés ; modération possible par l'admin.
-- Paiement **uniquement via la plateforme** (carte bancaire pour la v1) — les échanges d'infos
+- Paiement **uniquement via la plateforme** (carte bancaire pour la v1) : les échanges d'infos
   personnelles (email, téléphone) entre acheteur/vendeur doivent être **techniquement empêchés**
   (anti-contournement du paiement).
 - Chaque article : photos + description + prix + frais de port. **Contrôle avant mise en ligne**,
@@ -50,8 +50,8 @@ une marketplace web de vente d'objets de collection **entre particuliers**.
 - Changement de prix → (1) notifier les acheteurs intéressés, (2) notifier un composant back-office
   anti-fraude.
 - La direction veut pouvoir **brancher** un outil de détection de fraude/anomalie (prix suspect,
-  vendeur suspect) — build vs buy non tranché, l'architecture doit juste le permettre.
-- Notifications : nouvel article, article correspondant à un centre d'intérêt — paramétrables,
+  vendeur suspect), build vs buy non tranché, l'architecture doit juste le permettre.
+- Notifications : nouvel article, article correspondant à un centre d'intérêt, paramétrables,
   visibles dans l'espace perso + envoyées par email.
 - Contraintes transverses : **internationalisation**, **accessibilité**, **sécurité de premier plan**
   (transactions financières), **architecture évolutive** (facilité d'ajout de features : enchères,
@@ -77,14 +77,14 @@ La mission se déroule en **3 phases**, toutes à restituer en soutenance :
      de **backlog** (user stories + critères d'acceptation).
    - Schéma d'architecture technique (sécurité incluse : BDD, protocole de comm, framework...).
    - **Expérimentation** documentée d'une techno/plateforme critique (pas un simple test de langage
-     ou de communication front/back) — protocole, environnement de test, étapes de reproduction,
+     ou de communication front/back), protocole, environnement de test, étapes de reproduction,
      difficultés, limites, résultats justifiant l'adoption (ou le rejet).
    - Développement du prototype : au moins **une fonctionnalité métier** fonctionnelle, démontrée par
      tests d'appel/acceptation (réutilisables comme 2 des tests minimum du pipeline CI/CD). Respect
      de l'architecture définie, intégration d'une solution de sécurité (HTTPS/TLS, auth/autorisation,
      scan de vulnérabilités), d'une composante d'observabilité (logs centralisés, métriques ou
      tracing), pipeline CI/CD avec **au minimum 2 types de tests**.
-   - Démonstration en soutenance de la **montée en charge** (Siege/JMeter ou équivalent) — pas
+   - Démonstration en soutenance de la **montée en charge** (Siege/JMeter ou équivalent), pas
      obligatoirement dans le pipeline CI/CD.
 3. **Plan de remédiation (analyse sécurité)**
    - Analyse des résultats de tests et métriques collectées (dont les tests de charge).
@@ -135,29 +135,29 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Langage backend | **C# / .NET uniquement**, microservices | 2026-10-11 | Confort du dev, cohérence stack, pas de dispersion polyglotte finalement (Python envisagé puis écarté) |
 | Frontend | **Next.js (React)**, SPA assez complet | 2026-10-11 | Demandé explicitement, parcours complet démontrable en soutenance |
 | Base de données | **SQL Server uniquement**, **une instance par environnement**, avec une base et un utilisateur limité par service ([ADR 0032](docs/adr/0032-sql-server-unique-par-environnement.md)) | 2026-12-27 | Remplace « une instance par service » (2026-10-11) : quinze instances étaient démesurées pour un seul serveur. Un service ne lit toujours pas la base d'un autre, les droits SQL l'en empêchent |
-| Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur — à documenter comme solution de sécurité minimale (critère grille #8) |
+| Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
 | CI/CD | **GitHub + GitHub Actions** | 2026-10-11 | Intégration simple, registre d'images GHCR, Dependabot/CodeQL dispo |
 | Qualité de code | **SonarQube auto-hébergé** (serveur déjà existant côté utilisateur) | 2026-10-11 | Déjà en place, pas de nouvel outil à opérer |
 | Orchestration | **K3s sur un serveur OVH déjà provisionné** | 2026-10-11 | Remplit l'exigence "environnement managé" du critère #5 |
-| Entrée réseau / Gateway | **Traefik** (fourni nativement par k3s), **pas de gateway applicatif custom** (YARP abandonné) | 2026-10-11 | Traefik déjà présent sur le serveur OVH — routage HTTP/HTTPS direct vers chaque service K8s (IngressRoute), chaque service valide son propre JWT. Moins de code à maintenir pour un solo dev |
-| Environnements | **3 environnements : dev, uat, prod**, chacun un namespace K8s dédié (`collector-dev`, `collector-uat`, `collector-prod`) | 2026-10-11 | Un seul chart Helm, une valeur par environnement — déployable sans changement de template |
+| Entrée réseau / Gateway | **Traefik** (fourni nativement par k3s), **pas de gateway applicatif custom** (YARP abandonné) | 2026-10-11 | Traefik déjà présent sur le serveur OVH, routage HTTP/HTTPS direct vers chaque service K8s (IngressRoute), chaque service valide son propre JWT. Moins de code à maintenir pour un solo dev |
+| Environnements | **3 environnements : dev, uat, prod**, chacun un namespace K8s dédié (`collector-dev`, `collector-uat`, `collector-prod`) | 2026-10-11 | Un seul chart Helm, une valeur par environnement, déployable sans changement de template |
 | Secrets | **Infisical**, synchronisé vers K8s via l'Infisical Secrets Operator | 2026-10-11 | Demandé explicitement par l'utilisateur |
 | Version .NET | **.NET 10 (LTS)** | 2026-10-11 | Dernière LTS disponible à la date du projet |
 | Observabilité (logs) | **Omnia** (outil propriétaire de l'utilisateur, omnia-monitoring.com) : exceptions non gérées, connexions, alertes Grafana, et logs `ILogger` >= Warning (file bornée + plafond 60/min, 2026-12-04) | 2026-10-11 | Outil déjà opéré par l'utilisateur ; le plafond évite de rejouer l'incident de flot de logs du 2026-10-24 |
 | Observabilité (métriques) | **Prometheus + Grafana**, en complément d'Omnia si besoin | 2026-10-11 | Standard K8s, dashboards de charge utiles en soutenance |
 | Load testing | **k6** (scénario versionné dans `load-tests/`) | 2026-10-19 | Scriptable en JS, seuils qui font échouer le run (réutilisable en gate), ~50 Mo de RAM ; équivalent accepté par les consignes (« Siege/JMeter ou équivalent ») |
-| Stratégie de branches | **`develop`→dev, `uat`→uat, `master`→prod** (push direct, pas de tags), déploiement prod protégé par l'environnement GitHub "production" (reviewer requis) | 2026-10-14 | Le repo utilise `master` comme branche par défaut (pas `main`) — alignement du pipeline CD sur les branches réelles, schéma tag-based abandonné pour rester simple en solo dev |
-| Stratégie de branches (révisée) | **`develop`→dev, `master`→uat, release (tag) publiée depuis master→prod** — remplace la ligne ci-dessus, branche `uat` dédiée abandonnée | 2026-10-20 | `develop`/`uat`/`master` ne divergeaient jamais vraiment en contenu : les garder synchronisées demandait un fast-forward manuel à chaque fois (observé en session). Une release versionnée (tag) est un geste de promotion en prod plus explicite et plus sûr qu'un simple 3e push ; `deploy-prod` ne rebuild pas, il réutilise par son SHA l'image déjà buildée/poussée lors du push sur master qui a précédé la release — ce qui tourne en prod est donc exactement ce qui a été validé en uat |
+| Stratégie de branches | **`develop`→dev, `uat`→uat, `master`→prod** (push direct, pas de tags), déploiement prod protégé par l'environnement GitHub "production" (reviewer requis) | 2026-10-14 | Le repo utilise `master` comme branche par défaut (pas `main`), alignement du pipeline CD sur les branches réelles, schéma tag-based abandonné pour rester simple en solo dev |
+| Stratégie de branches (révisée) | **`develop`→dev, `master`→uat, release (tag) publiée depuis master→prod** : remplace la ligne ci-dessus, branche `uat` dédiée abandonnée | 2026-10-20 | `develop`/`uat`/`master` ne divergeaient jamais vraiment en contenu : les garder synchronisées demandait un fast-forward manuel à chaque fois (observé en session). Une release versionnée (tag) est un geste de promotion en prod plus explicite et plus sûr qu'un simple 3e push ; `deploy-prod` ne rebuild pas, il réutilise par son SHA l'image déjà buildée/poussée lors du push sur master qui a précédé la release : ce qui tourne en prod est donc exactement ce qui a été validé en uat |
 | Nom de domaine | **romainmurier.com** : `dev.collector.romainmurier.com` (dev), `uat.collector.romainmurier.com` (uat), `collector.romainmurier.com` (prod) | 2026-10-14 | Domaine personnel de l'utilisateur, déjà configurable (DNS + cert-manager/Let's Encrypt) |
-| Séparation des secrets | **GitHub** (secrets de **repo**, une seule valeur de chaque) = secrets d'infra CI/CD : `KUBE_CONFIG_B64`, `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, `SONAR_HOST_URL`/`SONAR_TOKEN`. **Infisical** = secrets applicatifs uniquement, jamais lus par la CI — synchronisés en continu vers K8s par l'Infisical Secrets Operator (`resyncInterval: 60`), dont le Secret d'auth (`infisical-machine-identity`) est lui-même reprovisionné à chaque déploiement via `--set` depuis les GitHub Secrets ci-dessus | 2026-10-15 | Les 3 environnements tournent sur le **même cluster OVH physique** : ce sont des valeurs identiques pour dev/uat/prod, donc secret de repo (pas de secret d'environnement — le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production`, dupliquer la valeur n'ajoutait aucune barrière réelle en plus). Objectif annexe : changer de serveur (nouveau `KUBE_CONFIG_B64`) ne doit demander aucune étape manuelle côté Infisical — satisfait en faisant provisionner `infisical-machine-identity` par le chart lui-même |
+| Séparation des secrets | **GitHub** (secrets de **repo**, une seule valeur de chaque) = secrets d'infra CI/CD : `KUBE_CONFIG_B64`, `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, `SONAR_HOST_URL`/`SONAR_TOKEN`. **Infisical** = secrets applicatifs uniquement, jamais lus par la CI, synchronisés en continu vers K8s par l'Infisical Secrets Operator (`resyncInterval: 60`), dont le Secret d'auth (`infisical-machine-identity`) est lui-même reprovisionné à chaque déploiement via `--set` depuis les GitHub Secrets ci-dessus | 2026-10-15 | Les 3 environnements tournent sur le **même cluster OVH physique** : ce sont des valeurs identiques pour dev/uat/prod, donc secret de repo (pas de secret d'environnement : le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production`, dupliquer la valeur n'ajoutait aucune barrière réelle en plus). Objectif annexe : changer de serveur (nouveau `KUBE_CONFIG_B64`) ne doit demander aucune étape manuelle côté Infisical, satisfait en faisant provisionner `infisical-machine-identity` par le chart lui-même |
 | Mot de passe SQL Server par service | `MSSQL_PASSWORD__<service>` : un utilisateur `collector_<service>` par service ; `MSSQL_SA_PASSWORD` réservé à l'initialisation. Chaque pod ne reçoit que ses propres secrets | 2026-12-27 | Remplace « un `sa` par service » (2026-10-16) : plus aucun service n'est administrateur de SQL Server |
 | Paiement | **Stripe Checkout hébergé** en mode test + **Stripe Connect Express** : *destination charge* avec `application_fee_amount`. La commission de 5 % (calculée sur article + port) est **figée et persistée** sur la commande (`Order.CommissionAmount`) et réellement retenue par la plateforme ; le net part sur le compte Connect du vendeur. Un vendeur sans compte Connect actif ne peut pas vendre. Code derrière `IPaymentGateway` (testable sans réseau) | 2026-10-20 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo (exigence utilisateur) |
 | Traitements récurrents | **Airflow existant** de l'utilisateur (aucune nouvelle instance) : endpoints `/internal/*` protégés par `X-Maintenance-Key` (404 si clé absente) appelés par 3 DAGs (`collector_expire_pending_orders`, `collector_purge_refresh_tokens`, `collector_commission_report`), pas de scheduler dans les services. Convention des dépôts `{app}-airflow` : fichiers à plat préfixés `collector_`, un fichier par DAG. dev **et** uat partagent l'instance dev (`/opt/airflow-dev`), une tâche par environnement (`expand`), prod sur `/opt/airflow-prod` | 2026-10-20 | Un seul fichier par DAG pour 2 environnements, aucune collision avec omnia/porty (préfixe), l'instance dev ne peut pas atteindre la prod |
 | Stack de monitoring | **Prometheus + kube-state-metrics + Grafana + Headlamp**, un chart par dossier (`infra/prometheus`, `infra/kube-state-metrics`, `infra/grafana`, `infra/headlamp`), un seul namespace `collector-monitoring` pour les 3 environnements. **Pas d'ArgoCD** (le pipeline fait déjà `helm upgrade`), pas de Loki (logs = Omnia), pas d'Alertmanager. Mot de passe admin Grafana dans Infisical (`/monitoring`). Headlamp en lecture seule (jeton `view`) | 2026-10-20 | RAM limitée sur un serveur unique ; voir les pods se créer pendant les tests de charge sans outil GitOps |
-| Déploiements annexes | Monitoring (`deploy-prometheus`, `deploy-kube-state-metrics`, `deploy-headlamp`, `deploy-grafana` — un job par chart) et DAGs Airflow (`deploy-airflow`) se déploient **en parallèle** de `deploy-dev/uat/prod` et entre eux, avec les mêmes conditions : `needs: build-and-push`, mêmes branches, mêmes environnements GitHub (approbation « production » sur master) | 2026-10-20 | « Mis à jour à chaque push comme l'application » (exigence utilisateur) ; scindé en 4 jobs (un seul job monitoring jugé trop gros) |
+| Déploiements annexes | Monitoring (`deploy-prometheus`, `deploy-kube-state-metrics`, `deploy-headlamp`, `deploy-grafana` : un job par chart) et DAGs Airflow (`deploy-airflow`) se déploient **en parallèle** de `deploy-dev/uat/prod` et entre eux, avec les mêmes conditions : `needs: build-and-push`, mêmes branches, mêmes environnements GitHub (approbation « production » sur master) | 2026-10-20 | « Mis à jour à chaque push comme l'application » (exigence utilisateur) ; scindé en 4 jobs (un seul job monitoring jugé trop gros) |
 | Interface de test de charge | **Serveur local Node sans dépendance** (`load-tests/ui`) : k6 sur 1 à N environnements en parallèle, logs en direct, panneau pods/HPA via kubectl, envoi des métriques k6 vers Prometheus (remote-write via port-forward) | 2026-10-20 | Démo configurable sans ligne de commande ; prod plafonnée et confirmée |
-| Licence SQL Server en prod | **Édition Developer conservée partout**, pas de bascule vers une licence Standard/Enterprise ni une offre managée | 2026-10-24 | Évaluation académique (POC), pas une vraie mise en production commerciale — risque de licence accepté explicitement, hors périmètre de l'exercice |
+| Licence SQL Server en prod | **Édition Developer conservée partout**, pas de bascule vers une licence Standard/Enterprise ni une offre managée | 2026-10-24 | Évaluation académique (POC), pas une vraie mise en production commerciale, risque de licence accepté explicitement, hors périmètre de l'exercice |
 | CORS frontend uat/prod | **Non traité** : seule l'origine dev locale (`http://localhost:3000`, `appsettings.Development.json`) est câblée ; `Cors__FrontendOrigin` du ConfigMap pointe déjà vers le bon domaine par environnement (voir section 4 "Nom de domaine") donc le gap n'est que dans les fichiers `appsettings.Development.json`, pas en K8s | 2026-10-24 | Accepté comme limite connue, pas bloquant pour la soutenance (les 3 environnements K8s ont déjà la bonne valeur via le ConfigMap) |
 | Email transactionnel | **SMTP OVH** (`Smtp__Host/Port/User/Password/From` dans Infisical), `SmtpEmailSender` dans Notification.Api. Email résolu via un nouvel endpoint interne `GET /internal/users/{id}/email` sur Identity.Api (même mécanisme `X-Maintenance-Key` que les endpoints Airflow). Secret absent = retombe sur `LoggingEmailSender` (log uniquement) | 2026-10-24 | SMTP déjà disponible côté hébergeur OVH de l'utilisateur, pas de nouveau fournisseur à intégrer |
 | Confirmation d'email | **Flux événementiel** : `/auth/register` (Identity) émet `EmailConfirmationRequestedEvent` (RabbitMQ) après création du jeton (`ConfirmationToken`, même protocole que `RefreshToken`, hash seul persisté, 48h de validité) ; Notification consomme et envoie le lien vers `GET /auth/confirm-email?token=...` (Identity, réponse HTML directe, pas de redirect frontend). `User.IsEmailConfirmed` mis à jour, mais **rien n'est bloqué** pour un compte non confirmé (pas demandé). Purge quotidienne (`collector_purge_confirmation_tokens`, même pattern que `collector_purge_refresh_tokens`) | 2026-10-24 | Mêmes patterns que l'existant (RefreshToken, OrderPaidEvent/Consumer, DAG Airflow) plutôt que d'introduire un nouveau mécanisme |
@@ -168,7 +168,7 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 
 ## 5. Architecture technique proposée
 
-Découpage **microservices C#**, exposés directement par **Traefik** (fourni nativement par k3s —
+Découpage **microservices C#**, exposés directement par **Traefik** (fourni nativement par k3s,
 pas de gateway applicatif custom à maintenir), communiquant en synchrone (HTTP/REST, DNS K8s natif)
 pour les requêtes utilisateur et en asynchrone (RabbitMQ, aussi via DNS K8s) pour les événements
 métier. Chaque service possède sa **propre base** et son utilisateur SQL, limité à cette base, sur une instance
@@ -241,18 +241,18 @@ flowchart TB
 - Prometheus lit `/metrics` sur les 5 services .NET et les 5 envoient leurs erreurs à Omnia ; un seul trait
   est dessiné pour chacun, par lisibilité.
 - Traits pleins = appels synchrones (Traefik route directement vers le `Service` K8s de chaque
-  microservice — pas de passage applicatif intermédiaire).
+  microservice, pas de passage applicatif intermédiaire).
 - Traits pointillés = événements asynchrones via RabbitMQ, atteint lui aussi en DNS K8s natif
   (`collector-rabbitmq`). Moderation n'est pas exposé par Traefik : il ne communique que par RabbitMQ.
 
 ### Services (tous ASP.NET Core / C#)
 
-1. **Identity** (`src/services/Identity/Identity.Api`) — comptes acheteur/vendeur/admin, rôles,
+1. **Identity** (`src/services/Identity/Identity.Api`) : comptes acheteur/vendeur/admin, rôles,
    `POST /auth/register`, `POST /auth/login` (JWT d'accès 15 min + refresh token), `POST /auth/refresh`
    (rotation, détection de rejeu), `POST /auth/logout` (révocation), `POST /auth/become-seller`. Rate limiting
    sur `/auth/*`. Tout compte est acheteur par défaut, le switch de rôle acheteur ↔ vendeur se fait via
    `become-seller`. `POST /internal/maintenance/purge-refresh-tokens` (clé de maintenance, appelé par Airflow).
-2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) — boutiques virtuelles (1 vendeur → N
+2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : boutiques virtuelles (1 vendeur → N
    boutiques), articles avec photos (`POST /shops`, `POST /shops/{id}/articles`, `GET /articles` catalogue public,
    `GET /articles/{id}/photos/{photoId}`,
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
@@ -262,20 +262,20 @@ flowchart TB
    `GET /orders/{id}`, `POST /webhooks/stripe` (signature vérifiée, idempotent). **Onboarding vendeur** Stripe
    Connect : `POST /seller/payout-account/onboarding`, `GET /seller/payout-account`. **Maintenance** (Airflow) :
    `POST /internal/maintenance/expire-pending-orders`, `GET /internal/reports/commissions`.
-3. **Chat** (`src/services/Chat/Chat.Api`) — `ChatHub` SignalR (`/hubs/chat`, JWT via query string
+3. **Chat** (`src/services/Chat/Chat.Api`) : `ChatHub` SignalR (`/hubs/chat`, JWT via query string
    `access_token`), historique persistant, **filtrage automatique email/téléphone** dans les messages
    (anti-contournement du paiement, `PersonalDataFilter`).
-4. **Notification** (`src/services/Notification/Notification.Api`) — `POST /subscriptions` (centres
+4. **Notification** (`src/services/Notification/Notification.Api`) : `POST /subscriptions` (centres
    d'intérêt acheteur), consomme `ArticlePublishedEvent` et notifie (in-app + email stub via
    `IEmailSender`, fournisseur SMTP réel à brancher plus tard) les acheteurs dont un mot-clé matche ;
    consomme aussi `OrderPaidEvent` (confirmation à l'acheteur, « article vendu » au vendeur).
-5. **Moderation/Fraud** (`src/services/Moderation/Moderation.Api`) — consomme `ArticleSubmittedEvent`
+5. **Moderation/Fraud** (`src/services/Moderation/Moderation.Api`) : consomme `ArticleSubmittedEvent`
    (règles auto. : prix/description/titre) et publie `ArticleModerationResultEvent` ; consomme aussi
    `PriceChangedEvent` pour flaguer les variations de prix suspectes (> 50 %). Trace d'audit persistée
    (`ModerationDecision`) ; la détection passe par l'interface `IFraudDetector` (implémentation par règles
    aujourd'hui) : brancher un outil externe = ajouter une implémentation et changer l'enregistrement DI,
    sans toucher aux consumers (build/buy non tranché par la direction).
-6. **Frontend** (`src/frontend/web`) — Next.js (App Router), `output: "standalone"` pour l'image Docker.
+6. **Frontend** (`src/frontend/web`) : Next.js (App Router), `output: "standalone"` pour l'image Docker.
    Headers de sécurité (HSTS, CSP en production), renouvellement automatique du jeton d'accès, achat via
    Stripe Checkout, pages `/commandes`, onboarding des paiements vendeur sur `/compte`.
 
@@ -289,22 +289,22 @@ flowchart TB
 OVH, configuré via les `IngressRoute`/`Middleware` du chart Helm (`infra/helm/collector`).
 
 **Fil rouge "fonctionnalité métier"** (critère grille #3) : *publication d'un article avec contrôle
-automatisé avant mise en ligne* — couvre Catalog (soumission), Moderation (règles auto.), Notification
+automatisé avant mise en ligne*, couvre Catalog (soumission), Moderation (règles auto.), Notification
 (alerte aux acheteurs intéressés), et traverse RabbitMQ + 3 bases distinctes. Bon
 candidat pour la démo car il active plusieurs services en une seule action utilisateur.
 
 ### MVP par phases (réalisme solo dev, ~1-2 mois)
 
-- **Phase A — Socle** : Identity + Catalog/Shop (CRUD boutiques/articles + catalogue) + Frontend
+- **Phase A (Socle)** : Identity + Catalog/Shop (CRUD boutiques/articles + catalogue) + Frontend
   Next.js (parcours visiteur → inscription → publication article → achat simplifié) + pipeline
   CI/CD de base (build, tests unitaires, SonarQube, image Docker, déploiement dev sur K3s).
-- **Phase B — Différenciation** : RabbitMQ + événements, Chat SignalR, Notification service (mail +
+- **Phase B (Différenciation)** : RabbitMQ + événements, Chat SignalR, Notification service (mail +
   in-app), déploiement uat sur K3s, observabilité (Omnia + Prometheus/Grafana).
-- **Phase C — Sécurité & qualité** : Moderation/Fraud (règles auto.), scan de vulnérabilités dans le
+- **Phase C (Sécurité & qualité)** : Moderation/Fraud (règles auto.), scan de vulnérabilités dans le
   pipeline, tests de charge (Siege/JMeter), plan de remédiation, durcissement sécurité (HTTPS/TLS
   partout, policies K8s, secrets via Infisical).
 
-> Objectif : à chaque fin de phase, le POC est démontrable de bout en bout — évite l'écueil "tout est
+> Objectif : à chaque fin de phase, le POC est démontrable de bout en bout, évite l'écueil "tout est
 > à moitié fait" à l'approche de la soutenance.
 
 ---
@@ -314,11 +314,11 @@ candidat pour la démo car il active plusieurs services en une seule action util
 | Niveau | Outils (C#) | Outils (frontend) | Cible |
 |---|---|---|---|
 | Unitaire | xUnit + Moq | Jest / React Testing Library | Logique métier isolée (règles commission, règles modération, validation backlog) |
-| Intégration | xUnit + `WebApplicationFactory` + Testcontainers (SQL Server) | — | Endpoints API avec vraie base (éphémère) ; RabbitMQ y est remplacé par `FakeEventBus` |
-| Acceptation | xUnit (`src/tests/Collector.Acceptance.Tests`, `[Trait("Category", "Acceptance")]`) par HTTP contre les images Docker réelles reliées par RabbitMQ (`docker-compose.acceptance.yml`) | — | Fil rouge article → modération → notification (publication + notification de l'abonné, rejet sans notification) — job CI bloquant « Tests d'acceptation » |
-| Accessibilité | — | `jest-axe` (axe-core) dans Jest, `src/app/__tests__/accessibilite.test.tsx` | Les 7 pages principales (catalogue, détail article, connexion, inscription, compte, commandes, back-office) rendues avec données simulées : zéro violation serious ou critical, sinon le job « Tests frontend » échoue en nommant la page, la règle et l'élément. `color-contrast` exclue (jsdom ne calcule pas les styles) |
-| Charge | k6 (`load-tests/`) | — | Montée en charge du catalogue, hors pipeline |
-| Résilience | `infra/lab/broker-experiment.sh` | — | Messagerie : consumer arrêté, broker recréé ou absent ([expérimentation](docs/experimentation.md)), hors pipeline |
+| Intégration | xUnit + `WebApplicationFactory` + Testcontainers (SQL Server) | - | Endpoints API avec vraie base (éphémère) ; RabbitMQ y est remplacé par `FakeEventBus` |
+| Acceptation | xUnit (`src/tests/Collector.Acceptance.Tests`, `[Trait("Category", "Acceptance")]`) par HTTP contre les images Docker réelles reliées par RabbitMQ (`docker-compose.acceptance.yml`) | - | Fil rouge article → modération → notification (publication + notification de l'abonné, rejet sans notification), job CI bloquant « Tests d'acceptation » |
+| Accessibilité | - | `jest-axe` (axe-core) dans Jest, `src/app/__tests__/accessibilite.test.tsx` | Les 7 pages principales (catalogue, détail article, connexion, inscription, compte, commandes, back-office) rendues avec données simulées : zéro violation serious ou critical, sinon le job « Tests frontend » échoue en nommant la page, la règle et l'élément. `color-contrast` exclue (jsdom ne calcule pas les styles) |
+| Charge | k6 (`load-tests/`) | - | Montée en charge du catalogue, hors pipeline |
+| Résilience | `infra/lab/broker-experiment.sh` | - | Messagerie : consumer arrêté, broker recréé ou absent ([expérimentation](docs/experimentation.md)), hors pipeline |
 | Qualité statique | SonarQube (analyse C#) | SonarQube (analyse JS/TS) | Dette technique, code smells, couverture |
 | Sécurité | `dotnet list package --vulnerable`, Trivy (scan image Docker) | `npm audit` | Scan de vulnérabilités (exigence consignes) |
 
@@ -347,18 +347,18 @@ docker compose -f docker-compose.acceptance.yml down -v
 
 ---
 
-## 7. Pipeline CI/CD (GitHub Actions — implémenté dans `.github/workflows/`)
+## 7. Pipeline CI/CD (GitHub Actions : implémenté dans `.github/workflows/`)
 
 Un seul workflow, `pipeline.yml`, découpé en **jobs séparés par type d'étape** (plus lisible qu'un
 seul gros job "qualité", et surtout plus proche du schéma attendu par les consignes) :
 `test-backend-unit`, `test-backend-integration`, `test-acceptance`, `test-frontend` et `vulnerabilities`
-tournent en parallèle, après `changes` qui détecte les parties modifiées — unitaires et intégration sont volontairement deux jobs
+tournent en parallèle, après `changes` qui détecte les parties modifiées, unitaires et intégration sont volontairement deux jobs
 distincts (filtrés via `--filter "Category=Unit"` / `"Category=Integration"`, classes marquées
 `[Trait("Category", ...)]`) pour voir immédiatement, dans l'UI GitHub Actions, lequel des deux types
-échoue. `sonar` dépend des quatre jobs de tests (unitaires, intégration, acceptation, frontend —
+échoue. `sonar` dépend des quatre jobs de tests (unitaires, intégration, acceptation, frontend,
 inutile de lancer l'analyse si les tests de base échouent déjà) et réexécute son propre cycle
-build/test côté .NET **et** côté frontend (Jest avec couverture, `sonar.javascript.lcov.reportPaths`)
-— redondant en apparence, mais requis : le scanner Sonar doit encadrer la compilation/les tests
+build/test côté .NET **et** côté frontend (Jest avec couverture, `sonar.javascript.lcov.reportPaths`),
+redondant en apparence, mais requis : le scanner Sonar doit encadrer la compilation/les tests
 elle-même (`sonarscanner begin`/`end`), impossible de le brancher après coup sur un build déjà fait
 ailleurs. Une seule analyse Sonar couvre donc backend **et** frontend (pas deux projets séparés).
 `build-and-push` exige (`needs:`) que les **six** jobs de qualité aient réussi : un test ou un scan
@@ -369,7 +369,7 @@ sur une PR).
 En plus des trois `deploy-dev/uat/prod`, cinq jobs tournent **en parallèle d'eux (et entre eux) avec
 les mêmes conditions de déclenchement** (push develop -> dev, push master -> uat, release publiée ->
 production avec approbation reviewer) : `deploy-prometheus`, `deploy-kube-state-metrics`,
-`deploy-headlamp`, `deploy-grafana` (un par chart, tous dans le namespace `collector-monitoring` —
+`deploy-headlamp`, `deploy-grafana` (un par chart, tous dans le namespace `collector-monitoring`,
 séparés pour qu'un timeout readiness sur l'un n'empêche pas les 3 autres et qu'on voie immédiatement
 lequel est en cause) et `deploy-airflow` (DAGs vers l'instance dev pour develop/master, prod pour une
 release, voir `infra/airflow/README.md`). Chaque push/release modifiant un chart de monitoring ou un
@@ -405,24 +405,24 @@ flowchart TD
 ```
 
 **Séparation stricte des deux magasins de secrets** (décision 2026-10-15, voir section 4) :
-- **GitHub** (Secrets de **repo** — une seule valeur de chaque, les 3 environnements tournant sur
-  le même cluster physique) : uniquement des secrets d'**infra CI/CD** — `KUBE_CONFIG_B64` (accès
+- **GitHub** (Secrets de **repo** : une seule valeur de chaque, les 3 environnements tournant sur
+  le même cluster physique) : uniquement des secrets d'**infra CI/CD**, `KUBE_CONFIG_B64` (accès
   au cluster OVH), `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET` (clientId/clientSecret de la
   Machine Identity Infisical), `SONAR_HOST_URL`/`SONAR_TOKEN`. Le pipeline ne lit **jamais** de
   secret applicatif depuis Infisical : il décode `KUBE_CONFIG_B64` pour parler au cluster, et passe
   `INFISICAL_CLIENT_ID`/`SECRET` à Helm via `--set-string` pour (re)créer le Secret K8s
-  `infisical-machine-identity` à chaque déploiement (`templates/infisical-machine-identity.yaml`)
-  — c'est tout ce dont l'opérateur Infisical a besoin pour s'authentifier lui-même ensuite.
+  `infisical-machine-identity` à chaque déploiement (`templates/infisical-machine-identity.yaml`),
+  c'est tout ce dont l'opérateur Infisical a besoin pour s'authentifier lui-même ensuite.
 - **Infisical** : uniquement des secrets **applicatifs** (`Jwt__SigningKey`,
-  `MSSQL_SA_PASSWORD` et 5× `MSSQL_PASSWORD__<service>`, voir section 4 —, `RabbitMq__UserName`/`Password`).
+  `MSSQL_SA_PASSWORD` et 5× `MSSQL_PASSWORD__<service>`, voir section 4, `RabbitMq__UserName`/`Password`).
   Ils ne transitent **jamais** par ce
-  pipeline — l'Infisical Secrets Operator, installé une fois au niveau cluster, les synchronise lui
+  pipeline : l'Infisical Secrets Operator, installé une fois au niveau cluster, les synchronise lui
   même en continu depuis Infisical vers le Secret K8s de chaque namespace
   (`resyncInterval: 60`, `templates/infisical-secret.yaml`) : changer une valeur dans Infisical la
   propage automatiquement en ~60s, sans passer par la CI.
 
 **Automatisation du changement de serveur** : si le cluster OVH change un jour, seul
-`KUBE_CONFIG_B64` doit être mis à jour dans GitHub Secrets — le prochain push redéploie et
+`KUBE_CONFIG_B64` doit être mis à jour dans GitHub Secrets : le prochain push redéploie et
 reprovisionne automatiquement `infisical-machine-identity` dans les 3 namespaces (plus de
 `kubectl create secret` manuel). Seuls les prérequis vraiment cluster-level (Traefik, cert-manager,
 l'opérateur Infisical lui-même) restent une installation manuelle unique sur le nouveau cluster,
@@ -433,11 +433,11 @@ voir `infra/helm/collector/README.md`.
 ## 8. Sécurité (DevSecOps)
 
 - **HTTPS/TLS** de bout en bout : cert-manager + Let's Encrypt sur l'Ingress K3s (nécessite un nom de
-  domaine — voir questions ouvertes).
+  domaine, voir questions ouvertes).
 - **AuthN/AuthZ** : JWT maison émis par Identity, **vérifié indépendamment par chaque service**
-  (Traefik ne fait que TLS + routage, pas de validation JWT centralisée — évite un point de défaillance
+  (Traefik ne fait que TLS + routage, pas de validation JWT centralisée, évite un point de défaillance
   unique) + policies par rôle (acheteur/vendeur/admin).
-- **Secrets** : Infisical (pas de secret en clair dans le repo ni dans les manifests K8s — injection
+- **Secrets** : Infisical (pas de secret en clair dans le repo ni dans les manifests K8s, injection
   via opérateur Infisical ou init-container).
 - **Scan de vulnérabilités** : dépendances (NuGet/npm audit) + images Docker (Trivy) dans le pipeline.
 - **Authentification renforcée** : rate limiting par IP sur `/auth/*` (anti brute force), JWT d'accès 15 min,
@@ -460,7 +460,7 @@ voir `infra/helm/collector/README.md`.
 - **Endpoints de maintenance** `/internal/*` : clé partagée (comparaison à temps constant), désactivés sans
   clé, restriction d'IP optionnelle sur Traefik (`maintenance.allowedCidrs`).
 - **Supply chain** : Dependabot, CodeQL, scan Trivy des images, SBOM CycloneDX par image.
-- **Anti-contournement paiement** : filtrage/masquage des patterns email/téléphone dans le chat —
+- **Anti-contournement paiement** : filtrage/masquage des patterns email/téléphone dans le chat,
   **implémenté** (`Chat.Api/Domain/PersonalDataFilter.cs`, regex appliquée dans `ChatHub.SendMessage`).
 
 **DevSecOps, étape par étape**
@@ -525,7 +525,7 @@ accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révè
 │   │       (chaque *.Api/ contient : Dockerfile, appsettings.json, appsettings.Development.json)
 │   └── frontend/web/                ← Next.js (App Router, TypeScript, Tailwind), Dockerfile
 │       └── src/app/                 ← catalogue, login/register, compte, boutiques/[id], articles/[id],
-│                                        notifications, commandes — cf. section 10.1
+│                                        notifications, commandes, cf. section 10.1
 ├── infra/
 │   ├── helm/collector/             ← l'application (un chart, une values par environnement)
 │   │   ├── Chart.yaml, values.yaml, values-dev.yaml, values-uat.yaml, values-prod.yaml
@@ -552,36 +552,36 @@ Docker : ils tournent en CI.
 
 ---
 
-## 10.1 Frontend Next.js — parcours implémenté (2026-10-13)
+## 10.1 Frontend Next.js : parcours implémenté (2026-10-13)
 
 > Le parcours métier est câblé sur les API d'Identity, Catalog et Notification (section 5). Le **chat SignalR**
 > n'a pas de page dans le frontend : le service existe, son interface est hors périmètre du POC.
 
-- `/` — catalogue public (visiteur, `GET /articles`, articles `Published` uniquement).
-- `/articles/[id]` — détail d'un article + statut de modération.
-- `/login`, `/register` — Identity (`/auth/login`, `/auth/register`), JWT stocké côté client
-  (`localStorage`, décodé pour en extraire `sub`/`email`/`display_name` — les rôles viennent
+- `/` : catalogue public (visiteur, `GET /articles`, articles `Published` uniquement).
+- `/articles/[id]` : détail d'un article + statut de modération.
+- `/login`, `/register` : Identity (`/auth/login`, `/auth/register`), JWT stocké côté client
+  (`localStorage`, décodé pour en extraire `sub`/`email`/`display_name` : les rôles viennent
   directement de la réponse API, jamais décodés depuis le token).
-- `/compte` — tableau de bord : bouton "Devenir vendeur" (`/auth/become-seller`), création de
+- `/compte` : tableau de bord : bouton "Devenir vendeur" (`/auth/become-seller`), création de
   boutique (`POST /shops`), liste des boutiques du vendeur (voir limite ci-dessous).
-- `/boutiques/[shopId]` — détail boutique + formulaire de publication d'article
+- `/boutiques/[shopId]` : détail boutique + formulaire de publication d'article
   (`POST /shops/{id}/articles`), **polling 3 s** sur `GET /shops/{id}` pour visualiser en direct la
   transition `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
-- `/commandes`, `/commandes/[id]` — commandes de l'acheteur et retour de Stripe Checkout ; l'achat part de
+- `/commandes`, `/commandes/[id]` : commandes de l'acheteur et retour de Stripe Checkout ; l'achat part de
   `/articles/[id]`.
-- `/admin` — back-office (rôle Admin) : catégories, articles, utilisateurs, messages du chat.
-- `/notifications` — abonnement à un centre d'intérêt (`POST /subscriptions`) + liste des
+- `/admin` : back-office (rôle Admin) : catégories, articles, utilisateurs, messages du chat.
+- `/notifications` : abonnement à un centre d'intérêt (`POST /subscriptions`) + liste des
   notifications in-app (`GET /notifications/{userId}`, `POST /notifications/{id}/read`).
 
-**Limite connue assumée** : `Catalog.Api` n'expose aucun endpoint "boutiques d'un vendeur" — la
+**Limite connue assumée** : `Catalog.Api` n'expose aucun endpoint "boutiques d'un vendeur", la
 liste des boutiques sur `/compte` est donc reconstituée **côté client** (`localStorage`, par
 utilisateur) au moment de la création. Une boutique créée sur un autre navigateur/appareil reste
 accessible via son URL directe mais n'apparaît pas automatiquement dans cette liste. À corriger en
 ajoutant un vrai `GET /shops?sellerId=` si ce point est jugé bloquant pour la démo.
 
 **Glue backend indispensable ajoutée pour que le frontend fonctionne en local** (Identity, Catalog,
-Notification uniquement — Chat/Moderation non appelés par le frontend pour l'instant) :
-- CORS (`Cors:FrontendOrigin`, nouvelle clé de config — valeur dev `http://localhost:3000` dans
+Notification uniquement, Chat/Moderation non appelés par le frontend pour l'instant) :
+- CORS (`Cors:FrontendOrigin`, nouvelle clé de config, valeur dev `http://localhost:3000` dans
   `appsettings.Development.json` de chaque service ; **à définir via Helm/Infisical pour
   uat/prod une fois le nom de domaine du frontend connu**, voir questions ouvertes).
 - `Properties/launchSettings.json` sur les 5 services (`dotnet run` sans Docker) pour leur donner un
@@ -600,18 +600,18 @@ RabbitMQ), puis `dotnet run` dans chacun des 5 `src/services/*/*.Api/`, puis cô
 
 ## 11. Bonnes pratiques à respecter
 
-- Pas de secret en clair dans le repo (ni `.env` commité) — tout via Infisical.
-- 1 **base et 1 utilisateur SQL par service** — pas d'accès direct à la base d'un autre service
+- Pas de secret en clair dans le repo (ni `.env` commité) : tout via Infisical.
+- 1 **base et 1 utilisateur SQL par service** : pas d'accès direct à la base d'un autre service
   (passer par son API ou par un événement RabbitMQ).
 - Commits en Conventional Commits français avec scope (section 4) ; branches `develop`/`master` + release (section 4).
 - Chaque service doit être démontrable/déployable indépendamment (image Docker + manifeste K8s dédié).
 - Documenter chaque expérimentation technologique (protocole, environnement, résultats) au fil de
-  l'eau plutôt qu'a posteriori — c'est noté explicitement (critère grille #1).
+  l'eau plutôt qu'a posteriori : c'est noté explicitement (critère grille #1).
 - Tous les Dockerfiles des services .NET attendent un **contexte de build = racine du repo** (pas le
   dossier du service), car ils doivent copier `global.json`, `src/Directory.Build.props` et les
   projets `src/shared/*` référencés. Toujours builder avec `-f src/services/<X>/<X>.Api/Dockerfile .`
   depuis la racine, jamais depuis le dossier du service.
-- EF Core utilise `Database.EnsureCreated()` au démarrage (pas de migrations formelles) — cohérent
+- EF Core utilise `Database.EnsureCreated()` au démarrage (pas de migrations formelles), cohérent
   avec la consigne "rester au niveau du prototypage", mais à remplacer par de vraies migrations
   (`dotnet ef migrations add`) avant tout usage au-delà de la démo.
 - Code applicatif **sans branchement conditionnel par environnement** : tout ce qui change entre
@@ -644,7 +644,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 - [x] **Outil de test de charge** : **k6** retenu (scénario `load-tests/catalog-read.js`, seuils p95 < 500 ms / erreurs < 1 %, voir `load-tests/README.md`).
 - [x] **Convention de commits** : Conventional Commits en français avec scope, voir section 4.
 - [x] **Repo GitHub public ou privé** : **public** (constaté le 2026-12-04), accessible au jury.
-- [x] **Clés Infisical renseignées** (vérifié le 2026-12-12 : l'opérateur synchronise les secrets, les déploiements CI passent) avant le premier déploiement réel — uniquement des secrets
+- [x] **Clés Infisical renseignées** (vérifié le 2026-12-12 : l'opérateur synchronise les secrets, les déploiements CI passent) avant le premier déploiement réel, uniquement des secrets
       **applicatifs** (liste complète dans `infra/helm/collector/README.md`) : `Jwt__SigningKey`,
       `MSSQL_SA_PASSWORD` et 5× `MSSQL_PASSWORD__<service>` (un mot de passe
       **distinct par service**, pas une valeur partagée), `RabbitMq__UserName`/`Password`.
@@ -657,9 +657,9 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 
 ### Priorité basse / à affiner en cours de route
 - [x] Formation équipe (phase 1.1.3) : atelier interne OWASP Top 10 et formation Kubernetes (CKAD) pour
-      les 2 dev confirmé·e·s — [docs/competences.md](docs/competences.md) (décision du 2026-12-13).
+      les 2 dev confirmé·e·s, [docs/competences.md](docs/competences.md) (décision du 2026-12-13).
 - [x] Cartographie des compétences nécessaires au projet : matrice compétences × équipe, niveaux 0 à 3
-      (niveaux des 2 dev estimés) — [docs/competences.md](docs/competences.md).
+      (niveaux des 2 dev estimés), [docs/competences.md](docs/competences.md).
 - [x] Seuils cibles des 4 indicateurs qualité (section 9), validés le 2026-12-13 ; p95 provisoire
       jusqu'au premier k6.
 - [x] Back-office admin : routes `/admin` dans le même frontend Next.js avec garde de rôle (section 4).
@@ -674,7 +674,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 > `develop` ou `master`, ou la publication d'une release, déclenche la CD). Les tests d'intégration (Testcontainers) de ces chantiers n'ont **pas pu
 > être exécutés localement** (Docker/WSL indisponible) : ils sont validés par la CI. Ordre = priorité vis-à-vis de la grille d'évaluation.
 
-### Étape 1 — Sécurité rapide (critère #8)
+### Étape 1 : Sécurité rapide (critère #8)
 - [x] **Rate limiting** sur `/auth/login` et `/auth/register` (`AddRateLimiter`, Identity.Api)
 - [x] **Refresh tokens** + JWT à durée de vie courte (`/auth/refresh`, `/auth/logout` = révocation)
 - [x] **Headers de sécurité** HTTP (HSTS, CSP, X-Content-Type-Options, Referrer-Policy) côté frontend
@@ -683,24 +683,24 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 - [x] SBOM (CycloneDX) publié en artefact du pipeline
 - [x] Tests d'autorisation : un acheteur ne modifie pas le prix d'un article d'un autre vendeur ; un non-admin ne crée pas de catégorie
 
-### Étape 2 — Observabilité (critère #5, #6)
+### Étape 2 : Observabilité (critère #5, #6)
 Contrainte : tout sur le même serveur → stack minimale, **un seul namespace `collector-monitoring`**
 qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline fait déjà
 `helm upgrade`), pas de Loki (logs = Omnia), pas d'Alertmanager.
 - [x] `/metrics` (prometheus-net.AspNetCore) sur les 5 services .NET
-- [x] Prometheus (rétention 2 j, scrape 30 s) — ~200-300 Mo — `infra/prometheus` (chart dédié, config dans `files/prometheus.yml`)
-- [x] Grafana avec dashboards provisionnés (p95, taux d'erreur, req/s, CPU/RAM pods, files RabbitMQ) — ~100-150 Mo — `infra/grafana` (chart dédié, dashboards dans `dashboards/`, mot de passe admin dans Infisical `/monitoring`)
+- [x] Prometheus (rétention 2 j, scrape 30 s), ~200-300 Mo, `infra/prometheus` (chart dédié, config dans `files/prometheus.yml`)
+- [x] Grafana avec dashboards provisionnés (p95, taux d'erreur, req/s, CPU/RAM pods, files RabbitMQ), ~100-150 Mo, `infra/grafana` (chart dédié, dashboards dans `dashboards/`, mot de passe admin dans Infisical `/monitoring`)
 - [x] `metrics-server` (fourni par k3s) pour l'HPA
 - [x] Intégration des logs vers Omnia : `AddOmniaLogging()` (Collector.Observability) transfère les logs `ILogger` >= Warning des 5 services vers `POST /api/log`, via une file bornée (1000) et un plafond de 60 envois/min (`Omnia:LogMinLevel`, `Omnia:MaxLogsPerMinute`) ; les logs jetés sont résumés en un seul log de synthèse
 - [x] **kube-state-metrics** (`infra/kube-state-metrics`), cAdvisor et `remote-write` k6 dans Prometheus -> dashboard Grafana « Scalabilité » (charge k6, CPU/request vs seuil HPA, réplicas demandés/prêts, pods par état, latence p95)
 - [x] **Headlamp** (`infra/headlamp`) : interface Kubernetes en lecture seule pour voir pods, HPA et événements en direct (jeton `view`)
 
-### Étape 3 — Scalabilité démontrable (critère #5)
+### Étape 3 : Scalabilité démontrable (critère #5)
 - [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), HPA et `limits` réduits en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur ; `requests` CPU à 50m partout, contrainte du nœud partagé (voir [plan de remédiation](docs/plan-remediation.md), L8)
 - [x] **k6** dans `load-tests/` : scénarios `catalog-read` (`GET /articles`, lecture seule) et `browse` (catalogue + détail), seuils `p(95)<500ms` et `http_req_failed<1%`, lancés via l'interface `load-tests/ui`
 - [x] Documenter dans le plan de remédiation que les limites dev sont réduites volontairement ([docs/plan-remediation.md](docs/plan-remediation.md), L8)
 
-### Étape 4 — Paiement Stripe (fonctionnalité métier, critère #3)
+### Étape 4 : Paiement Stripe (fonctionnalité métier, critère #3)
 Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait avant).
 - [x] Entité `Order` (`Pending → Paid | Cancelled` ; l'expédition `Shipped` n'est pas modélisée) + `POST /orders`, `GET /orders/mine`, `GET /orders/{id}`
 - [x] **Stripe Checkout hébergé**, mode test (aucune donnée de carte ne transite chez nous) ; commission 5 %
@@ -710,17 +710,17 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 - [x] **Stripe Connect Express** : onboarding vendeur (`/seller/payout-account`), commission 5 % réellement prélevée (destination charge), vendeur sans compte actif refusé
 - [x] Secrets Infisical : `Stripe__SecretKey`, `Stripe__WebhookSecret`
 
-### Étape 4 bis — Traitements récurrents (Airflow)
+### Étape 4 bis : Traitements récurrents (Airflow)
 - [x] Endpoints `/internal/*` protégés par clé `X-Maintenance-Key` (404 si `Maintenance__ApiKey` absente) : expiration des commandes `Pending`, purge des refresh tokens, rapport de commissions
 - [x] 3 DAGs Airflow (`infra/airflow/dags/collector_*.py`, convention `{app}_config.py` / `{app}_{dag}.py` des dépôts omnia-airflow et porty-airflow), une tâche par environnement
 - [x] CI/CD des DAGs vers le serveur Airflow existant (`infra/airflow/deploy-dags.sh`, job `deploy-airflow`, en parallèle de deploy-dev/uat/prod avec les mêmes conditions) : instance dev partagée par dev et uat, fichiers préfixés `collector_` à plat dans `dags/`
 - [x] Interface locale de test de charge multi-environnements avec vue pods/HPA (`load-tests/ui`)
 
-### Étape 5 — Extensibilité et finition
+### Étape 5 : Extensibilité et finition
 - [x] `IFraudDetector` (implémentation par règles + point d'extension pour un outil externe, répond à « build vs buy non tranché »)
 - [ ] ~~i18n FR/EN~~ (abandonnée : site en français uniquement) + audit accessibilité axe-core en CI → epic `epic-accessibilite`
 - [x] Test d'acceptation de bout en bout : soumission d'article → modération → notification (`src/tests/Collector.Acceptance.Tests`, job CI bloquant « Tests d'acceptation », voir section 6)
-- [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR) — revue BMAD (`bmad-code-review`) appliquée
+- [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR), revue BMAD (`bmad-code-review`) appliquée
 - [x] ADR (`docs/adr/`) dérivés du tableau de la section 4 ([index](docs/adr/README.md))
 - [ ] Vidéo de secours de la démo (à faire en dernier)
 
@@ -779,27 +779,27 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 
 | Date | Décision/clarification |
 |---|---|
-| 2026-10-11 | Lecture des 3 documents sources. Choix initial d'une stack polyglotte (C# majoritaire + Next.js + Python/Django "pour la perf") — correction apportée : Django n'est pas un choix pertinent pour la performance brute. |
+| 2026-10-11 | Lecture des 3 documents sources. Choix initial d'une stack polyglotte (C# majoritaire + Next.js + Python/Django "pour la perf") : correction apportée : Django n'est pas un choix pertinent pour la performance brute. |
 | 2026-10-11 | Utilisateur tranche : stack backend 100 % C#, pas de service Python pour l'instant. |
 | 2026-10-11 | SQL Server uniquement, une base par service. Auth JWT maison. RabbitMQ comme broker. SonarQube auto-hébergé existant. Cluster K3s sur OVH déjà provisionné. GitHub + GitHub Actions. Frontend Next.js SPA complet. Échéance ~1-2 mois. |
-| 2026-10-11 | Précision : une **instance SQL Server distincte par service** (pas une base/schéma sur une instance partagée) — isolation complète, impact à vérifier sur le dimensionnement du cluster OVH. |
+| 2026-10-11 | Précision : une **instance SQL Server distincte par service** (pas une base/schéma sur une instance partagée), isolation complète, impact à vérifier sur le dimensionnement du cluster OVH. |
 | 2026-10-11 | Diagrammes d'architecture et CI/CD convertis en Mermaid (rendu natif GitHub). |
 | 2026-10-11 | Scaffolding complet demandé : 3 environnements (dev/uat/prod) sans changement de template entre eux, communication inter-services directe via K8s, Traefik (déjà présent sur le serveur OVH via k3s) retenu à la place d'un gateway custom YARP. Génération effective : 5 microservices .NET 10 (Identity, Catalog, Chat, Notification, Moderation) + librairies partagées (Collector.Contracts, Collector.Messaging/RabbitMQ), frontend Next.js (généré et buildé avec succès), chart Helm unique validé par `helm lint`/`helm template` sur les 3 environnements, workflows GitHub Actions ci.yml/cd.yml, docker-compose.yml pour le dev local. Docker indisponible dans cette session (pas d'intégration WSL) : Dockerfiles écrits mais non build-testés. |
-| 2026-10-12 | Suite de la session scaffolding : installation du SDK .NET 10.0.100 en local (`~/.dotnet`) pour enfin vérifier le build réel — `dotnet build src/Collector.sln` passe (0 erreur/warning, 12 projets). Tests lancés : les suites unitaires pures (`PersonalDataFilterTests` 6/6, `AutomatedModerationRulesTests` 4/4) passent ; les suites d'intégration (Testcontainers/SQL Server) échouent avec `DockerUnavailableException` — cause identifiée : Docker Desktop est installé côté Windows mais son intégration WSL n'est pas activée pour cette distro (réglage GUI utilisateur, hors de portée du terminal). Documentation (sections 10, 12, 13) resynchronisée avec cet état réel vérifié — les mentions précédentes "aucun test écrit" étaient obsolètes, les fichiers de test existaient déjà dans le commit `init: first commit`. |
+| 2026-10-12 | Suite de la session scaffolding : installation du SDK .NET 10.0.100 en local (`~/.dotnet`) pour enfin vérifier le build réel, `dotnet build src/Collector.sln` passe (0 erreur/warning, 12 projets). Tests lancés : les suites unitaires pures (`PersonalDataFilterTests` 6/6, `AutomatedModerationRulesTests` 4/4) passent ; les suites d'intégration (Testcontainers/SQL Server) échouent avec `DockerUnavailableException`, cause identifiée : Docker Desktop est installé côté Windows mais son intégration WSL n'est pas activée pour cette distro (réglage GUI utilisateur, hors de portée du terminal). Documentation (sections 10, 12, 13) resynchronisée avec cet état réel vérifié : les mentions précédentes "aucun test écrit" étaient obsolètes, les fichiers de test existaient déjà dans le commit `init: first commit`. |
 | 2026-10-13 | Développement du parcours métier frontend demandé en priorité (plutôt que Phase B événementielle ou tests manquants, voir choix explicite). Squelette `create-next-app` remplacé par les pages réelles catalogue/login/register/compte/boutique/notifications câblées sur Identity+Catalog+Notification (détail section 10.1) ; achat et chat exclus car respectivement non supportés côté backend et hors fil rouge retenu. CORS + `launchSettings.json` (ports fixes) ajoutés aux services concernés pour permettre l'exécution locale multi-services. `npm run build`/`lint` vérifiés verts après correction d'un conflit entre le SPA 100% client et les flags expérimentaux `cacheComponents`/`partialPrefetching` du scaffold (désactivés, inutiles ici). Commit poussé sur `origin/master`. |
-| 2026-10-14 | Mise en place du pipeline CI/CD multi-env demandée : `develop`→dev, `uat`→uat, `master`→prod (le repo utilise `master`, pas `main` — bug latent corrigé au passage, le trigger `main` ne s'était jamais déclenché). `cd.yml` repensé en push direct sur les 3 branches (schéma tag `v*` abandonné, tag d'image toujours `sha-<courte>`), `deploy-prod` reste protégé par l'environnement GitHub "production" (reviewer requis). `ci.yml` aligné sur les mêmes 3 branches. Domaine réel fourni par l'utilisateur (`romainmurier.com`) : `dev.collector.romainmurier.com` / `uat.collector.romainmurier.com` / `collector.romainmurier.com`, remplace les placeholders `CHANGE_ME.example.com` dans les 4 fichiers `values*.yaml`. `helm lint`/`helm template` revérifiés verts sur les 3 environnements avec les nouveaux domaines. Questions ouvertes "nom de domaine" et "stratégie de branches" déplacées en section 4 (résolues) ; ajout de deux nouvelles questions ouvertes : création des enregistrements DNS chez le registrar de `romainmurier.com`, et mise à jour de `Cors:FrontendOrigin` pour uat/prod maintenant que les domaines sont connus. |
-| 2026-10-14 | Docker/WSL toujours indisponible dans cette session (vérifié à nouveau, inchangé depuis le 2026-10-12) — tests d'intégration C# toujours bloqués, pas une régression. Mise en place de Jest côté frontend (config absente malgré les dépendances déjà présentes dans `package.json`) : `jest.config.js`/`jest.setup.ts`, 5 suites/12 tests (logique pure + rendu composants), intégrés à `ci.yml`. Au passage, `npm install` a dû être relancé car `node_modules/.bin/jest` manquait malgré la présence du package dans `node_modules/jest` — lockfile désynchronisé d'une session précédente. |
-| 2026-10-15 | Utilisateur remarque que `KUBE_CONFIG_B64` était dupliqué 3× dans Infisical (dev/uat/prod) alors que les 3 environnements tournent sur le **même cluster OVH physique** — ce n'est pas un secret qui varie par environnement, contrairement aux secrets applicatifs. Décision : séparation stricte actée en section 4 — GitHub (secrets d'**environnement**, un par dev/uat/production) pour les secrets d'infra CI/CD (`KUBE_CONFIG_B64`, `SONAR_*`), Infisical pour les seuls secrets applicatifs, synchronisés en continu vers K8s par l'opérateur (`resyncInterval: 60`) indépendamment de la CI. `cd.yml` : suppression du step `Infisical/secrets-action` dans les 3 jobs de déploiement, lecture directe de `secrets.KUBE_CONFIG_B64`. Conséquence identifiée : `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET` (créés en GitHub Secrets lors du setup initial) ne sont plus utilisés par la CI — à supprimer ou réutiliser pour le Secret K8s `infisical-machine-identity` de l'opérateur. Point de vigilance signalé (non corrigé, vérification utilisateur requise) : `infisical.projectId` dans `values.yaml` contient un UUID alors que le champ CRD `projectSlug` attend le slug lisible du projet. |
-| 2026-10-15 | Utilisateur conteste le choix "secret d'environnement" pour une valeur strictement identique dans les 3 environnements : révision — le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production` (barrière indépendante de l'emplacement du secret), donc dupliquer la valeur n'apportait pas le bénéfice annoncé. `KUBE_CONFIG_B64` redevient un secret de **repo** unique (aucun changement de code requis, `secrets.KUBE_CONFIG_B64` résout pareil dans les deux cas). Demande complémentaire : automatiser la liaison cluster↔Infisical pour qu'un changement de serveur ne nécessite aucune étape manuelle — ajout de `templates/infisical-machine-identity.yaml` (Secret K8s provisionné à chaque déploiement Helm, alimenté par `cd.yml` via `--set-string` depuis les GitHub Secrets `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, réutilisés plutôt que supprimés), qui remplace le `kubectl create secret` manuel documenté jusque-là. Recherche web sur le CRD `InfisicalSecret` : `secretsScope` accepte `projectId` **ou** `projectSlug` (un seul des deux) — correction du template `infisical-secret.yaml` pour utiliser `projectId` (la valeur déjà présente dans `values.yaml` est bien un UUID de projet, pas un slug à chercher ailleurs). `helm lint`/`helm template` revérifiés verts sur les 3 environnements avec ces changements. |
-| 2026-10-16 | Utilisateur pointe deux problèmes en préparant les clés Infisical applicatives. (1) `MSSQL_SA_PASSWORD` partagé entre les 5 StatefulSets SQL Server annulait une partie du bénéfice de l'isolation par instance — corrigé en clés distinctes `MSSQL_SA_PASSWORD__<service>` (`templates/sqlserver/statefulsets.yaml`, `infra/helm/collector/README.md`, section 4). (2) `Jwt__SigningKey` générée avec `openssl rand -base64 64` sort sur 2 lignes (wrap par défaut à 64 caractères) — à risque si le `\n` est géré différemment selon la couche (Infisical → Secret K8s → config .NET), recommandation de générer avec `| tr -d '\n'` pour une valeur sur une seule ligne. `global.imageRegistry` fixé à `ghcr.io/rmurier` ; bug latent corrigé au passage dans `cd.yml` (`github.repository_owner` gardait la casse réelle `RMurier`, incompatible avec les noms de repo GHCR qui doivent être en minuscule). |
-| 2026-10-16 | Session de mise en place infra en direct avec l'utilisateur sur un second serveur ("Omnia", maison, Tailscale, 31 Gi RAM/4 cores — bien plus confortable que le petit VPS OVH 11 Gi initialement prévu) : k3s installé, runner GitHub Actions self-hosted enregistré comme service systemd, cert-manager + `ClusterIssuer letsencrypt` (HTTP-01) créés, Infisical Secrets Operator installé via Helm. Clarification sur le critère grille #5 ("environnement managé") après lecture du texte exact de `Grille_eval_...xlsx` : la distinction porte sur l'orchestration (K3s/Helm/CI-CD) vs. "s'exécute en local sur l'hôte", pas sur l'hébergeur physique — héberger sur Omnia ne pénalise donc pas ce critère, contrairement à ce qui avait été dit par précaution dans l'échange précédent. Demande de fusionner `ci.yml`/`cd.yml` en un seul fichier avec tests bloquants pour le déploiement : remplacés par `pipeline.yml` unique, `build-and-push` et les 3 jobs de déploiement dépendent désormais explicitement (`needs: [backend, frontend]`) des jobs de qualité — un test en échec bloque tout déploiement. `cd.yml` passé en `runs-on: self-hosted` pour les 3 jobs de déploiement (le kubeconfig par défaut de k3s, avec son `127.0.0.1`, fonctionne tel quel puisque le job tourne localement sur Omnia). Reste en attente : vérification IP publique/CGNAT et port forwarding 80/443 chez l'utilisateur (pas faisable à distance), DNS, SonarQube. |
-| 2026-10-16 | `pipeline.yml` découpé en jobs séparés par type d'étape (`test-backend-unit`, `test-backend-integration`, `test-frontend`, `vulnerabilities`, `sonar`) à la demande de l'utilisateur. Runs CI successifs sur `develop` ont révélé 2 vrais bugs applicatifs (pas des soucis d'infra) : (1) `Collector.Testing` (librairie de fixtures partagées, pas un projet de tests) détecté par erreur par `dotnet test` faute de `IsTestProject=false`, plantait sur une résolution d'assembly Azure.Core au lieu d'être simplement ignoré. (2) Catalog.Api.Tests échouait en 500 sur la création d'articles — message d'exception ajouté aux tests (`AssertStatusAsync` avec corps de réponse) pour diagnostiquer : `System.ArgumentNullException` dans `Guid.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub))`, causé par le remapping par défaut de `JwtSecurityTokenHandler` du claim court "sub" vers l'URI long historique — `options.MapInboundClaims = false` manquant sur `AddJwtBearer`. Même pattern trouvé et corrigé dans Identity.Api (`/auth/become-seller`) et Chat.Api (`ChatHub`), jamais détecté avant faute de tests d'intégration exécutables (Docker indisponible jusqu'ici). Ajout de `.runsettings` (`MaxCpuCount=1`) pour éviter que les 5 projets de tests d'intégration lancent leurs conteneurs SQL Server simultanément sur un runner CI modeste. À la demande de l'utilisateur, le job `sonar` couvre désormais aussi le frontend (Jest `--coverage` → lcov, `sonar.javascript.lcov.reportPaths`), une seule analyse Sonar pour les deux au lieu d'un scan .NET isolé. |
-| 2026-10-16 | Utilisateur remarque que le job `vulnerabilities` avait une étape NuGet (`dotnet list package --vulnerable`) qui ne bloquait jamais rien — code de sortie 0 même en présence d'une vraie vulnérabilité, contrairement à `npm audit --audit-level=high` côté frontend. Trouvé au passage : `System.Security.Cryptography.Pkcs` 9.0.4 (transitif via `Microsoft.IdentityModel.*`, utilisé par Identity/Catalog/Chat/Notification pour la validation JWT) a 2 CVE réelles (High GHSA-846f-f764-76mx, Moderate GHSA-2fmv-rv2c-59x7) — corrigé par un pin repo-wide vers 9.0.21 dans `Directory.Build.props`. Politique de blocage précisée par l'utilisateur : erreur visible systématiquement, mais blocage uniquement si la gravité le justifie. Les codes d'audit NuGet exposant déjà la gravité exacte (NU1901 Low / NU1902 Moderate / NU1903 High / NU1904 Critical), `dotnet restore` du job `vulnerabilities` passe désormais `-p:WarningsAsErrors=NU1903%3BNU1904` (le `;` doit être encodé `%3B`, la CLI dotnet le traite sinon comme séparateur entre propriétés `-p:`) — Low/Moderate restent des warnings visibles non bloquants, High/Critical font échouer le job. Comportement vérifié dans les deux sens (repin temporaire vers 9.0.4 → restore échoue bien, code de sortie 1 ; repassé à 9.0.21 → 0 warning). |
+| 2026-10-14 | Mise en place du pipeline CI/CD multi-env demandée : `develop`→dev, `uat`→uat, `master`→prod (le repo utilise `master`, pas `main`, bug latent corrigé au passage, le trigger `main` ne s'était jamais déclenché). `cd.yml` repensé en push direct sur les 3 branches (schéma tag `v*` abandonné, tag d'image toujours `sha-<courte>`), `deploy-prod` reste protégé par l'environnement GitHub "production" (reviewer requis). `ci.yml` aligné sur les mêmes 3 branches. Domaine réel fourni par l'utilisateur (`romainmurier.com`) : `dev.collector.romainmurier.com` / `uat.collector.romainmurier.com` / `collector.romainmurier.com`, remplace les placeholders `CHANGE_ME.example.com` dans les 4 fichiers `values*.yaml`. `helm lint`/`helm template` revérifiés verts sur les 3 environnements avec les nouveaux domaines. Questions ouvertes "nom de domaine" et "stratégie de branches" déplacées en section 4 (résolues) ; ajout de deux nouvelles questions ouvertes : création des enregistrements DNS chez le registrar de `romainmurier.com`, et mise à jour de `Cors:FrontendOrigin` pour uat/prod maintenant que les domaines sont connus. |
+| 2026-10-14 | Docker/WSL toujours indisponible dans cette session (vérifié à nouveau, inchangé depuis le 2026-10-12), tests d'intégration C# toujours bloqués, pas une régression. Mise en place de Jest côté frontend (config absente malgré les dépendances déjà présentes dans `package.json`) : `jest.config.js`/`jest.setup.ts`, 5 suites/12 tests (logique pure + rendu composants), intégrés à `ci.yml`. Au passage, `npm install` a dû être relancé car `node_modules/.bin/jest` manquait malgré la présence du package dans `node_modules/jest`, lockfile désynchronisé d'une session précédente. |
+| 2026-10-15 | Utilisateur remarque que `KUBE_CONFIG_B64` était dupliqué 3× dans Infisical (dev/uat/prod) alors que les 3 environnements tournent sur le **même cluster OVH physique** : ce n'est pas un secret qui varie par environnement, contrairement aux secrets applicatifs. Décision : séparation stricte actée en section 4, GitHub (secrets d'**environnement**, un par dev/uat/production) pour les secrets d'infra CI/CD (`KUBE_CONFIG_B64`, `SONAR_*`), Infisical pour les seuls secrets applicatifs, synchronisés en continu vers K8s par l'opérateur (`resyncInterval: 60`) indépendamment de la CI. `cd.yml` : suppression du step `Infisical/secrets-action` dans les 3 jobs de déploiement, lecture directe de `secrets.KUBE_CONFIG_B64`. Conséquence identifiée : `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET` (créés en GitHub Secrets lors du setup initial) ne sont plus utilisés par la CI, à supprimer ou réutiliser pour le Secret K8s `infisical-machine-identity` de l'opérateur. Point de vigilance signalé (non corrigé, vérification utilisateur requise) : `infisical.projectId` dans `values.yaml` contient un UUID alors que le champ CRD `projectSlug` attend le slug lisible du projet. |
+| 2026-10-15 | Utilisateur conteste le choix "secret d'environnement" pour une valeur strictement identique dans les 3 environnements : révision, le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production` (barrière indépendante de l'emplacement du secret), donc dupliquer la valeur n'apportait pas le bénéfice annoncé. `KUBE_CONFIG_B64` redevient un secret de **repo** unique (aucun changement de code requis, `secrets.KUBE_CONFIG_B64` résout pareil dans les deux cas). Demande complémentaire : automatiser la liaison cluster↔Infisical pour qu'un changement de serveur ne nécessite aucune étape manuelle, ajout de `templates/infisical-machine-identity.yaml` (Secret K8s provisionné à chaque déploiement Helm, alimenté par `cd.yml` via `--set-string` depuis les GitHub Secrets `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, réutilisés plutôt que supprimés), qui remplace le `kubectl create secret` manuel documenté jusque-là. Recherche web sur le CRD `InfisicalSecret` : `secretsScope` accepte `projectId` **ou** `projectSlug` (un seul des deux) : correction du template `infisical-secret.yaml` pour utiliser `projectId` (la valeur déjà présente dans `values.yaml` est bien un UUID de projet, pas un slug à chercher ailleurs). `helm lint`/`helm template` revérifiés verts sur les 3 environnements avec ces changements. |
+| 2026-10-16 | Utilisateur pointe deux problèmes en préparant les clés Infisical applicatives. (1) `MSSQL_SA_PASSWORD` partagé entre les 5 StatefulSets SQL Server annulait une partie du bénéfice de l'isolation par instance, corrigé en clés distinctes `MSSQL_SA_PASSWORD__<service>` (`templates/sqlserver/statefulsets.yaml`, `infra/helm/collector/README.md`, section 4). (2) `Jwt__SigningKey` générée avec `openssl rand -base64 64` sort sur 2 lignes (wrap par défaut à 64 caractères), à risque si le `\n` est géré différemment selon la couche (Infisical → Secret K8s → config .NET), recommandation de générer avec `| tr -d '\n'` pour une valeur sur une seule ligne. `global.imageRegistry` fixé à `ghcr.io/rmurier` ; bug latent corrigé au passage dans `cd.yml` (`github.repository_owner` gardait la casse réelle `RMurier`, incompatible avec les noms de repo GHCR qui doivent être en minuscule). |
+| 2026-10-16 | Session de mise en place infra en direct avec l'utilisateur sur un second serveur ("Omnia", maison, Tailscale, 31 Gi RAM/4 cores, bien plus confortable que le petit VPS OVH 11 Gi initialement prévu) : k3s installé, runner GitHub Actions self-hosted enregistré comme service systemd, cert-manager + `ClusterIssuer letsencrypt` (HTTP-01) créés, Infisical Secrets Operator installé via Helm. Clarification sur le critère grille #5 ("environnement managé") après lecture du texte exact de `Grille_eval_...xlsx` : la distinction porte sur l'orchestration (K3s/Helm/CI-CD) vs. "s'exécute en local sur l'hôte", pas sur l'hébergeur physique, héberger sur Omnia ne pénalise donc pas ce critère, contrairement à ce qui avait été dit par précaution dans l'échange précédent. Demande de fusionner `ci.yml`/`cd.yml` en un seul fichier avec tests bloquants pour le déploiement : remplacés par `pipeline.yml` unique, `build-and-push` et les 3 jobs de déploiement dépendent désormais explicitement (`needs: [backend, frontend]`) des jobs de qualité : un test en échec bloque tout déploiement. `cd.yml` passé en `runs-on: self-hosted` pour les 3 jobs de déploiement (le kubeconfig par défaut de k3s, avec son `127.0.0.1`, fonctionne tel quel puisque le job tourne localement sur Omnia). Reste en attente : vérification IP publique/CGNAT et port forwarding 80/443 chez l'utilisateur (pas faisable à distance), DNS, SonarQube. |
+| 2026-10-16 | `pipeline.yml` découpé en jobs séparés par type d'étape (`test-backend-unit`, `test-backend-integration`, `test-frontend`, `vulnerabilities`, `sonar`) à la demande de l'utilisateur. Runs CI successifs sur `develop` ont révélé 2 vrais bugs applicatifs (pas des soucis d'infra) : (1) `Collector.Testing` (librairie de fixtures partagées, pas un projet de tests) détecté par erreur par `dotnet test` faute de `IsTestProject=false`, plantait sur une résolution d'assembly Azure.Core au lieu d'être simplement ignoré. (2) Catalog.Api.Tests échouait en 500 sur la création d'articles, message d'exception ajouté aux tests (`AssertStatusAsync` avec corps de réponse) pour diagnostiquer : `System.ArgumentNullException` dans `Guid.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub))`, causé par le remapping par défaut de `JwtSecurityTokenHandler` du claim court "sub" vers l'URI long historique, `options.MapInboundClaims = false` manquant sur `AddJwtBearer`. Même pattern trouvé et corrigé dans Identity.Api (`/auth/become-seller`) et Chat.Api (`ChatHub`), jamais détecté avant faute de tests d'intégration exécutables (Docker indisponible jusqu'ici). Ajout de `.runsettings` (`MaxCpuCount=1`) pour éviter que les 5 projets de tests d'intégration lancent leurs conteneurs SQL Server simultanément sur un runner CI modeste. À la demande de l'utilisateur, le job `sonar` couvre désormais aussi le frontend (Jest `--coverage` → lcov, `sonar.javascript.lcov.reportPaths`), une seule analyse Sonar pour les deux au lieu d'un scan .NET isolé. |
+| 2026-10-16 | Utilisateur remarque que le job `vulnerabilities` avait une étape NuGet (`dotnet list package --vulnerable`) qui ne bloquait jamais rien, code de sortie 0 même en présence d'une vraie vulnérabilité, contrairement à `npm audit --audit-level=high` côté frontend. Trouvé au passage : `System.Security.Cryptography.Pkcs` 9.0.4 (transitif via `Microsoft.IdentityModel.*`, utilisé par Identity/Catalog/Chat/Notification pour la validation JWT) a 2 CVE réelles (High GHSA-846f-f764-76mx, Moderate GHSA-2fmv-rv2c-59x7), corrigé par un pin repo-wide vers 9.0.21 dans `Directory.Build.props`. Politique de blocage précisée par l'utilisateur : erreur visible systématiquement, mais blocage uniquement si la gravité le justifie. Les codes d'audit NuGet exposant déjà la gravité exacte (NU1901 Low / NU1902 Moderate / NU1903 High / NU1904 Critical), `dotnet restore` du job `vulnerabilities` passe désormais `-p:WarningsAsErrors=NU1903%3BNU1904` (le `;` doit être encodé `%3B`, la CLI dotnet le traite sinon comme séparateur entre propriétés `-p:`), Low/Moderate restent des warnings visibles non bloquants, High/Critical font échouer le job. Comportement vérifié dans les deux sens (repin temporaire vers 9.0.4 → restore échoue bien, code de sortie 1 ; repassé à 9.0.21 → 0 warning). |
 | 2026-10-19 | Feuille de route (section 12.1) puis implémentation des étapes 1 à 4 + `IFraudDetector`, sans commit ni push (la CD se déclenche au push). **Sécurité** : rate limiting `/auth/*` (fenêtre fixe par IP, `X-Forwarded-For` derrière Traefik), refresh tokens à rotation + détection de rejeu (hash SHA-256 en base) et JWT d'accès ramené à 15 min, headers de sécurité + CSP prod côté Next.js, NetworkPolicies Helm (default-deny, SQL joignable uniquement par son service, RabbitMQ AMQP uniquement par les services, solver cert-manager autorisé), Dependabot, CodeQL, SBOM CycloneDX. Au passage, trou d'autorisation corrigé dans Catalog : n'importe quel utilisateur authentifié pouvait publier dans la boutique d'un autre et modifier le prix de son article (`403` désormais, 2 tests). **Observabilité** : `/metrics` (prometheus-net) sur port dédié 9090 non routé par Traefik, charts `infra/prometheus` et `infra/grafana` (Prometheus rétention 2 j + Grafana avec dashboard provisionné, ~300-500 Mo au total, pas d'ArgoCD/Loki/Alertmanager), job `deploy-monitoring`. **Scalabilité** : HPA Catalog (dev uniquement, `requests` CPU 50m pour une démo visible sans saturer le serveur) + scénario k6 `load-tests/catalog-read.js`. **Stripe** : `Order` + Checkout hébergé (mode test) derrière `IPaymentGateway`, webhook à signature vérifiée et idempotent, `OrderPaidEvent` consommé par Notification, pages `/commandes`. Choix : Checkout hébergé plutôt qu'Elements (aucune donnée de carte chez nous). Les 22 tests unitaires .NET (dont 6 sur la vraie vérification de signature Stripe) passent, ainsi que les 73 tests Jest (16 suites) ; les tests d'intégration ajoutés ne sont pas exécutables en local (Docker/WSL) et restent à valider en CI. |
-| 2026-10-24 | **Diagnostic du flot de logs Omnia** (symptôme initial : "trop de logs pour accéder à Omnia"). Root cause trouvée en direct sur le serveur OVH : `RabbitMqConsumer.HandleDeliveryAsync` nackait sans limite avant le commit `4d36cca` (22/10) — déjà corrigé dans `develop`, mais **jamais réellement déployé sur `collector-dev`** à cause d'une race condition CI/CD : deux push rapprochés (`2f55f04` puis `4d36cca`) ont fait tourner leurs jobs `deploy-dev` sur le runner self-hosted unique dans le désordre, le plus ancien finissant après le plus récent et écrasant silencieusement son déploiement. **Fix** : ajout de `concurrency: { group: deploy-dev/uat/prod }` sur les 3 jobs de déploiement applicatif dans `pipeline.yml` (pattern déjà présent sur les jobs infra, absent ici) ; redéploiement forcé du commit `4d36cca` pour remettre `collector-dev` à jour. Changement **non commité/poussé** (décision utilisateur en attente). Accès direct à la BDD Omnia (SQL Server, namespace `omnia` du cluster) débloqué en parallèle : NodePort 31434 bloqué par une règle `iptables` (table `raw`) en liste blanche sur une seule IP historique — ajout d'une exception pour la plage Tailscale (`100.64.0.0/10`), persistée dans `/etc/iptables/rules.v4`. |
-| 2026-10-24 | **Revue des livrables attendus** (relecture des 3 PDF/XLSX sources + grille d'évaluation). Décisions actées (voir section 4) : licence SQL Server prod non traitée (accepté, hors périmètre académique), CORS uat/prod non traité (accepté, limite connue), environnement GitHub "production" confirmé opérationnel. **Email transactionnel implémenté** : SMTP OVH (`SmtpEmailSender` dans Notification.Api), résolution de l'email via un nouvel endpoint interne `GET /internal/users/{id}/email` sur Identity.Api (même mécanisme `X-Maintenance-Key`). Reste à: renseigner `Smtp__Host/Port/User/Password/From` dans Infisical (les 3 environnements) ; rédiger le protocole d'expérimentation (critère #1), le plan de remédiation formel (critère #8) et finaliser les 4 indicateurs qualité (section 9, actuellement brouillon — piste proposée : s'appuyer sur Prometheus/Grafana existants (p95, taux d'erreur) + SonarQube (maintenabilité/dette technique) + Omnia (fiabilité, taux d'exceptions) plutôt que de nouveaux outils). |
-| 2026-10-24 | **Confirmation d'email** demandée par l'utilisateur juste après le SMTP. Implémenté en suivant les patterns déjà en place plutôt qu'un nouveau mécanisme : `ConfirmationToken` (clone de `RefreshToken`), événement `EmailConfirmationRequestedEvent` publié par Identity (nouvelle dépendance à `Collector.Messaging`/`Collector.Contracts`, absente jusqu'ici de ce service) et consommé par Notification (nouveau `EmailConfirmationRequestedConsumer`, même structure que `OrderPaidConsumer`). Lien de confirmation = `Identity:PublicBaseUrl` (nouveau, domaine public via Traefik) distinct d'`Identity:InternalBaseUrl` (DNS interne, déjà utilisé pour la résolution d'email SMTP). DAG `collector_purge_confirmation_tokens` ajouté (copie conforme de `collector_purge_refresh_tokens`, repris automatiquement par `deploy-dags.sh` qui glob `collector_*.py`). Vérifié : les tests d'intégration Identity n'ont pas besoin d'un vrai RabbitMQ — `SqlServerWebApplicationFactory` (Collector.Testing) remplace déjà `IEventBus` par un `FakeEventBus` pour tous les services qui en héritent. **Non commité/poussé** (décision utilisateur en attente), 0 erreur de build sur Identity.Api / Notification.Api / leurs projets de tests. |
-| 2026-10-20 | Suite de la feuille de route. **Commission réellement prélevée** (exigence utilisateur, même en démo) : passage de Stripe Checkout simple à **Stripe Connect Express** (destination charge + `application_fee_amount`), commission figée dans `Order`, onboarding vendeur, vendeur sans compte actif refusé. **Airflow** : l'utilisateur a déjà deux instances (`/opt/airflow-dev`, `/opt/airflow-prod` sur le même VPS) alimentées par les dépôts `omnia-airflow` / `porty-airflow` : DAGs refaits selon leur convention (`collector_config.py`, un fichier par DAG, id = nom de fichier, fichiers à plat préfixés), dev **et** uat sur l'instance dev par `expand`, endpoints `/internal/*` protégés par clé, déploiement par `deploy-dags.sh` (n'écrit et ne supprime que `collector_*`). **Erreur corrigée** : un premier constat (« les workflows omnia/porty effacent des fichiers d'autres projets ») venait de clones locaux périmés — les dépôts distants étaient déjà corrigés ; rien n'a été poussé dans ces dépôts. **Monitoring** : charts séparés `infra/prometheus`, `infra/grafana`, `infra/kube-state-metrics`, `infra/headlamp`, mot de passe Grafana dans Infisical, redémarrage automatique des pods sur changement de config ; déploiements monitoring et Airflow **en parallèle** de deploy-dev/uat/prod avec les mêmes conditions. **Scalabilité visible** : dashboard Grafana « Scalabilité » (charge k6, CPU rapporté au request vs seuil HPA, réplicas demandés/prêts, pods par état), Headlamp en lecture seule, interface locale de test de charge multi-environnements avec envoi des métriques k6 à Prometheus. Routes Traefik (HTTPS + redirection HTTP) pour Grafana et Headlamp. Rien n'est commité ni poussé dans ce dépôt ; aucun de ces éléments n'a été exécuté sur le cluster. |
+| 2026-10-24 | **Diagnostic du flot de logs Omnia** (symptôme initial : "trop de logs pour accéder à Omnia"). Root cause trouvée en direct sur le serveur OVH : `RabbitMqConsumer.HandleDeliveryAsync` nackait sans limite avant le commit `4d36cca` (22/10), déjà corrigé dans `develop`, mais **jamais réellement déployé sur `collector-dev`** à cause d'une race condition CI/CD : deux push rapprochés (`2f55f04` puis `4d36cca`) ont fait tourner leurs jobs `deploy-dev` sur le runner self-hosted unique dans le désordre, le plus ancien finissant après le plus récent et écrasant silencieusement son déploiement. **Fix** : ajout de `concurrency: { group: deploy-dev/uat/prod }` sur les 3 jobs de déploiement applicatif dans `pipeline.yml` (pattern déjà présent sur les jobs infra, absent ici) ; redéploiement forcé du commit `4d36cca` pour remettre `collector-dev` à jour. Changement **non commité/poussé** (décision utilisateur en attente). Accès direct à la BDD Omnia (SQL Server, namespace `omnia` du cluster) débloqué en parallèle : NodePort 31434 bloqué par une règle `iptables` (table `raw`) en liste blanche sur une seule IP historique, ajout d'une exception pour la plage Tailscale (`100.64.0.0/10`), persistée dans `/etc/iptables/rules.v4`. |
+| 2026-10-24 | **Revue des livrables attendus** (relecture des 3 PDF/XLSX sources + grille d'évaluation). Décisions actées (voir section 4) : licence SQL Server prod non traitée (accepté, hors périmètre académique), CORS uat/prod non traité (accepté, limite connue), environnement GitHub "production" confirmé opérationnel. **Email transactionnel implémenté** : SMTP OVH (`SmtpEmailSender` dans Notification.Api), résolution de l'email via un nouvel endpoint interne `GET /internal/users/{id}/email` sur Identity.Api (même mécanisme `X-Maintenance-Key`). Reste à: renseigner `Smtp__Host/Port/User/Password/From` dans Infisical (les 3 environnements) ; rédiger le protocole d'expérimentation (critère #1), le plan de remédiation formel (critère #8) et finaliser les 4 indicateurs qualité (section 9, actuellement brouillon, piste proposée : s'appuyer sur Prometheus/Grafana existants (p95, taux d'erreur) + SonarQube (maintenabilité/dette technique) + Omnia (fiabilité, taux d'exceptions) plutôt que de nouveaux outils). |
+| 2026-10-24 | **Confirmation d'email** demandée par l'utilisateur juste après le SMTP. Implémenté en suivant les patterns déjà en place plutôt qu'un nouveau mécanisme : `ConfirmationToken` (clone de `RefreshToken`), événement `EmailConfirmationRequestedEvent` publié par Identity (nouvelle dépendance à `Collector.Messaging`/`Collector.Contracts`, absente jusqu'ici de ce service) et consommé par Notification (nouveau `EmailConfirmationRequestedConsumer`, même structure que `OrderPaidConsumer`). Lien de confirmation = `Identity:PublicBaseUrl` (nouveau, domaine public via Traefik) distinct d'`Identity:InternalBaseUrl` (DNS interne, déjà utilisé pour la résolution d'email SMTP). DAG `collector_purge_confirmation_tokens` ajouté (copie conforme de `collector_purge_refresh_tokens`, repris automatiquement par `deploy-dags.sh` qui glob `collector_*.py`). Vérifié : les tests d'intégration Identity n'ont pas besoin d'un vrai RabbitMQ, `SqlServerWebApplicationFactory` (Collector.Testing) remplace déjà `IEventBus` par un `FakeEventBus` pour tous les services qui en héritent. **Non commité/poussé** (décision utilisateur en attente), 0 erreur de build sur Identity.Api / Notification.Api / leurs projets de tests. |
+| 2026-10-20 | Suite de la feuille de route. **Commission réellement prélevée** (exigence utilisateur, même en démo) : passage de Stripe Checkout simple à **Stripe Connect Express** (destination charge + `application_fee_amount`), commission figée dans `Order`, onboarding vendeur, vendeur sans compte actif refusé. **Airflow** : l'utilisateur a déjà deux instances (`/opt/airflow-dev`, `/opt/airflow-prod` sur le même VPS) alimentées par les dépôts `omnia-airflow` / `porty-airflow` : DAGs refaits selon leur convention (`collector_config.py`, un fichier par DAG, id = nom de fichier, fichiers à plat préfixés), dev **et** uat sur l'instance dev par `expand`, endpoints `/internal/*` protégés par clé, déploiement par `deploy-dags.sh` (n'écrit et ne supprime que `collector_*`). **Erreur corrigée** : un premier constat (« les workflows omnia/porty effacent des fichiers d'autres projets ») venait de clones locaux périmés : les dépôts distants étaient déjà corrigés ; rien n'a été poussé dans ces dépôts. **Monitoring** : charts séparés `infra/prometheus`, `infra/grafana`, `infra/kube-state-metrics`, `infra/headlamp`, mot de passe Grafana dans Infisical, redémarrage automatique des pods sur changement de config ; déploiements monitoring et Airflow **en parallèle** de deploy-dev/uat/prod avec les mêmes conditions. **Scalabilité visible** : dashboard Grafana « Scalabilité » (charge k6, CPU rapporté au request vs seuil HPA, réplicas demandés/prêts, pods par état), Headlamp en lecture seule, interface locale de test de charge multi-environnements avec envoi des métriques k6 à Prometheus. Routes Traefik (HTTPS + redirection HTTP) pour Grafana et Headlamp. Rien n'est commité ni poussé dans ce dépôt ; aucun de ces éléments n'a été exécuté sur le cluster. |
 
 ---
 | 2026-12-04 | BMAD Method v7 installé (agents dans `.claude/skills`, config `_bmad/`, orchestrateur bmad-loop) ; `AGENTS.md` créé et importé par `CLAUDE.md`. Fins de ligne LF imposées par `.gitattributes` (dépôt renormalisé). Dependabot : seules les montées patch/mineures retenues (#33), majeures écartées (Stripe.net 53, .NET 11, Node 26, TypeScript 7, ESLint 10, Jest 30). Sonar exclut l'outillage BMAD ; image frontend durcie par `apk upgrade` (Trivy). Soutenance fixée en janvier 2027. |

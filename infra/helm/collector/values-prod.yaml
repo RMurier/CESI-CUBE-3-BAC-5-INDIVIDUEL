@@ -9,7 +9,7 @@ global:
 # ATTENTION : l'édition Developer de SQL Server est gratuite mais NON licenciée pour la production
 # (licence Microsoft). Avant un vrai déploiement prod, remplacer par une édition/licence valide
 # (Standard/Enterprise avec clé MSSQL_PID, ou migrer ce service vers une offre managée type Azure SQL).
-# Valeur laissée à "Developer" pour que le scaffolding reste déployable tel quel — voir README section 12.
+# Valeur laissée à "Developer" pour que le scaffolding reste déployable tel quel, voir README section 12.
 sqlServerEdition: Developer
 
 infisical:
@@ -18,7 +18,7 @@ infisical:
 # requests.cpu alignées sur la même logique que values.yaml (base) : dev/uat/prod partagent le MÊME
 # nœud k3s (4 cœurs), donc c'est la somme des requests de TOUTE la machine qui compte pour le
 # scheduling, pas l'usage réel par pod. Les anciennes valeurs (200m/150m × replicas:2 sur 3 services)
-# réservaient à elles seules 1,9 cœur rien que pour prod — combiné à dev+uat, le 1er déploiement prod
+# réservaient à elles seules 1,9 cœur rien que pour prod, combiné à dev+uat, le 1er déploiement prod
 # n'a jamais pu scheduler ses StatefulSet SQL (FailedScheduling: Insufficient cpu). Limits inchangées
 # (c'est le vrai plafond en cas de pic de charge, pas la réservation de base).
 services:

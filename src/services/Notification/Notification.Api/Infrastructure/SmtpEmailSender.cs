@@ -23,7 +23,7 @@ public sealed class SmtpEmailSender(
             var email = await ResolveEmailAsync(userId, cancellationToken);
             if (email is null)
             {
-                logger.LogWarning("Email introuvable pour l'utilisateur {UserId} (Identity injoignable ou utilisateur supprimé) — envoi ignoré.", userId);
+                logger.LogWarning("Email introuvable pour l'utilisateur {UserId} (Identity injoignable ou utilisateur supprimé), envoi ignoré.", userId);
                 return;
             }
 
@@ -40,7 +40,7 @@ public sealed class SmtpEmailSender(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Échec d'envoi email à l'utilisateur {UserId} — ignoré (best-effort, voir OmniaExceptionLogging pour les erreurs non catchées).", userId);
+            logger.LogWarning(ex, "Échec d'envoi email à l'utilisateur {UserId}, ignoré (best-effort, voir OmniaExceptionLogging pour les erreurs non catchées).", userId);
         }
     }
 

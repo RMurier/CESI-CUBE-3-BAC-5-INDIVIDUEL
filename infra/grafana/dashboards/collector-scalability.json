@@ -1,6 +1,6 @@
 {
   "uid": "collector-scalability",
-  "title": "Collector — Scalabilité (test de charge)",
+  "title": "Collector : Scalabilité (test de charge)",
   "schemaVersion": 39,
   "version": 1,
   "refresh": "5s",
@@ -319,7 +319,7 @@
     },
     {
       "id": 11,
-      "title": "2. CPU rapporté au request — la valeur que le HPA surveille",
+      "title": "2. CPU rapporté au request : la valeur que le HPA surveille",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",

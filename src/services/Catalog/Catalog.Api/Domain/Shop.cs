@@ -4,7 +4,7 @@ public sealed class Shop
 {
     public Guid Id { get; init; } = Guid.NewGuid();
 
-    /// <summary>Id de l'utilisateur vendeur (service Identity) — pas de clé étrangère cross-service.</summary>
+    /// <summary>Id de l'utilisateur vendeur (service Identity), pas de clé étrangère cross-service.</summary>
     public required Guid SellerId { get; init; }
 
     public required string Name { get; set; }

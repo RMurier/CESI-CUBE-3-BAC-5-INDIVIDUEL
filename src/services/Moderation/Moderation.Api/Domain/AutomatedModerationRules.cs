@@ -5,7 +5,7 @@ namespace Moderation.Api.Domain;
 /// <summary>
 /// Règles de contrôle automatisé appliquées avant mise en ligne d'un article (exigence contexte
 /// Collector : "le contrôle doit pouvoir être automatisé le plus possible"). Heuristiques simples
-/// pour le POC — à terme, point d'extension pour un outil de détection de fraude externe (build/buy
+/// pour le POC, à terme, point d'extension pour un outil de détection de fraude externe (build/buy
 /// non tranché par la direction, cf. README).
 /// </summary>
 public static class AutomatedModerationRules

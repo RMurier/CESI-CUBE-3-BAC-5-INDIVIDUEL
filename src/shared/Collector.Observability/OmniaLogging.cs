@@ -87,7 +87,7 @@ public sealed class OmniaLoggerProvider : ILoggerProvider
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
             if (!IsEnabled(logLevel)) return;
-            string message = exception is null ? formatter(state, exception) : $"{formatter(state, exception)} — {ExceptionDetails.RootMessage(exception)}";
+            string message = exception is null ? formatter(state, exception) : $"{formatter(state, exception)} : {ExceptionDetails.RootMessage(exception)}";
             queue.Enqueue(new OmniaLogEntry(category, ToOmniaLevel(logLevel), message, exception?.ToString(), DateTime.UtcNow));
         }
 

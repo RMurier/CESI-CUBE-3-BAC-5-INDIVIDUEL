@@ -65,7 +65,7 @@
 <body>
 <main>
   <header>
-    <h1>Test de charge — Collector.shop</h1>
+    <h1>Test de charge : Collector.shop</h1>
     <p class="muted" id="links"></p>
     <p class="muted">k6 en parallèle sur un ou plusieurs environnements. Les environnements partagent le même cluster : lancer plusieurs environnements à la fois les fait concurrencer les mêmes ressources.</p>
   </header>
@@ -189,7 +189,7 @@ function buildCards(envs) {
 }
 
 const STATUS_LABEL = { running: "en cours", passed: "réussi", "thresholds-failed": "seuils dépassés", error: "erreur", stopped: "arrêté" };
-const fmt = (n, d = 0) => (n == null ? "—" : Number(n).toLocaleString("fr-FR", { maximumFractionDigits: d }));
+const fmt = (n, d = 0) => (n == null ? "-" : Number(n).toLocaleString("fr-FR", { maximumFractionDigits: d }));
 
 function onEvent(ev) {
   if (ev.type === "notice") { $("error").textContent = ev.message; return; }
@@ -232,7 +232,7 @@ async function pollPods() {
 }
 
 function renderPods(panel, env, data) {
-  const title = el("div", { className: "head" }, el("strong", {}, `${env} — ${config.environments[env].namespace}`));
+  const title = el("div", { className: "head" }, el("strong", {}, `${env}, ${config.environments[env].namespace}`));
   if (!data.available) { panel.replaceChildren(title, el("p", { className: "muted" }, data.message)); return; }
 
   const now = Date.now();
@@ -246,7 +246,7 @@ function renderPods(panel, env, data) {
   const hpaBlocks = data.hpa.map((h) => el("div", { className: "hpa" },
     el("span", {}, `HPA ${h.name.replace("collector-", "")} : ${h.current} → ${h.desired} (min ${h.min}, max ${h.max})`),
     el("div", { className: "bar" }, Object.assign(el("span"), { style: `width:${Math.min(100, (h.current / h.max) * 100)}%` })),
-    el("span", { className: "muted" }, h.cpuPercent == null ? "CPU —" : `CPU ${h.cpuPercent} %`)));
+    el("span", { className: "muted" }, h.cpuPercent == null ? "CPU -" : `CPU ${h.cpuPercent} %`)));
 
   const rows = pods.map((p) => {
     const isNew = seen.get(p.name) && now - seen.get(p.name) < 30000;

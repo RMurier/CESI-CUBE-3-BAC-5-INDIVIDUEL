@@ -18,7 +18,7 @@ L'interface permet de :
 - **voir les pods se créer** : tableau pods + barre HPA par namespace, rafraîchi toutes les 2 s, nouveaux pods surlignés ;
 - **envoyer les métriques k6 à Prometheus** (case cochée par défaut) : l'interface ouvre un `kubectl port-forward` vers le Prometheus du
   cluster (Prometheus reste fermé à tout autre client) et k6 y pousse ses métriques en `remote-write`. Elles apparaissent dans le
-  dashboard Grafana **« Collector — Scalabilité »** (lien en haut de l'interface), superposées à l'état des pods et du HPA.
+  dashboard Grafana **« Collector : Scalabilité »** (lien en haut de l'interface), superposées à l'état des pods et du HPA.
   Si le tunnel échoue, le test continue sans et l'interface l'indique.
 
 ### Écran de démo recommandé
@@ -38,7 +38,7 @@ Variables : `PORT` (défaut 4300), `K6_BIN`, `KUBECTL_BIN`, `KUBECONFIG`, `GRAFA
 
 | Fichier | Contenu |
 |---|---|
-| `catalog-read.js` | `GET /api/catalog/articles` en boucle (lecture seule) — déclenche le HPA de Catalog |
+| `catalog-read.js` | `GET /api/catalog/articles` en boucle (lecture seule), déclenche le HPA de Catalog |
 | `browse.js` | Catalogue puis détail d'un article au hasard |
 
 Seuils (échec du run si dépassés) : p95 < 500 ms (800 ms pour `browse`), erreurs < 1 %.
