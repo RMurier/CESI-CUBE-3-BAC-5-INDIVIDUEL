@@ -1,0 +1,86 @@
+# Backlog du POC
+
+Phase 2 des consignes, critère 3 de la grille : exigences reformulées en user stories avec critères d'acceptation.
+Chaque critère cite le test qui le prouve, ou dit qu'il n'est pas couvert. Les tests tournent en CI
+(`.github/workflows/pipeline.yml`).
+
+**Priorités (MoSCoW)** : **M** indispensable, **S** important, **C** optionnel.
+**États** : fait, partiel, à faire.
+
+## Fonctionnalité retenue : publier un article avec contrôle automatisé
+
+> Le contexte demande un contrôle de chaque article avant sa mise en ligne, automatisé autant que possible.
+> Un article soumis n'est donc jamais visible avant un verdict, rendu sans intervention humaine.
+
+### US1. Soumettre un article (M, fait)
+
+**En tant que** vendeur, **je veux** soumettre un article dans ma boutique **afin de** le vendre.
+
+| Critère d'acceptation | Preuve |
+|---|---|
+| Étant donné un vendeur et sa boutique, quand il soumet un article, alors l'article est en attente de contrôle et absent du catalogue public | `Creating_an_article_publishes_ArticleSubmittedEvent_and_keeps_it_out_of_the_public_catalog` |
+| Un vendeur ne peut pas publier dans la boutique d'un autre | `A_seller_cannot_publish_an_article_in_another_sellers_shop` |
+| Une catégorie inconnue est refusée | `Creating_an_article_with_an_unknown_category_is_rejected` |
+| Un article porte de une à cinq photos, affichées dans l'ordre d'envoi | `Submitted_photos_are_listed_in_order_and_served_with_their_real_type` |
+| Les photos d'un article en attente, refusé ou retiré ne sont pas servies | `Photos_of_an_article_that_is_not_approved_are_not_served` |
+| Un article sans photo est refusé | `An_article_without_a_photo_is_refused_by_the_api` |
+| Un fichier qui n'est pas une image JPEG, PNG ou WebP est refusé | `Content_that_is_not_a_supported_image_is_rejected` |
+| Les photos sont réduites et perdent leur position GPS avant l'envoi | `réduit une grande photo à 1600 px en gardant ses proportions` (Jest) ; la perte des métadonnées découle du réencodage, sans test dédié |
+
+### US2. Contrôler l'article automatiquement (M, fait)
+
+**En tant que** responsable de la plateforme, **je veux** que chaque article soit contrôlé sans intervention
+humaine **afin de** n'afficher que des articles conformes.
+
+| Critère d'acceptation | Preuve |
+|---|---|
+| Un article conforme est approuvé, la décision est conservée et le résultat est publié | `Submitted_article_is_approved_persisted_and_result_published` |
+| Un prix nul est refusé | `An_article_with_a_zero_price_is_rejected` |
+| Un prix supérieur à 50 000 € est refusé | `An_article_with_a_suspiciously_high_price_is_rejected` |
+| Une description de moins de 10 caractères est refusée | `An_article_with_a_too_short_description_is_rejected` |
+| Le contenu des photos est contrôlé (contrefaçon, image choquante) | **Non couvert** : seuls le format, le poids et le nombre le sont |
+| Un article sans titre est refusé | **Non couvert** : règle codée dans `AutomatedModerationRules`, sans test |
+| Un contrôle qui échoue cinq fois est abandonné, sans boucle infinie | `HandleDeliveryAsync_abandons_the_message_after_MaxAttempts_instead_of_looping_forever` et scénario S4 de l'[expérimentation](experimentation.md) |
+
+### US3. Connaître le verdict (M, fait)
+
+**En tant que** vendeur, **je veux** voir si mon article est en ligne ou refusé, et pourquoi, **afin de** le corriger.
+
+| Critère d'acceptation | Preuve |
+|---|---|
+| Un article approuvé passe en ligne | `Approved_result_publishes_the_article_and_emits_event` |
+| Un article refusé garde son motif | `Rejected_result_marks_the_article_rejected_with_reason` |
+| Le motif est affiché sur la page de l'article | `affiche le motif de rejet` (Jest) |
+| Un verdict tardif ne remet pas en ligne un article retiré | `A_late_moderation_verdict_does_not_republish_a_removed_article` |
+
+### US4. Être prévenu d'un article intéressant (M, fait)
+
+**En tant qu'** acheteur, **je veux** être notifié quand un article correspond à mes centres d'intérêt
+**afin de** ne pas le manquer.
+
+| Critère d'acceptation | Preuve |
+|---|---|
+| De bout en bout, un article conforme est publié et l'acheteur abonné est notifié | `Article_conforme_est_publie_et_notifie_l_acheteur_abonne` (acceptation) |
+| De bout en bout, un article suspect est refusé et personne n'est notifié | `Article_suspect_est_rejete_sans_notifier_l_abonne` (acceptation) |
+| Un acheteur dont le mot-clé ne correspond pas n'est pas notifié | `Matching_subscription_gets_a_notification_and_others_do_not` |
+| Un acheteur ne lit pas les notifications d'un autre | `Reading_another_users_notifications_is_forbidden` |
+
+## Autres stories du POC
+
+| Story | Priorité | État | Critères principaux et preuves |
+|---|---|---|---|
+| **US5.** En tant qu'acheteur, je veux payer sur la plateforme afin d'acheter sans transmettre ma carte au vendeur | M | fait | Commission de 5 % transmise au prestataire : `The_commission_and_the_seller_account_are_sent_to_the_payment_provider`. Paiement signé : `A_signed_payment_webhook_marks_the_order_paid_sells_the_article_and_publishes_OrderPaidEvent`. Falsification refusée : `A_webhook_with_an_invalid_signature_is_rejected_and_changes_nothing` |
+| **US6.** En tant que responsable de la plateforme, je veux masquer emails et téléphones dans le chat afin d'éviter les paiements hors plateforme | M | partiel | `Sanitize_masks_email_addresses`, `Sanitize_masks_french_phone_numbers`. Le service existe, mais le frontend n'a pas de page de chat |
+| **US7.** En tant qu'acheteur, je veux être prévenu d'un changement de prix ; l'anti-fraude aussi | S | fait | `Updating_the_price_of_an_article_publishes_PriceChangedEvent`, `Large_variations_are_flagged_with_a_reason`, `Message_mentions_whether_the_price_went_up_or_down` |
+| **US8.** En tant qu'admin, je veux retirer un article ou suspendre un vendeur hors charte | S | fait | `Admin_removes_a_published_article_which_disappears_from_the_catalog`, `Suspending_a_seller_removes_their_articles_on_sale_but_keeps_sold_ones`, `A_non_admin_cannot_use_the_back_office` |
+| **US9.** En tant qu'acheteur, je veux des articles recommandés selon mes centres d'intérêt | C | partiel | Les abonnements par mot-clé notifient, mais le catalogue n'est pas personnalisé |
+
+## Exigences transverses
+
+| Exigence | Critère vérifiable | Preuve |
+|---|---|---|
+| Accessibilité | Aucune violation axe-core `serious` ou `critical` sur les 7 pages principales | `accessibilite.test.tsx` |
+| Sécurité | Aucune vulnérabilité High ou Critical connue | Jobs `vulnerabilities` et `scan-images` |
+| Résilience | Aucun événement perdu si un consumer s'arrête ou si le broker redémarre | Scénarios S2 et S3 de l'[expérimentation](experimentation.md) |
+| Performance | p95 < 500 ms sur le catalogue à 50 utilisateurs, moins de 1 % d'erreurs | **Non mesuré** : `load-tests/catalog-read.js` est prêt |
+| Internationalisation | Hors périmètre : site en français uniquement (README, section 12) | Sans objet |
