@@ -117,7 +117,7 @@ spec:
     permanent: true
 ---
 # Mêmes headers que le frontend (next.config.ts), appliqués aux API .NET qui n'en posent pas
-# elles-mêmes. Pas de CSP ici : ces routes ne renvoient que du JSON, jamais de HTML à sandboxer.
+# elles-mêmes. Pas de CSP ici : ces routes renvoient du JSON, sauf la page de confirmation d'email (Identity), qui a son CSS dans la page.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
