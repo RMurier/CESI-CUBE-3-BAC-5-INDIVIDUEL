@@ -36,7 +36,7 @@ Détail des secrets : [README du chart](../infra/helm/collector/README.md).
 3. **Installer l'opérateur Infisical** au niveau du cluster. Les secrets applicatifs restent dans Infisical, mais les
    **clés SQL ont changé**. Dans chaque environnement (`dev`, `staging`, `prod`), créer `MSSQL_SA_PASSWORD` et
    `MSSQL_PASSWORD__identity`, `__catalog`, `__chat`, `__notification`, `__moderation`. Une valeur différente pour
-   chacune : `echo "Db_$(openssl rand -hex 16)!A1"`. Les anciennes `MSSQL_SA_PASSWORD__*` et `ConnectionStrings__*` ne
+   chacune : `echo "Db_$(openssl rand -hex 16)"'!A1'`. Les anciennes `MSSQL_SA_PASSWORD__*` et `ConnectionStrings__*` ne
    servent plus.
 4. **Pointer le DNS** vers la nouvelle IP : `dev.collector`, `uat.collector`, `collector`, `grafana.collector` et
    `headlamp.collector`, sous `romainmurier.com`.

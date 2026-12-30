@@ -30,7 +30,7 @@ le chart crée les bases, les utilisateurs et les chaînes de connexion. Il n'y 
 Chaque pod ne reçoit que les clés listées dans `services.<nom>.secrets` (`values.yaml`) : **ajouter une clé dans
 Infisical ne suffit pas, il faut aussi l'ajouter à cette liste.**
 
-Générer un mot de passe SQL, sans caractère spécial de chaîne de connexion : `echo "Db_$(openssl rand -hex 16)!A1"`.
+Générer un mot de passe SQL, sans caractère spécial de chaîne de connexion : `echo "Db_$(openssl rand -hex 16)"'!A1'`.
 
 | Clé | Utilisée par |
 |---|---|
