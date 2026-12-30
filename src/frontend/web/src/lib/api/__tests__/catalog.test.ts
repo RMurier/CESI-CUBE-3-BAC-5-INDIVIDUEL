@@ -6,6 +6,7 @@ describe("articleStatusLabel", () => {
     expect(articleStatusLabel(ArticleStatus.Published)).toBe("En ligne");
     expect(articleStatusLabel(ArticleStatus.Rejected)).toBe("Rejeté");
     expect(articleStatusLabel(ArticleStatus.Sold)).toBe("Vendu");
+    expect(articleStatusLabel(ArticleStatus.Removed)).toBe("Retiré");
   });
 });
 
@@ -35,8 +36,9 @@ describe("catalog api", () => {
 
   it("createArticle poste sur la boutique", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "a" }) });
-    await createArticle("tok", "s1", { title: "t", description: "d", price: 1, shippingCost: 0, categoryId: "c1" });
+    await createArticle("tok", "s1", { title: "t", description: "d", price: 1, shippingCost: 0, categoryId: "c1", photos: ["AAAA"] });
     expect(fetchMock.mock.calls[0][0]).toContain("/shops/s1/articles");
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toEqual(["AAAA"]);
   });
 
   it("utilise le message d'erreur de l'API, sinon le message par défaut", async () => {

@@ -8,7 +8,7 @@ import { listNotifications, markRead, subscribe, type UserNotification } from "@
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 
 export default function NotificationsPage() {
-  const { auth, loading } = useAuth();
+  const { auth, loading, getToken } = useAuth();
   const router = useRouter();
 
   const [notifications, setNotifications] = useState<UserNotification[] | null>(null);
@@ -24,9 +24,12 @@ export default function NotificationsPage() {
 
   const refresh = useCallback(() => {
     if (!auth) return;
-    listNotifications(auth.userId)
+    getToken()
+      .then((token: string) => listNotifications(token, auth.userId))
       .then(setNotifications)
       .catch((err: Error) => setError(err.message));
+    // getToken change à chaque rendu du provider : volontairement hors des dépendances.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth]);
 
   useEffect(() => {
@@ -40,7 +43,7 @@ export default function NotificationsPage() {
     setSubscribeMessage(null);
     setSubscribing(true);
     try {
-      await subscribe(auth!.userId, keyword);
+      await subscribe(await getToken(), keyword);
       setSubscribeMessage(`Abonnement créé pour « ${keyword} ».`);
       setKeyword("");
     } catch (err) {
@@ -52,7 +55,7 @@ export default function NotificationsPage() {
 
   async function handleMarkRead(id: string) {
     try {
-      await markRead(id);
+      await markRead(await getToken(), id);
       refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Impossible de marquer comme lue.");

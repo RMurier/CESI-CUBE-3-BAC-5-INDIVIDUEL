@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Prometheus;
 using Identity.Api.Contracts;
 using System.Security.Claims;
@@ -20,6 +21,8 @@ builder.Services.AddHttpClient("omnia");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOmniaClient>(sp =>
     new OmniaClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>(), "Identity"));
+// Logs ILogger >= Warning transférés à Omnia (file bornée, plafond par minute).
+builder.AddOmniaLogging();
 
 // Endpoint /metrics sur un port dédié (jamais exposé par Traefik, scrapé par Prometheus via l'IP du pod).
 // Désactivé si Metrics:Port est absent (tests d'intégration : plusieurs hôtes dans le même processus).
@@ -30,6 +33,7 @@ if (metricsPort is not null)
 }
 
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminOptions.SectionName));
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddScoped<RefreshTokenService>();
 builder.Services.AddScoped<EmailConfirmationService>();
@@ -83,6 +87,40 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Trace chaque rejet dans Omnia (via ILogger, cf. LoginFailureLog) pour repérer une rafale de
+    // force brute ; le code 429 est déjà posé avant cet appel.
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        HttpContext httpContext = context.HttpContext;
+        ILogger logger = httpContext.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(LoginFailureLog.Category);
+        string route = httpContext.Request.Path.Value ?? string.Empty;
+        string? email = null;
+        // Corps lu seulement s'il est petit et de taille annoncée : un rejet ne doit pas coûter la lecture
+        // d'un corps arbitrairement gros envoyé par l'attaquant.
+        long? contentLength = httpContext.Request.ContentLength;
+        if (string.Equals(route.TrimEnd('/'), "/auth/login", StringComparison.OrdinalIgnoreCase)
+            && contentLength is > 0 and <= 4096)
+        {
+            try
+            {
+                LoginRequest? attempted = await httpContext.Request.ReadFromJsonAsync<LoginRequest>(cancellationToken);
+                email = attempted?.Email;
+            }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or BadHttpRequestException or InvalidOperationException or IOException or OperationCanceledException)
+            {
+                // Corps illisible : on journalise quand même, sans hash.
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            LoginFailureLog.RateLimitedWithoutEmail(logger, route);
+        }
+        else
+        {
+            LoginFailureLog.RateLimited(logger, LoginFailureLog.EmailHash(email, jwtOptions.SigningKey));
+        }
+    };
     // Config lue à la requête (et non au démarrage) pour pouvoir être surchargée par les tests.
     options.AddPolicy("auth", httpContext =>
     {
@@ -156,13 +194,20 @@ app.MapGet("/auth/confirm-email", async (string token, EmailConfirmationService 
         : Results.Content("<!doctype html><title>Lien invalide</title><h1>Lien invalide ou expiré</h1>", "text/html", statusCode: StatusCodes.Status400BadRequest);
 }).AllowAnonymous();
 
-app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOmniaClient omnia) =>
+app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOmniaClient omnia, IOptions<AdminOptions> admins, ILoggerFactory loggerFactory) =>
 {
     var user = await db.Users.SingleOrDefaultAsync(u => u.Email == request.Email);
     if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
     {
+        LoginFailureLog.InvalidCredentials(loggerFactory.CreateLogger(LoginFailureLog.Category), LoginFailureLog.EmailHash(request.Email, jwtOptions.SigningKey));
         return Results.Unauthorized();
     }
+    if (user.IsSuspended)
+    {
+        LoginFailureLog.Suspended(loggerFactory.CreateLogger(LoginFailureLog.Category), LoginFailureLog.EmailHash(request.Email, jwtOptions.SigningKey));
+        return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Compte suspendu par l'administration.");
+    }
+    if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync();
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);
@@ -170,10 +215,11 @@ app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, Jw
     return Results.Ok(new { accessToken = token, refreshToken, roles = user.Roles() });
 }).RequireRateLimiting("auth");
 
-app.MapPost("/auth/refresh", async (RefreshRequest request, JwtTokenService tokenService, RefreshTokenService refreshTokens) =>
+app.MapPost("/auth/refresh", async (RefreshRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOptions<AdminOptions> admins) =>
 {
     var user = await refreshTokens.ConsumeAsync(request.RefreshToken);
-    if (user is null) return Results.Unauthorized();
+    if (user is null || user.IsSuspended) return Results.Unauthorized();
+    if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync();
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);
@@ -243,6 +289,8 @@ app.MapPost("/alerts/grafana", async (System.Text.Json.JsonElement payload, IOmn
 }).AllowAnonymous();
 
 app.MapMaintenanceEndpoints();
+
+app.MapAdminEndpoints();
 
 await app.RunAsync();
 

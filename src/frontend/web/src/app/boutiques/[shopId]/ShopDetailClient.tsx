@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { createArticle, getShop, listCategories, type Category, type ShopDetail } from "@/lib/api/catalog";
+import { MAX_PHOTOS, preparePhoto } from "@/lib/photo";
 import { StatusBadge } from "@/components/StatusBadge";
 
 const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -23,6 +24,9 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
   const [price, setPrice] = useState("");
   const [shippingCost, setShippingCost] = useState("");
   const [categoryId, setCategoryId] = useState("");
+  const [photos, setPhotos] = useState<File[]>([]);
+  // Un champ fichier ne se vide pas par son état : changer sa clé le recrée vide.
+  const [photoInputKey, setPhotoInputKey] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -50,6 +54,10 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
     event.preventDefault();
     if (!auth) return;
     setFormError(null);
+    if (photos.length > MAX_PHOTOS) {
+      setFormError(`${MAX_PHOTOS} photos au maximum.`);
+      return;
+    }
     setSubmitting(true);
     try {
       await createArticle(await getToken(), shopId, {
@@ -58,12 +66,15 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
         price: Number(price),
         shippingCost: Number(shippingCost),
         categoryId,
+        photos: await Promise.all(photos.map(preparePhoto)),
       });
       setTitle("");
       setDescription("");
       setPrice("");
       setShippingCost("");
       setCategoryId("");
+      setPhotos([]);
+      setPhotoInputKey((key) => key + 1);
       refresh();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Impossible de soumettre l'article.");
@@ -149,6 +160,18 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                   </option>
                 ))}
               </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+              Photos (1 à {MAX_PHOTOS}){" "}
+              <input
+                key={photoInputKey}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                required
+                onChange={(e) => setPhotos(Array.from(e.target.files ?? []))}
+                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+              />
             </label>
             {formError && <p className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">{formError}</p>}
             <button

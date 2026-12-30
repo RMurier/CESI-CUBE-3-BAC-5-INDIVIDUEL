@@ -20,6 +20,8 @@ builder.Services.AddHttpClient("omnia");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOmniaClient>(sp =>
     new OmniaClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>(), "Catalog"));
+// Logs ILogger >= Warning transférés à Omnia (file bornée, plafond par minute).
+builder.AddOmniaLogging();
 
 // Endpoint /metrics sur un port dédié (jamais exposé par Traefik, scrapé par Prometheus via l'IP du pod).
 // Désactivé si Metrics:Port est absent (tests d'intégration : plusieurs hôtes dans le même processus).
@@ -44,6 +46,8 @@ else
     builder.Services.AddSingleton<IPaymentGateway, StripePaymentGateway>();
 }
 builder.Services.AddHostedService<ModerationResultConsumer>();
+builder.Services.AddHostedService<UserSuspendedConsumer>();
+builder.Services.AddScoped<PendingOrderCanceller>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");
@@ -113,7 +117,11 @@ app.MapPost("/shops", async (CreateShopRequest request, ClaimsPrincipal principa
 }).RequireAuthorization();
 
 app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Shops.Include(s => s.Articles).SingleOrDefaultAsync(s => s.Id == id)
+    // Les articles retirés (back-office, suspension du vendeur) ne sont plus jamais exposés publiquement.
+    await db.Shops
+        .Include(s => s.Articles.Where(a => a.Status != ArticleStatus.Removed))
+        .ThenInclude(a => a.Photos.OrderBy(p => p.Position))
+        .SingleOrDefaultAsync(s => s.Id == id)
         is { } shop ? Results.Ok(shop) : Results.NotFound());
 
 // --- Articles ---
@@ -129,6 +137,11 @@ app.MapPost("/shops/{shopId:guid}/articles", async (
     if (shop is null) return Results.NotFound();
     if (shop.SellerId != CurrentUserId(principal)) return Results.Forbid();
 
+    if (ArticlePhotoValidator.Validate(request.Photos) is { } photoError)
+    {
+        return Results.BadRequest(new { message = photoError });
+    }
+
     if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
     {
         return Results.BadRequest(new { message = "Catégorie introuvable." });
@@ -143,6 +156,17 @@ app.MapPost("/shops/{shopId:guid}/articles", async (
         ShippingCost = request.ShippingCost,
         CategoryId = request.CategoryId,
     };
+    foreach ((int position, byte[] data) in request.Photos!.Index())
+    {
+        ArticlePhoto photo = new()
+        {
+            Position = position,
+            ContentType = ArticlePhotoValidator.DetectContentType(data)!,
+        };
+        article.Photos.Add(photo);
+        db.ArticlePhotoContents.Add(new ArticlePhotoContent { PhotoId = photo.Id, Data = data });
+    }
+
     db.Articles.Add(article);
     await db.SaveChangesAsync();
 
@@ -157,10 +181,12 @@ app.MapGet("/articles", async (Guid? categoryId, CatalogDbContext db) =>
     await db.Articles
         .Where(a => a.Status == ArticleStatus.Published)
         .Where(a => categoryId == null || a.CategoryId == categoryId)
+        .Include(a => a.Photos.OrderBy(p => p.Position))
         .ToListAsync());
 
 app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Articles.FindAsync(id) is { } article ? Results.Ok(article) : Results.NotFound());
+    await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id)
+        is { Status: not ArticleStatus.Removed } article ? Results.Ok(article) : Results.NotFound());
 
 app.MapPut("/articles/{id:guid}/price", async (
     Guid id,
@@ -169,8 +195,8 @@ app.MapPut("/articles/{id:guid}/price", async (
     CatalogDbContext db,
     IEventBus eventBus) =>
 {
-    var article = await db.Articles.FindAsync(id);
-    if (article is null) return Results.NotFound();
+    Article? article = await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id);
+    if (article is null or { Status: ArticleStatus.Removed }) return Results.NotFound();
 
     var owner = await db.Shops.Where(sh => sh.Id == article.ShopId).Select(sh => sh.SellerId).SingleAsync();
     if (owner != CurrentUserId(principal)) return Results.Forbid();
@@ -184,10 +210,12 @@ app.MapPut("/articles/{id:guid}/price", async (
     return Results.Ok(article);
 }).RequireAuthorization();
 
+app.MapArticlePhotoEndpoints();
 app.MapOrderEndpoints();
 app.MapPayoutEndpoints();
 app.MapMaintenanceEndpoints();
 app.MapCategoryEndpoints();
+app.MapAdminArticleEndpoints();
 
 await app.RunAsync();
 

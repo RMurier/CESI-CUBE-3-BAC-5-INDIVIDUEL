@@ -1,5 +1,6 @@
 using Prometheus;
 using System.Text;
+using Chat.Api.Domain;
 using Chat.Api.Hubs;
 using Chat.Api.Infrastructure;
 using Collector.Observability;
@@ -13,6 +14,8 @@ builder.Services.AddHttpClient("omnia");
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<IOmniaClient>(sp =>
     new OmniaClient(sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<IConfiguration>(), "Chat"));
+// Logs ILogger >= Warning transférés à Omnia (file bornée, plafond par minute).
+builder.AddOmniaLogging();
 
 // Endpoint /metrics sur un port dédié (jamais exposé par Traefik, scrapé par Prometheus via l'IP du pod).
 // Désactivé si Metrics:Port est absent (tests d'intégration : plusieurs hôtes dans le même processus).
@@ -69,6 +72,17 @@ builder.Services
     });
 builder.Services.AddAuthorization();
 
+// En K8s le frontend appelle /api/chat sur le même domaine (pas de CORS nécessaire) ; la politique
+// sert au développement local (frontend :3000, Chat :5103). Optionnelle : Chat ne l'exigeait pas avant.
+string? frontendOrigin = builder.Configuration["Cors:FrontendOrigin"];
+if (!string.IsNullOrEmpty(frontendOrigin))
+{
+    builder.Services.AddCors(options => options.AddPolicy("Frontend", policy => policy
+        .WithOrigins(frontendOrigin)
+        .AllowAnyHeader()
+        .AllowAnyMethod()));
+}
+
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ChatDbContext>();
 
@@ -77,13 +91,14 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    await db.EnsureCreatedAndUpToDateAsync();
 }
 
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
 app.UseHttpMetrics();
+if (!string.IsNullOrEmpty(frontendOrigin)) app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -96,8 +111,19 @@ app.MapGet("/conversations/{conversationId}/messages", async (string conversatio
     await db.Messages
         .Where(m => m.ConversationId == conversationId)
         .OrderBy(m => m.SentAt)
+        .Select(m => new
+        {
+            m.Id,
+            m.ConversationId,
+            m.SenderId,
+            Content = m.DeletedAt == null ? m.Content : ChatMessage.DeletedPlaceholder,
+            m.SentAt,
+            IsDeleted = m.DeletedAt != null,
+        })
         .ToListAsync())
     .RequireAuthorization();
+
+app.MapAdminChatEndpoints();
 
 await app.RunAsync();
 

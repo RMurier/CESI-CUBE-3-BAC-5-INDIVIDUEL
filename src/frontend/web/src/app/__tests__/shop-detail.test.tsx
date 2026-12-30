@@ -4,6 +4,10 @@ import { useAuth } from "@/lib/auth-context";
 import { createArticle, getShop, listCategories, type Category } from "@/lib/api/catalog";
 
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("@/lib/photo", () => ({
+  ...jest.requireActual("@/lib/photo"),
+  preparePhoto: jest.fn(async (file: File) => `base64:${file.name}`),
+}));
 jest.mock("@/lib/api/catalog", () => ({
   ...jest.requireActual("@/lib/api/catalog"),
   getShop: jest.fn(),
@@ -18,7 +22,7 @@ const shop = {
   description: "Une description",
   createdAt: "2026-01-01T00:00:00Z",
   articles: [
-    { id: "a1", shopId: "s1", title: "Objet", description: "d", price: 5, shippingCost: 1, categoryId: "c1", status: 0, rejectionReason: null, submittedAt: "x", publishedAt: null },
+    { id: "a1", shopId: "s1", title: "Objet", description: "d", price: 5, shippingCost: 1, categoryId: "c1", status: 0, rejectionReason: null, submittedAt: "x", publishedAt: null, photos: [] },
   ],
 };
 
@@ -26,6 +30,11 @@ const categories: Category[] = [{ id: "c1", name: "Figurines", createdAt: "2026-
 
 function type(label: RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function selectPhotos(count: number): void {
+  const files: File[] = Array.from({ length: count }, (_, i) => new File(["x"], `${i}.jpg`, { type: "image/jpeg" }));
+  fireEvent.change(screen.getByLabelText(/Photos/), { target: { files } });
 }
 
 describe("ShopDetailClient", () => {
@@ -69,6 +78,18 @@ describe("ShopDetailClient", () => {
     jest.useRealTimers();
   });
 
+  it("refuse plus de cinq photos sans appeler l'API", async () => {
+    (createArticle as jest.Mock).mockClear();
+    (useAuth as jest.Mock).mockReturnValue({ auth: { token: "t", userId: "u1" }, getToken: async () => "t" });
+    (getShop as jest.Mock).mockResolvedValue(shop);
+    render(<ShopDetailClient shopId="s1" />);
+    await screen.findByText("Publier un article");
+    selectPhotos(6);
+    fireEvent.submit(screen.getByRole("button", { name: "Soumettre l'article" }));
+    expect(await screen.findByText("5 photos au maximum.")).toBeInTheDocument();
+    expect(createArticle).not.toHaveBeenCalled();
+  });
+
   it("le propriétaire soumet un article, puis voit les erreurs", async () => {
     (useAuth as jest.Mock).mockReturnValue({ auth: { token: "t", userId: "u1" }, getToken: async () => "t" });
     (getShop as jest.Mock).mockResolvedValue(shop);
@@ -82,8 +103,10 @@ describe("ShopDetailClient", () => {
       type(/Prix/, "12.5");
       type(/Frais de port/, "3");
       fireEvent.change(screen.getByLabelText(/Catégorie/), { target: { value: "c1" } });
+      selectPhotos(1);
     };
-    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Soumettre l'article" }));
+    // Pas de clic : jsdom ignore les fichiers simulés et bloquerait le champ `required`.
+    const submit = (): boolean => fireEvent.submit(screen.getByRole("button", { name: "Soumettre l'article" }));
 
     fillAll();
     submit();
@@ -94,6 +117,7 @@ describe("ShopDetailClient", () => {
         price: 12.5,
         shippingCost: 3,
         categoryId: "c1",
+        photos: ["base64:0.jpg"],
       }),
     );
     fillAll();

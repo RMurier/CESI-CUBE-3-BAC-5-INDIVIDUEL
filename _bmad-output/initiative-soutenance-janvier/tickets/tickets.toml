@@ -1,0 +1,29 @@
+# Initiative « soutenance janvier 2027 » — ordre des tables = ordre de construction.
+
+[[epic]]
+id = 1
+slug = "epic-test-acceptation-e2e"
+title = "Le parcours article → modération → notification est prouvé en CI"
+description = "Un test d'acceptation exécute le parcours réel sur les services et bloque le pipeline s'il casse."
+covers = ["CAP-1"]
+
+[[epic]]
+id = 2
+slug = "epic-tracage-connexions"
+title = "Les connexions réussies et échouées sont tracées dans Omnia"
+description = "Chaque tentative de connexion, réussie ou non, est visible dans Omnia sans donnée personnelle en clair."
+covers = ["CAP-2"]
+
+[[epic]]
+id = 3
+slug = "epic-dossier-soutenance"
+title = "Le jury dispose d'un dossier technique lisible"
+description = "Les décisions, les limites assumées et le plan de remédiation sont rédigés dans docs/ et reliés au README."
+covers = ["CAP-3"]
+
+[[epic]]
+id = 4
+slug = "epic-accessibilite"
+title = "L'accessibilité est vérifiée automatiquement en CI"
+description = "axe-core audite les pages principales et le pipeline échoue sur une violation grave."
+covers = ["CAP-4"]

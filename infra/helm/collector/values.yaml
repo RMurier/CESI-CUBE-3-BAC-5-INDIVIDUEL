@@ -3,7 +3,7 @@
 # Les fichiers values-dev.yaml / values-uat.yaml / values-prod.yaml ne surchargent que ce qui
 # diffère réellement entre environnements (domaine, replicas, ressources, tag d'image, edition SQL).
 #
-# requests.cpu volontairement bas (apps: 50m, sqlServer: 100m) par rapport aux limits : dev et uat
+# requests.cpu volontairement bas (apps: 50m, sqlServer: 200m) par rapport aux limits : dev et uat
 # tournent en permanence sur le même nœud k3s (4 cœurs, partagé avec d'autres charges) — c'est la
 # somme des REQUESTS qui détermine si le scheduler peut poser un pod, pas l'usage réel. Avec 100m/
 # 250m d'origine, dev+uat cumulaient ~3,9 cœurs de requests pour ~0,1 cœur d'usage réel observé
@@ -16,18 +16,27 @@ global:
   domain: "collector.romainmurier.com" # valeur par défaut = domaine prod ; dev/uat surchargent via values-*.yaml
   environment: dev                      # dev | uat | prod
 
-# Edition SQL Server utilisée par TOUTES les instances (une par service, cf. README section 5).
+# Edition de l'instance SQL Server de l'environnement (ADR 0032).
 # Developer = gratuite mais non licenciée pour la production (cf. README section 12, point SQL Server).
 # -> values-prod.yaml DOIT surcharger cette valeur une fois la question de licence tranchée.
 sqlServerEdition: Developer
 
+# `db: true` : base et utilisateur SQL dédiés. `secrets` : seules clés de collector-secrets que le pod reçoit.
 services:
   identity:
     image: collector-identity
     port: 8080
     replicas: 1
     db: true
-    dbName: identity
+    secrets:
+      - Jwt__SigningKey
+      - RabbitMq__UserName
+      - RabbitMq__Password
+      - Maintenance__ApiKey
+      - Admin__Emails
+      - Omnia__ProjectId
+      - Omnia__Version
+      - Omnia__Secret
     maintenance: true   # expose /internal/* (appelé par Airflow, protégé par X-Maintenance-Key)
     ingress:
       enabled: true
@@ -42,7 +51,16 @@ services:
     port: 8080
     replicas: 1
     db: true
-    dbName: catalog
+    secrets:
+      - Jwt__SigningKey
+      - RabbitMq__UserName
+      - RabbitMq__Password
+      - Maintenance__ApiKey
+      - Stripe__SecretKey
+      - Stripe__WebhookSecret
+      - Omnia__ProjectId
+      - Omnia__Version
+      - Omnia__Secret
     maintenance: true   # expose /internal/* (appelé par Airflow, protégé par X-Maintenance-Key)
     ingress:
       enabled: true
@@ -57,11 +75,17 @@ services:
     port: 8080
     replicas: 1
     db: true
-    dbName: chat
+    secrets:
+      - Jwt__SigningKey
+      - Omnia__ProjectId
+      - Omnia__Version
+      - Omnia__Secret
     ingress:
       enabled: true
       pathPrefix: /hubs/chat
       stripPrefix: false
+      # Route REST supplémentaire (historique, back-office de modération), préfixe retiré par Traefik.
+      apiPrefix: /api/chat
     resources:
       requests: { cpu: 50m, memory: 256Mi, ephemeral-storage: 128Mi }
       limits: { cpu: 500m, memory: 512Mi, ephemeral-storage: 256Mi }
@@ -71,7 +95,19 @@ services:
     port: 8080
     replicas: 1
     db: true
-    dbName: notification
+    secrets:
+      - Jwt__SigningKey
+      - RabbitMq__UserName
+      - RabbitMq__Password
+      - Maintenance__ApiKey
+      - Smtp__Host
+      - Smtp__Port
+      - Smtp__User
+      - Smtp__Password
+      - Smtp__From
+      - Omnia__ProjectId
+      - Omnia__Version
+      - Omnia__Secret
     ingress:
       enabled: true
       pathPrefix: /api/notifications
@@ -85,7 +121,12 @@ services:
     port: 8080
     replicas: 1
     db: true
-    dbName: moderation
+    secrets:
+      - RabbitMq__UserName
+      - RabbitMq__Password
+      - Omnia__ProjectId
+      - Omnia__Version
+      - Omnia__Secret
     ingress:
       enabled: false   # service interne : consomme/publie RabbitMQ, pas exposé publiquement
       pathPrefix: ""
@@ -116,13 +157,13 @@ rabbitmq:
 
 sqlServer:
   image: "mcr.microsoft.com/mssql/server:2022-latest"
-  storage: 5Gi
-  # memory.requests abaissée à 1Gi (observé ~800-900Mi par instance à vide, kubectl top pods) : limits
-  # reste à 2Gi, donc rien ne change côté usage réel autorisé (l'enforcement cgroup se base sur
-  # limits, pas requests) — seule la réservation qui bloquait le scheduling K8s est réduite.
+  storage: 10Gi
+  # Plafond interne de SQL Server, sous la limite du conteneur : sans lui, SQL Server prend jusqu'à 80 %
+  # de la mémoire visible et risque d'être tué. À ajuster d'après `kubectl top pods`.
+  memoryLimitMb: 2048
   resources:
-    requests: { cpu: 100m, memory: 1Gi, ephemeral-storage: 256Mi }
-    limits: { cpu: "1", memory: 2Gi, ephemeral-storage: 1Gi }
+    requests: { cpu: 200m, memory: 2Gi, ephemeral-storage: 256Mi }
+    limits: { cpu: "2", memory: 3Gi, ephemeral-storage: 1Gi }
 
 # Restriction réseau des routes /internal/* (appelées par Airflow). Vide = pas de restriction réseau
 # (la clé X-Maintenance-Key reste exigée). Renseigner l'IP publique du serveur Airflow en CIDR, ex :

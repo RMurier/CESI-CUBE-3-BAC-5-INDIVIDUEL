@@ -6,9 +6,14 @@ export const ArticleStatus = {
   Published: 1,
   Rejected: 2,
   Sold: 3,
+  Removed: 4,
 } as const;
 
 export type ArticleStatusCode = (typeof ArticleStatus)[keyof typeof ArticleStatus];
+
+export interface ArticlePhoto {
+  id: string;
+}
 
 export interface Article {
   id: string;
@@ -22,6 +27,8 @@ export interface Article {
   rejectionReason: string | null;
   submittedAt: string;
   publishedAt: string | null;
+  /** Dans l'ordre d'envoi ; vide pour les articles antérieurs aux photos. */
+  photos: ArticlePhoto[];
 }
 
 export interface Category {
@@ -50,6 +57,8 @@ export function articleStatusLabel(status: ArticleStatusCode): string {
       return "Rejeté";
     case ArticleStatus.Sold:
       return "Vendu";
+    case ArticleStatus.Removed:
+      return "Retiré";
     default:
       return "En cours de contrôle";
   }
@@ -90,6 +99,10 @@ export function getArticle(id: string): Promise<Article> {
   );
 }
 
+export function articlePhotoUrl(articleId: string, photoId: string): string {
+  return `${apiConfig.catalog}/articles/${articleId}/photos/${photoId}`;
+}
+
 export function getShop(id: string): Promise<ShopDetail> {
   return fetch(`${apiConfig.catalog}/shops/${id}`, { cache: "no-store" }).then((res) =>
     parseOrThrow(res, "Boutique introuvable."),
@@ -110,6 +123,8 @@ export interface CreateArticleInput {
   price: number;
   shippingCost: number;
   categoryId: string;
+  /** Images en base64, voir preparePhoto. */
+  photos: string[];
 }
 
 export function createArticle(token: string, shopId: string, input: CreateArticleInput): Promise<Article> {

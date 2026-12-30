@@ -11,4 +11,10 @@ public sealed class ChatMessage
     public required Guid SenderId { get; init; }
     public required string Content { get; init; }
     public DateTimeOffset SentAt { get; init; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Supprimé par un admin (modération du chat) : le contenu d'origine est conservé pour
+    /// l'audit mais n'est plus jamais renvoyé aux participants.</summary>
+    public DateTimeOffset? DeletedAt { get; set; }
+
+    public const string DeletedPlaceholder = "[message supprimé par la modération]";
 }

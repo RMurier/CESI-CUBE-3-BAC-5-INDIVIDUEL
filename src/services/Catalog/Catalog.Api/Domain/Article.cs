@@ -6,6 +6,10 @@ public enum ArticleStatus
     Published,
     Rejected,
     Sold,
+
+    /// <summary>Retiré par un admin (back-office) ou suite à la suspension du vendeur. Ajouté en fin
+    /// d'énumération : le statut est stocké en entier, les valeurs existantes ne bougent pas.</summary>
+    Removed,
 }
 
 public sealed class Article
@@ -25,4 +29,7 @@ public sealed class Article
     public string? RejectionReason { get; set; }
     public DateTimeOffset SubmittedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>Vide pour les articles soumis avant l'introduction des photos.</summary>
+    public List<ArticlePhoto> Photos { get; init; } = [];
 }

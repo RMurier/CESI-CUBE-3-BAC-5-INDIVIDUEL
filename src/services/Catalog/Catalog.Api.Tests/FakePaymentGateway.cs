@@ -31,6 +31,14 @@ public sealed class FakePaymentGateway : IPaymentGateway
     public Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken) =>
         Task.FromResult(SellerAccountsReady);
 
+    public List<string> ExpiredSessions { get; } = [];
+
+    public Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        ExpiredSessions.Add(sessionId);
+        return Task.CompletedTask;
+    }
+
     public PaymentWebhookEvent? ParseWebhook(string payload, string? signatureHeader)
     {
         if (signatureHeader != ValidSignature) return null;

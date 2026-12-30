@@ -140,7 +140,17 @@ public static class OrderEndpoints
                 order.Status = OrderStatus.Paid;
                 order.PaidAt = DateTimeOffset.UtcNow;
                 var article = await db.Articles.FindAsync([order.ArticleId], cancellationToken);
-                if (article is not null) article.Status = ArticleStatus.Sold;
+                if (article is { Status: ArticleStatus.Removed })
+                {
+                    // Course rare : paiement abouti juste après le retrait (la fermeture de la session
+                    // Stripe a échoué ou est arrivée trop tard). L'article reste retiré ; le
+                    // remboursement se fait à la main depuis le dashboard Stripe (warning -> Omnia).
+                    logger.LogWarning("Paiement reçu pour l'article retiré {ArticleId} (commande {OrderId}) : remboursement manuel requis", order.ArticleId, order.Id);
+                }
+                else if (article is not null)
+                {
+                    article.Status = ArticleStatus.Sold;
+                }
                 await db.SaveChangesAsync(cancellationToken);
 
                 await eventBus.PublishAsync(new OrderPaidEvent(

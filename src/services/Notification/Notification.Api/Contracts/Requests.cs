@@ -1,3 +1,3 @@
 namespace Notification.Api.Contracts;
 
-public sealed record CreateSubscriptionRequest(Guid UserId, string Keyword);
+public sealed record CreateSubscriptionRequest(string Keyword);

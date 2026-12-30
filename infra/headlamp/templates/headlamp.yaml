@@ -19,6 +19,32 @@ subjects:
     name: headlamp
     namespace: {{ .Release.Namespace }}
 ---
+# `view` ne couvre ni les nœuds ni leurs métriques : sans eux, les graphiques CPU et mémoire de Headlamp sont vides.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: collector-headlamp-metrics
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes", "pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: collector-headlamp-metrics
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: collector-headlamp-metrics
+subjects:
+  - kind: ServiceAccount
+    name: headlamp
+    namespace: {{ .Release.Namespace }}
+---
 # Jeton long durée du compte ci-dessus (Secret de type service-account-token, rempli par Kubernetes).
 # Récupération : kubectl -n {{ .Release.Namespace }} get secret headlamp-viewer-token -o jsonpath='{.data.token}' | base64 -d
 apiVersion: v1

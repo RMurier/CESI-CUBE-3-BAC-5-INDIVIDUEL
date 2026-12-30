@@ -47,6 +47,16 @@ public static class IdentitySchemaUpgrades
             BEGIN
                 ALTER TABLE [Users] ADD [IsEmailConfirmed] bit NOT NULL CONSTRAINT [DF_Users_IsEmailConfirmed] DEFAULT 0;
             END
+
+            IF COL_LENGTH(N'Users', N'IsSuspended') IS NULL
+            BEGIN
+                ALTER TABLE [Users] ADD [IsSuspended] bit NOT NULL CONSTRAINT [DF_Users_IsSuspended] DEFAULT 0;
+            END
+
+            IF COL_LENGTH(N'Users', N'SuspendedAt') IS NULL
+            BEGIN
+                ALTER TABLE [Users] ADD [SuspendedAt] datetimeoffset NULL;
+            END
             """);
     }
 }

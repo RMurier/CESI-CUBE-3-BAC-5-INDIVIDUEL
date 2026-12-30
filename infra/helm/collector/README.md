@@ -25,30 +25,32 @@ Ce chart ne contient que **l'application**. Le monitoring (`infra/prometheus`, `
 
 Toutes synchronisées automatiquement vers le Secret K8s `collector-secrets` par l'opérateur Infisical :
 
-**Un mot de passe `sa` distinct par service** (pas une valeur partagée entre les 5 instances SQL
-Server) : une base compromise ne donne pas accès aux 4 autres. Chaque `ConnectionStrings__<service>`
-doit utiliser le `MSSQL_SA_PASSWORD__<service>` **du même service**, jamais celui d'un autre.
+**Un SQL Server par environnement, un utilisateur par service** ([ADR 0032](../../../docs/adr/0032-sql-server-unique-par-environnement.md)) :
+le chart crée les bases, les utilisateurs et les chaînes de connexion. Il n'y a que des mots de passe à saisir.
+Chaque pod ne reçoit que les clés listées dans `services.<nom>.secrets` (`values.yaml`) : **ajouter une clé dans
+Infisical ne suffit pas, il faut aussi l'ajouter à cette liste.**
+
+Générer un mot de passe SQL, sans caractère spécial de chaîne de connexion : `echo "Db_$(openssl rand -hex 16)"'!A1'`.
 
 | Clé | Utilisée par |
 |---|---|
-| `Jwt__SigningKey` | Identity, Catalog, Chat (vérification JWT) |
-| `MSSQL_SA_PASSWORD__identity` | StatefulSet `collector-identity-sql` |
-| `ConnectionStrings__identity` | Identity.Api (`Server=collector-identity-sql,1433;Database=identity;User Id=sa;Password=<valeur de MSSQL_SA_PASSWORD__identity>;TrustServerCertificate=True`) |
-| `MSSQL_SA_PASSWORD__catalog` | StatefulSet `collector-catalog-sql` |
-| `ConnectionStrings__catalog` | Catalog.Api (idem avec `collector-catalog-sql` / `Database=catalog` / `MSSQL_SA_PASSWORD__catalog`) |
-| `MSSQL_SA_PASSWORD__chat` | StatefulSet `collector-chat-sql` |
-| `ConnectionStrings__chat` | Chat.Api (idem `collector-chat-sql` / `Database=chat` / `MSSQL_SA_PASSWORD__chat`) |
-| `MSSQL_SA_PASSWORD__notification` | StatefulSet `collector-notification-sql` |
-| `ConnectionStrings__notification` | Notification.Api (idem `collector-notification-sql` / `Database=notification` / `MSSQL_SA_PASSWORD__notification`) |
-| `MSSQL_SA_PASSWORD__moderation` | StatefulSet `collector-moderation-sql` |
-| `ConnectionStrings__moderation` | Moderation.Api (idem `collector-moderation-sql` / `Database=moderation` / `MSSQL_SA_PASSWORD__moderation`) |
+| `Jwt__SigningKey` | Identity, Catalog, Chat, Notification (vérification JWT) |
+| `MSSQL_SA_PASSWORD` | Pod `collector-sql` seulement : administrateur, sert à créer bases et utilisateurs |
+| `MSSQL_PASSWORD__identity` | Utilisateur `collector_identity`, limité à la base `identity` (Identity.Api) |
+| `MSSQL_PASSWORD__catalog` | Utilisateur `collector_catalog`, limité à la base `catalog` (Catalog.Api) |
+| `MSSQL_PASSWORD__chat` | Utilisateur `collector_chat`, limité à la base `chat` (Chat.Api) |
+| `MSSQL_PASSWORD__notification` | Utilisateur `collector_notification`, limité à la base `notification` (Notification.Api) |
+| `MSSQL_PASSWORD__moderation` | Utilisateur `collector_moderation`, limité à la base `moderation` (Moderation.Api) |
 | `RabbitMq__UserName` / `RabbitMq__Password` | RabbitMQ (StatefulSet) + tous les services consommateurs |
 | `Stripe__SecretKey` | Catalog (création des sessions Stripe Checkout) — `sk_test_...` en dev/uat. Absente = paiement désactivé (`POST /orders` répond 503). **Connect doit être activé** sur le compte Stripe (onboarding vendeur), le service démarre quand même |
 | `Maintenance__ApiKey` | Identity, Catalog (endpoints `/internal/*` appelés par Airflow **et**, pour Identity, par Notification via `SmtpEmailSender` pour résoudre un email) — une valeur par environnement, identique à la Variable Airflow `collector_<env>_maintenance_key`. Absente = endpoints désactivés (404) |
 | `Smtp__Host` / `Smtp__Port` / `Smtp__User` / `Smtp__Password` / `Smtp__From` | Notification (`SmtpEmailSender`) — SMTP OVH. Absente (`Smtp__Host` vide) = retombe sur `LoggingEmailSender` (log uniquement), même pattern que Stripe/Omnia |
 | `Stripe__WebhookSecret` | Catalog (vérification de la signature des webhooks) — `whsec_...` du endpoint `https://<domaine>/api/catalog/webhooks/stripe` créé dans le dashboard Stripe. **Un endpoint (donc un `whsec_`) par environnement** : chaque scope Infisical porte le sien |
+| `Admin__Emails` | Identity — emails des comptes administrateurs (back-office), séparés par `,` ou `;`. La liste fait foi : le rôle est recalculé à chaque connexion ou renouvellement de jeton, et n'est accordé qu'une fois l'email **confirmé** (lien reçu par mail, donc SMTP requis). Retirer un email retire le rôle à la connexion suivante. Absente = aucun admin |
 | `Omnia__ProjectId` | Les 5 services — **même valeur dans les 3 environnements** (GUID du projet "Collector" enregistré sur omnia-monitoring.com) |
 | `Omnia__Version` / `Omnia__Secret` | Les 5 services — **paire cohérente et DIFFÉRENTE par environnement** (rotation de clé Omnia : chaque version de secret a son propre numéro de version, envoyé dans `X-Key-Version` et inclus dans la signature HMAC). Ex. dev en v5 avec le secret v5, prod en v3 avec le secret v3 — mélanger la version d'un environnement avec le secret d'un autre fait rejeter la signature côté Omnia. Absentes = `IOmniaClient` ne fait rien silencieusement (pas d'exception, pas de blocage) |
+
+**Route REST de Chat** : `services.chat.ingress.apiPrefix: /api/chat` ajoute une seconde route Traefik (préfixe retiré par le middleware `collector-strip-chat-api`) à côté du hub SignalR `/hubs/chat` : historique des conversations et back-office de modération (`/admin/messages`). Tout service peut déclarer un `apiPrefix` de la même façon.
 
 **`KUBE_CONFIG_B64`, `INFISICAL_CLIENT_ID` et `INFISICAL_CLIENT_SECRET` ne sont volontairement PAS
 dans cette liste** : ce sont des secrets d'infra CI/CD, pas des secrets applicatifs — même cluster

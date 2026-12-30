@@ -12,6 +12,13 @@ updates:
     groups:
       nuget:
         patterns: ["*"]
+    # Les paquets Microsoft.* / System.* suivent la version majeure du runtime : .NET 10 LTS est une
+    # décision actée (README section 4), une majeure 11 sur un runtime 10 n'est pas une mise à jour sûre.
+    ignore:
+      - dependency-name: "Microsoft.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /src/frontend/web
     schedule: { interval: weekly }
@@ -20,6 +27,20 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    # Majeures de l'outillage à migrer volontairement (le groupe entier échouait en CI avec elles, #32).
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "jest*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/jest"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@testing-library/jest-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /src/services/Catalog/Catalog.Api
     schedule: { interval: weekly }
@@ -27,6 +48,10 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+    # Images .NET : rester sur la majeure 10 (LTS, global.json en 10.0.x).
+    ignore:
+      - dependency-name: "dotnet/*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /src/frontend/web
     schedule: { interval: weekly }
@@ -34,6 +59,10 @@ updates:
     groups:
       docker:
         patterns: ["*"]
+    # Node : l'image doit rester sur la même majeure que la CI (node-version: "22" dans pipeline.yml).
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

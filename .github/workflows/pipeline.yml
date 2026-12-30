@@ -2,16 +2,19 @@ name: CI/CD
 
 # Pipeline unique, en jobs séparés par type d'étape :
 #   test-backend-unit ────┐
-#   test-backend-integration ─┼──→ sonar (needs les deux ci-dessus) ─┐
-#   test-frontend ─────────┤                                          ├──→ build-and-push ──→ scan-images (Trivy) ──→ deploy-*
-#   vulnerabilities ───────┘                                          ┘
-# test-backend-unit/test-backend-integration/test-frontend/vulnerabilities tournent en parallèle
+#   test-backend-integration ─┼──→ sonar (needs les trois tests backend) ─┐
+#   test-acceptance ───────┤                                               │
+#   test-frontend ─────────┤                                               ├──→ build-and-push ──→ scan-images (Trivy) ──→ deploy-*
+#   vulnerabilities ───────┘                                               ┘
+# test-backend-unit/test-backend-integration/test-acceptance/test-frontend/vulnerabilities tournent en parallèle
 # (aucune dépendance entre eux) — unitaires (logique pure, [Trait("Category","Unit")]) et intégration
 # (WebApplicationFactory + vraie SQL Server via Testcontainers, [Trait("Category","Integration")])
 # sont deux jobs distincts, filtrés via --filter "Category=...", pour isoler clairement quel type de
-# test échoue. sonar réutilise son propre cycle restore/build/test (requis par le scanner, qui doit
-# encadrer la compilation elle-même) mais needs les deux jobs de tests backend — pas la peine de
-# lancer l'analyse Sonar si les tests de base échouent déjà. build-and-push exige que LES CINQ jobs
+# test échoue. test-acceptance ([Trait("Category","Acceptance")]) joue le fil rouge article →
+# modération → notification sur les vraies images reliées par un vrai RabbitMQ
+# (docker-compose.acceptance.yml, éphémère sur le runner). sonar réutilise son propre cycle restore/build/test (requis par le scanner, qui doit
+# encadrer la compilation elle-même) mais needs les trois jobs de tests backend et test-frontend — pas la peine de
+# lancer l'analyse Sonar si les tests de base échouent déjà. build-and-push exige que LES SIX jobs
 # de qualité aient réussi (needs), donc un test/scan en échec bloque tout déploiement, pas seulement
 # un warning. build-and-push et les jobs de déploiement ne tournent QUE sur push ou release (jamais
 # sur une PR).
@@ -34,7 +37,7 @@ name: CI/CD
 # Infisical, secrets d'infra CI/CD) vivent en secrets de REPO GitHub, pas dans Infisical — les 3
 # environnements tournent sur le même cluster physique, donc ce sont des valeurs identiques pour
 # dev/uat/prod (pas d'intérêt à les dupliquer en secrets d'environnement, cf. README section 4).
-# Infisical ne contient que les secrets APPLICATIFS (Jwt signing key, connection strings SQL,
+# Infisical ne contient que les secrets APPLICATIFS (Jwt signing key, mots de passe SQL,
 # RabbitMQ...), jamais lus par ce pipeline : l'Infisical Secrets Operator dans le cluster les
 # synchronise lui-même en continu (resyncInterval: 60s, voir templates/infisical-secret.yaml) —
 # un changement de valeur dans Infisical est reflété sans redéploiement CI/CD. Le Secret K8s
@@ -83,10 +86,10 @@ jobs:
       # paths-filter calcule un diff via git localement (sur push, il n'y a pas de PR dont l'API
       # fournirait la liste des fichiers) : il faut donc un checkout avec historique, pas seulement
       # le dernier commit.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -97,8 +100,14 @@ jobs:
               - 'src/Directory.Build.props'
               - '.runsettings'
               - 'global.json'
+              - 'src/tests/**'
+              - 'docker-compose.acceptance.yml'
+              - 'infra/helm/collector/files/**'
+              # Une PR qui modifie le pipeline doit l'exercer en entier (ex. montée de version des actions).
+              - '.github/workflows/**'
             frontend:
               - 'src/frontend/web/**'
+              - '.github/workflows/**'
 
   test-backend-unit:
     name: Tests backend (.NET) — unitaires
@@ -108,9 +117,9 @@ jobs:
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -132,9 +141,9 @@ jobs:
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -153,6 +162,57 @@ jobs:
         # SQL Server/Testcontainers simultanées sur un runner CI modeste).
         run: dotnet test src/Collector.sln --no-build -c Release --logger "trx" --filter "Category=Integration" --settings .runsettings
 
+  # Fil rouge de la soutenance sur les images Docker réelles (Identity, Catalog, Moderation, Notification)
+  # reliées par un vrai RabbitMQ, contre une instance SQL Server unique (une base par service) :
+  # compose éphémère sur le runner, rien de nouveau à héberger. Comptes réels (inscription/connexion
+  # Identity), chaque attente asynchrone bornée à 60 s. Bloquant : build-and-push et sonar en dépendent.
+  test-acceptance:
+    name: Tests d'acceptation
+    needs: changes
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && needs.changes.outputs.backend == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Générer le mot de passe SQL éphémère
+        run: |
+          PASSWORD="Acc_$(openssl rand -hex 12)!A1"
+          echo "::add-mask::$PASSWORD"
+          echo "ACCEPTANCE_SQL_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Démarrer l'environnement d'acceptation
+        run: docker compose -f docker-compose.acceptance.yml up -d --build --wait --wait-timeout 300
+
+      - name: Test d'acceptation
+        run: >
+          dotnet test src/tests/Collector.Acceptance.Tests/Collector.Acceptance.Tests.csproj -c Release
+          --logger "trx" --filter "Category=Acceptance"
+
+      - name: Un service ne lit pas la base d'un autre
+        run: |
+          as_catalog() {
+            docker compose -f docker-compose.acceptance.yml exec -T -e SQLCMDPASSWORD="${ACCEPTANCE_SQL_PASSWORD}_catalog" sql \
+              /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U collector_catalog -b -Q "USE [$1]; SELECT DB_NAME();"
+          }
+          as_catalog catalog
+          if as_catalog identity; then
+            echo "::error::collector_catalog accède à la base identity."
+            exit 1
+          fi
+
+      - name: Logs des services (en cas d'échec)
+        if: failure()
+        run: docker compose -f docker-compose.acceptance.yml logs --no-color
+
+      - name: Arrêter l'environnement
+        if: always()
+        run: docker compose -f docker-compose.acceptance.yml down -v
+
   test-frontend:
     name: Tests frontend (Next.js)
     needs: changes
@@ -162,9 +222,9 @@ jobs:
       run:
         working-directory: src/frontend/web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -177,32 +237,33 @@ jobs:
 
   sonar:
     name: Analyse SonarQube (backend + frontend)
-    needs: [changes, test-backend-unit, test-backend-integration, test-frontend]
+    needs: [changes, test-backend-unit, test-backend-integration, test-acceptance, test-frontend]
     # Un job needs skippé (via son propre if) compte comme "pas success" pour le if implicite d'un
     # job dépendant, qui le skipperait donc en cascade — on neutralise ça avec always() et on vérifie
-    # nous-mêmes qu'aucun des 3 n'a échoué (un skip est accepté, un échec ou une annulation non).
+    # nous-mêmes qu'aucun des 4 n'a échoué (un skip est accepté, un échec ou une annulation non).
     if: >
       always() &&
       (github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'))) &&
       needs.test-backend-unit.result != 'failure' && needs.test-backend-unit.result != 'cancelled' &&
       needs.test-backend-integration.result != 'failure' && needs.test-backend-integration.result != 'cancelled' &&
+      needs.test-acceptance.result != 'failure' && needs.test-acceptance.result != 'cancelled' &&
       needs.test-frontend.result != 'failure' && needs.test-frontend.result != 'cancelled'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # requis par SonarScanner pour l'analyse des blames/nouveau code
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
-      - uses: actions/setup-java@v4 # requis par le scanner Sonar (JVM)
+      - uses: actions/setup-java@v6 # requis par le scanner Sonar (JVM)
         with:
           distribution: temurin
           java-version: "21"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -232,11 +293,11 @@ jobs:
           /d:sonar.cs.vstest.reportsPaths="**/*.trx"
           /d:sonar.cs.opencover.reportsPaths="**/coverage.opencover.xml"
           /d:sonar.javascript.lcov.reportPaths="src/frontend/web/coverage/lcov.info"
-          /d:sonar.exclusions="**/node_modules/**,**/.next/**,**/coverage/**"
+          /d:sonar.exclusions="**/node_modules/**,**/.next/**,**/coverage/**,.claude/**,_bmad/**,.bmad-loop/**"
           /d:sonar.issue.ignore.multicriteria="e1"
           /d:sonar.issue.ignore.multicriteria.e1.ruleKey="css:S4662"
           /d:sonar.issue.ignore.multicriteria.e1.resourceKey="**/globals.css"
-          /d:sonar.coverage.exclusions="**/Migrations/**,**/Properties/**,**/*.d.ts,**/__tests__/**,**/*.test.ts,**/*.test.tsx,src/frontend/web/jest.*,src/frontend/web/next.config.ts,src/frontend/web/eslint.config.mjs,src/frontend/web/src/app/layout.tsx"
+          /d:sonar.coverage.exclusions="**/Migrations/**,**/Properties/**,**/*.d.ts,**/__tests__/**,**/*.test.ts,**/*.test.tsx,src/frontend/web/src/test/**,src/frontend/web/jest.*,src/frontend/web/next.config.ts,src/frontend/web/eslint.config.mjs,src/frontend/web/src/app/layout.tsx"
 
       # Sonar doit encadrer la compilation + les tests elle-même (begin/end instrumentent le
       # processus) — ce cycle est donc redondant avec test-backend-unit/integration et
@@ -246,9 +307,12 @@ jobs:
 
       - name: Test (.NET) avec couverture
         # --settings .runsettings : exécution séquentielle, voir test-backend-integration.
+        # Category!=Acceptance : les tests d'acceptation exigent l'environnement docker-compose.acceptance.yml,
+        # absent ici (ils tournent dans test-acceptance).
         run: >
           dotnet test src/Collector.sln --no-build -c Release
           --logger "trx" --settings .runsettings --collect "XPlat Code Coverage"
+          --filter "Category!=Acceptance"
 
       - name: Test (frontend) avec couverture
         working-directory: src/frontend/web
@@ -302,19 +366,36 @@ jobs:
           sonar_get() {
             curl -sS -u "${{ secrets.SONAR_TOKEN }}:" -w '\n%{http_code}' "${{ secrets.SONAR_HOST_URL }}$1"
           }
+          # L'analyse peut porter sur une branche (develop) : sans &branch=, les API lisent la branche principale.
+          SONAR_BRANCH=$(curl -fsS -u "${{ secrets.SONAR_TOKEN }}:" "$CE_TASK_URL" | jq -r '.task.branch // empty')
+          echo "Branche analysée : ${SONAR_BRANCH:-principale}"
+          BR=""
+          if [ -n "$SONAR_BRANCH" ]; then BR="&branch=$SONAR_BRANCH"; fi
+          echo "::group::Vulnérabilités (security)"
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&types=VULNERABILITY&resolved=false&ps=100" || true)
+          echo "HTTP $(echo "$OUT" | tail -1)"
+          echo "$OUT" | sed '$d' | jq -r '"total=\(.total)", (.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) — \(.message)")' || true
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&resolved=false&ps=1&facets=types,severities,impactSoftwareQualities,rules" || true)
+          echo "$OUT" | sed '$d' | jq -r '.facets[]? | "  \(.property): " + ([.values[] | select(.count > 0) | "\(.val)=\(.count)"] | join(" "))' || true
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=security_rating,vulnerabilities,new_security_rating,new_vulnerabilities,security_hotspots" || true)
+          echo "Mesures sécurité : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=software_quality_security_rating,software_quality_security_issues,new_software_quality_security_rating,software_quality_blocker_issues" || true)
+          echo "Mesures sécurité (MQR) : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
+          echo "Quality Gate brute : $(echo "$QG_JSON" | jq -c '.projectStatus' || true)"
+          echo "::endgroup::"
           echo "::group::Bugs (reliability)"
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&impactSoftwareQualities=RELIABILITY&ps=100" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&impactSoftwareQualities=RELIABILITY&ps=100" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
           echo "$OUT" | sed '$d' | jq -r '"total=\(.total)", (.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) — \(.message)")' || true
           echo "::endgroup::"
-          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY&ps=1" || true)
+          OUT=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$BR&ps=1" || true)
           echo "Toutes issues : HTTP $(echo "$OUT" | tail -1) total=$(echo "$OUT" | sed '$d' | jq -r '.total' || true)"
-          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY&metricKeys=bugs,reliability_rating,new_bugs,coverage,ncloc,lines_to_cover,uncovered_lines" || true)
+          OUT=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=bugs,reliability_rating,new_bugs,coverage,ncloc,lines_to_cover,uncovered_lines" || true)
           echo "Mesures projet : $(echo "$OUT" | sed '$d' | jq -c '.component.measures' || true)"
           OUT=$(sonar_get "/api/projects/search?projects=$PROJECT_KEY" || true)
           echo "Projet : $(echo "$OUT" | sed '$d' | jq -c '.components' || true)"
           echo "::group::Fichiers les moins couverts"
-          OUT=$(sonar_get "/api/measures/component_tree?component=$PROJECT_KEY&metricKeys=coverage,uncovered_lines&qualifiers=FIL&strategy=all&s=metric&metricSort=uncovered_lines&asc=false&ps=40" || true)
+          OUT=$(sonar_get "/api/measures/component_tree?component=$PROJECT_KEY$BR&metricKeys=coverage,uncovered_lines&qualifiers=FIL&strategy=all&s=metric&metricSort=uncovered_lines&asc=false&ps=40" || true)
           echo "HTTP $(echo "$OUT" | tail -1)"
           echo "$OUT" | sed '$d' | jq -r '.components[]? | "  \(.path)  " + ([.measures[] | "\(.metric)=\(.value)"] | join(" "))' || true
           echo "::endgroup::"
@@ -324,15 +405,28 @@ jobs:
             exit 1
           fi
 
+          # Indicateur « dette technique » (README §9) : la Quality Gate ne le contrôle pas.
+          MAX_DEBT_RATIO=5
+          DEBT_RATIO=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=sqale_debt_ratio" \
+            | sed '$d' | jq -r '.component.measures[0].value // empty' || true)
+          if [ -z "$DEBT_RATIO" ]; then
+            echo "::warning::Ratio de dette technique illisible dans SonarQube : seuil non contrôlé."
+          elif jq -en --argjson ratio "$DEBT_RATIO" --argjson max "$MAX_DEBT_RATIO" '$ratio > $max' >/dev/null; then
+            echo "Ratio de dette technique : $DEBT_RATIO % (seuil : $MAX_DEBT_RATIO %), dépassé."
+            exit 1
+          else
+            echo "Ratio de dette technique : $DEBT_RATIO % (seuil : $MAX_DEBT_RATIO %)."
+          fi
+
   vulnerabilities:
     name: Scan de vulnérabilités (dépendances)
     needs: changes
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true'))
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -348,7 +442,7 @@ jobs:
       - name: NuGet — rapport complet (y compris Low/Moderate, non bloquant)
         run: dotnet list src/Collector.sln package --vulnerable --include-transitive
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: "npm"
@@ -368,7 +462,7 @@ jobs:
   build-and-push:
     name: Build & push images (${{ matrix.service }})
     if: github.event_name == 'push'
-    needs: [test-backend-unit, test-backend-integration, test-frontend, sonar, vulnerabilities]
+    needs: [test-backend-unit, test-backend-integration, test-acceptance, test-frontend, sonar, vulnerabilities]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -389,7 +483,7 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
       registry: ${{ steps.tag.outputs.registry }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: tag
         name: Déterminer le tag et le registre d'image
@@ -399,15 +493,15 @@ jobs:
           echo "tag=sha-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
           echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@v7
         with:
           context: .
           file: ${{ matrix.dockerfile }}
@@ -441,7 +535,7 @@ jobs:
           echo "tag=sha-${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
           echo "registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -465,7 +559,7 @@ jobs:
           trivy --version
 
       - name: Scan de vulnérabilités de l'image (Trivy)
-        uses: aquasecurity/trivy-action@v0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           skip-setup-trivy: true
           image-ref: ${{ steps.tag.outputs.registry }}/collector-${{ matrix.service }}:${{ steps.tag.outputs.tag }}
@@ -479,7 +573,7 @@ jobs:
             ${{ steps.tag.outputs.registry }}/collector-${{ matrix.service }}:${{ steps.tag.outputs.tag }}
 
       - name: Publier le SBOM en artefact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom-${{ matrix.service }}
           path: sbom-${{ matrix.service }}.cdx.json
@@ -491,9 +585,16 @@ jobs:
     needs: [build-and-push, scan-images]
     runs-on: self-hosted
     environment: dev
+    # Un push rapproché d'un autre (develop ou master) lancerait deux `helm upgrade` sur la même
+    # release Helm sans garantie d'ordre sur le runner self-hosted partagé : le commit le plus ancien
+    # pourrait finir après le plus récent et écraser son déploiement silencieusement (voir deploy-prometheus
+    # et les autres jobs infra ci-dessous, qui ont déjà ce garde-fou).
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
 
       - name: Déployer sur K3s (namespace collector-dev)
         run: |
@@ -513,9 +614,12 @@ jobs:
     needs: [build-and-push, scan-images]
     runs-on: self-hosted
     environment: uat
+    concurrency:
+      group: deploy-uat
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
 
       - name: Déployer sur K3s (namespace collector-uat)
         run: |
@@ -541,9 +645,12 @@ jobs:
     if: github.event_name == 'release'
     runs-on: self-hosted
     environment: production # environnement GitHub protégé : reviewers requis (config manuelle)
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
 
       - id: tag
         name: Déterminer le tag d'image (déjà poussé sur GHCR, pas de rebuild)
@@ -591,8 +698,8 @@ jobs:
       group: deploy-prometheus
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - run: helm lint infra/prometheus
       - name: Déployer (namespace collector-monitoring)
         run: |
@@ -616,8 +723,8 @@ jobs:
       group: deploy-kube-state-metrics
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - run: helm lint infra/kube-state-metrics
       - name: Déployer (namespace collector-monitoring)
         run: |
@@ -641,8 +748,8 @@ jobs:
       group: deploy-headlamp
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - run: helm lint infra/headlamp
       - name: Déployer (namespace collector-monitoring)
         run: |
@@ -666,8 +773,8 @@ jobs:
       group: deploy-grafana
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - run: helm lint infra/grafana --set infisical.machineIdentity.clientId=ci --set infisical.machineIdentity.clientSecret=ci
       - name: Déployer (namespace collector-monitoring)
         run: |
@@ -696,7 +803,7 @@ jobs:
       group: deploy-airflow-${{ github.event_name == 'release' && 'prod' || 'dev' }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Installer sshpass
         run: sudo apt-get install -y sshpass
       - name: Déployer les DAGs (instance ${{ github.event_name == 'release' && 'prod' || 'dev' }})

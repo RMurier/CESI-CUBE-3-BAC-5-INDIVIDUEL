@@ -1,0 +1,12 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Les échecs de connexion apparaissent dans Omnia"
+description = "Chaque connexion refusée (identifiants invalides, compte suspendu, limite atteinte) produit un log Omnia avec sa cause et un email haché."
+verify = "Trois connexions refusées pour trois causes différentes apparaissent dans Omnia ; aucune ne contient l'email ni le mot de passe."
+covers = ["E02-REQ-01", "E02-REQ-02", "E02-REQ-03", "E02-REQ-04", "E02-REQ-05", "E02-REQ-06"]
+invariants = ["INV-3"]
+after = []
+hitl = false
+risk = "low"
+refine = true

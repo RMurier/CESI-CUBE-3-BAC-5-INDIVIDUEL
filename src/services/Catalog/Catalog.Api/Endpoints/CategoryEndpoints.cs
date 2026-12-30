@@ -27,5 +27,19 @@ public static class CategoryEndpoints
             await db.SaveChangesAsync();
             return Results.Created($"/categories/{category.Id}", category);
         }).RequireAuthorization(policy => policy.RequireRole("Admin"));
+
+        app.MapDelete("/categories/{id:guid}", async (Guid id, CatalogDbContext db) =>
+        {
+            Category? category = await db.Categories.FindAsync(id);
+            if (category is null) return Results.NotFound();
+            if (await db.Articles.AnyAsync(a => a.CategoryId == id))
+            {
+                return Results.Conflict(new { message = "Des articles utilisent cette catégorie : elle ne peut pas être supprimée." });
+            }
+
+            db.Categories.Remove(category);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).RequireAuthorization(policy => policy.RequireRole("Admin"));
     }
 }

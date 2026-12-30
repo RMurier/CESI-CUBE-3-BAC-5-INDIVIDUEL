@@ -61,6 +61,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Price = 89.90m,
             ShippingCost = 5.90m,
             CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
         });
         await AssertStatusAsync(articleResponse, HttpStatusCode.Created);
         var article = await articleResponse.Content.ReadFromJsonAsync<Article>();
@@ -86,6 +87,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Price = 20m,
             ShippingCost = 3m,
             CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
         });
         await AssertStatusAsync(articleResponse, HttpStatusCode.Created);
         var article = await articleResponse.Content.ReadFromJsonAsync<Article>();
@@ -93,6 +95,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
         var priceResponse = await _client.PutAsJsonAsync($"/articles/{article!.Id}/price", new { NewPrice = 35m });
 
         await AssertStatusAsync(priceResponse, HttpStatusCode.OK);
+        Assert.Single((await priceResponse.Content.ReadFromJsonAsync<Article>())!.Photos);
         Assert.Contains(
             factory.EventBus.PublishedOf<PriceChangedEvent>(),
             e => e.ArticleId == article.Id && e.PreviousPrice == 20m && e.NewPrice == 35m);
@@ -119,6 +122,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Price = 200m,
             ShippingCost = 8m,
             CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
         })).Content.ReadFromJsonAsync<Article>();
 
         var intruder = CreateAuthenticatedClient(factory, out _);
@@ -142,6 +146,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             ShippingCost = 1m,
             // Peu importe que cette catégorie existe : la vérification de propriété rejette avant.
             CategoryId = Guid.NewGuid(),
+            Photos = TestPhotos.One,
         });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
@@ -159,6 +164,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Price = 10m,
             ShippingCost = 1m,
             CategoryId = Guid.NewGuid(),
+            Photos = TestPhotos.One,
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
