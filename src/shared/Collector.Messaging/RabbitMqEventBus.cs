@@ -45,7 +45,7 @@ public sealed class RabbitMqEventBus : IEventBus, IAsyncDisposable
             Persistent = true,
             ContentType = "application/json",
             // Permet de retrouver, dans le consumer comme dans Omnia, la requête HTTP d'origine qui
-            // a déclenché cet événement — sans ça, une erreur de consumer est impossible à relier à
+            // a déclenché cet événement, sans ça, une erreur de consumer est impossible à relier à
             // la transaction qui l'a causée une fois publiée de manière asynchrone.
             CorrelationId = CorrelationId.Get(_httpContextAccessor),
         };

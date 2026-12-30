@@ -142,7 +142,7 @@ async function startEnv(run, env, index, tmpDir) {
   child.stderr.on("data", onData);
 
   child.on("error", (err) => {
-    const hint = err.code === "ENOENT" ? ` — k6 introuvable (« ${K6_BIN} »). Installez-le ou définissez K6_BIN.` : "";
+    const hint = err.code === "ENOENT" ? `, k6 introuvable (« ${K6_BIN} »). Installez-le ou définissez K6_BIN.` : "";
     emit(run, { type: "status", env, status: "error", message: `${err.message}${hint}` });
     finishEnv(run);
   });

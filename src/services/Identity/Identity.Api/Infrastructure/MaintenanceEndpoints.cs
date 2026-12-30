@@ -28,7 +28,7 @@ public static class MaintenanceEndpoints
             return Results.Ok(new { deleted });
         });
 
-        // Purge des jetons de confirmation d'email expirés (confirmés ou non) — voir EmailConfirmationService.
+        // Purge des jetons de confirmation d'email expirés (confirmés ou non), voir EmailConfirmationService.
         group.MapPost("/maintenance/purge-confirmation-tokens", async (IdentityDbContext db, CancellationToken cancellationToken) =>
         {
             DateTimeOffset now = DateTimeOffset.UtcNow;

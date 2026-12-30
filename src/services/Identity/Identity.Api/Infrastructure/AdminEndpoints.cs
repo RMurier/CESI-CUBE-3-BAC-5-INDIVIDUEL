@@ -11,7 +11,7 @@ namespace Identity.Api.Infrastructure;
 /// Comptes administrateurs déclarés par configuration (<c>Admin:Emails</c>, liste séparée par des
 /// virgules ou points-virgules, renseignée dans Infisical) : aucun endpoint ne permet de se déclarer
 /// admin. La liste fait foi : le rôle est recalculé à chaque connexion et renouvellement de jeton
-/// (retirer un email retire le rôle), et n'est accordé qu'à un email confirmé — sinon le premier
+/// (retirer un email retire le rôle), et n'est accordé qu'à un email confirmé, sinon le premier
 /// venu qui s'inscrit avec l'adresse de l'admin deviendrait admin.
 /// </summary>
 public sealed class AdminOptions

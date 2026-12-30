@@ -5,7 +5,7 @@ namespace Chat.Api.Domain;
 /// <summary>
 /// Exigence contexte Collector : "le système doit empêcher l'échange d'informations personnelles
 /// telles que l'email, un numéro de téléphone" (anti-contournement du paiement via la plateforme).
-/// Heuristique regex pour le POC — pas une garantie absolue (ex: obfuscation volontaire "gm ail"),
+/// Heuristique regex pour le POC, pas une garantie absolue (ex: obfuscation volontaire "gm ail"),
 /// à durcir dans le plan de remédiation sécurité si jugé prioritaire.
 /// </summary>
 public static partial class PersonalDataFilter

@@ -365,7 +365,7 @@ function ChatPanel({ run }: { run: Run }) {
             <div>
               <p className={m.deletedAt ? "text-zinc-400 line-through" : undefined}>{m.content}</p>
               <p className="text-xs text-zinc-500">
-                {m.conversationId} — {new Date(m.sentAt).toLocaleString("fr-FR")}
+                {m.conversationId}, le {new Date(m.sentAt).toLocaleString("fr-FR")}
               </p>
             </div>
             {!m.deletedAt && (

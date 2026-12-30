@@ -7,7 +7,7 @@ namespace Collector.Observability;
 
 /// <summary>
 /// Même protocole de signature que l'intégration Omnia existante sur les autres projets de
-/// l'utilisateur (HMAC-SHA256 sur "projectId\nversion\ntimestamp\nnonce\nPOST\npath\nbodyHash") —
+/// l'utilisateur (HMAC-SHA256 sur "projectId\nversion\ntimestamp\nnonce\nPOST\npath\nbodyHash"),
 /// reproduit à l'identique ici, pas réinventé, pour rester compatible avec le serveur Omnia tel quel.
 /// </summary>
 public sealed class OmniaClient : IOmniaClient

@@ -10,7 +10,7 @@ namespace Notification.Api.Messaging;
 /// <summary>
 /// Exigence contexte : "Les acheteurs ayant de l'intérêt pour cet article doivent en être informés"
 /// d'un changement de prix. Même mécanisme de matching que ArticlePublishedConsumer (mot-clé de
-/// Subscription contenu dans le titre) — pas de "liste d'articles suivis" dédiée dans le modèle actuel.
+/// Subscription contenu dans le titre), pas de "liste d'articles suivis" dédiée dans le modèle actuel.
 /// </summary>
 public sealed class PriceChangedConsumer(
     IOptions<RabbitMqOptions> options,

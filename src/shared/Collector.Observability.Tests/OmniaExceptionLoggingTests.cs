@@ -8,7 +8,7 @@ using Xunit;
 namespace Collector.Observability.Tests;
 
 /// <summary>
-/// Les 5 services appellent tous UseOmniaExceptionLogging (voir le fichier éponyme) — ces tests
+/// Les 5 services appellent tous UseOmniaExceptionLogging (voir le fichier éponyme), ces tests
 /// couvrent une seule fois le corps du handler, plutôt que de dépendre d'un test d'intégration qui
 /// déclencherait une vraie exception dans chacun des 5 services pour l'exercer.
 /// </summary>
@@ -53,7 +53,7 @@ public sealed class OmniaExceptionLoggingTests
         await OmniaExceptionLogging.HandleAsync(ctx, isDevelopment: false);
 
         // Le message principal est celui de la cause racine (TimeoutException), pas celui du wrapper
-        // externe (InvalidOperationException "Boom") — sinon il faudrait systématiquement aller
+        // externe (InvalidOperationException "Boom"), sinon il faudrait systématiquement aller
         // chercher dans le payload pour savoir ce qui a vraiment échoué.
         omnia.Verify(o => o.SendLogAsync(
             "UnhandledException", "error", "La connexion au serveur a expiré.", It.IsAny<object>(), It.IsAny<CancellationToken>()), Times.Once);

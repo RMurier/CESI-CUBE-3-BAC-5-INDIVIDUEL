@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Catalog.Api.Endpoints;
 
-/// <summary>Catégories du catalogue (basket, figurines, posters...) — créées uniquement par l'admin (exigence contexte).</summary>
+/// <summary>Catégories du catalogue (basket, figurines, posters...), créées uniquement par l'admin (exigence contexte).</summary>
 public static class CategoryEndpoints
 {
     public static void MapCategoryEndpoints(this IEndpointRouteBuilder app)

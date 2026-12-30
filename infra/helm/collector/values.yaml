@@ -4,7 +4,7 @@
 # diffère réellement entre environnements (domaine, replicas, ressources, tag d'image, edition SQL).
 #
 # requests.cpu volontairement bas (apps: 50m, sqlServer: 200m) par rapport aux limits : dev et uat
-# tournent en permanence sur le même nœud k3s (4 cœurs, partagé avec d'autres charges) — c'est la
+# tournent en permanence sur le même nœud k3s (4 cœurs, partagé avec d'autres charges) : c'est la
 # somme des REQUESTS qui détermine si le scheduler peut poser un pod, pas l'usage réel. Avec 100m/
 # 250m d'origine, dev+uat cumulaient ~3,9 cœurs de requests pour ~0,1 cœur d'usage réel observé
 # (kubectl top pods), ce qui a fait échouer le scheduling de collector-chat-sql/collector-moderation-sql
@@ -184,7 +184,7 @@ networkPolicy:
 
 infisical:
   enabled: true
-  hostApiUrl: "https://app.infisical.com/api"  # TODO si instance auto-hébergée — voir README section 12
+  hostApiUrl: "https://app.infisical.com/api"  # TODO si instance auto-hébergée, voir README section 12
   projectId: "29ff6457-51ec-40b2-9b29-685336061df1" # UUID du projet Infisical (secretsScope.projectId)
   environmentSlug: dev                           # doit correspondre à .Values.global.environment
   secretsPath: "/"

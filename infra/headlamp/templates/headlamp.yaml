@@ -73,7 +73,7 @@ spec:
       serviceAccountName: headlamp
       # automountServiceAccountToken reste au défaut (true) : le flag -in-cluster résout sa config via
       # le volume projeté standard (token + ca.crt), pas seulement pour le jeton collé manuellement par
-      # l'utilisateur à la connexion — le désactiver a empêché le pod de devenir ready (readiness en
+      # l'utilisateur à la connexion : le désactiver a empêché le pod de devenir ready (readiness en
       # échec constaté en CD). Flag Sonar correspondant traité en Won't Fix sur le dashboard.
       containers:
         - name: headlamp

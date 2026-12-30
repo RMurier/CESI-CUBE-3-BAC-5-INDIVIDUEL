@@ -1,5 +1,5 @@
 # Confort de développement LOCAL uniquement (dotnet run / npm run dev en parallèle).
-# Les environnements dev/uat/prod réels tournent exclusivement sur K3s (infra/helm/collector) —
+# Les environnements dev/uat/prod réels tournent exclusivement sur K3s (infra/helm/collector),
 # ce fichier ne sert jamais de référence de déploiement, seulement à itérer vite sur un poste de dev.
 # Mots de passe en clair ici : acceptable car local-only et non committé avec de vraies valeurs
 # (ceux-ci sont des valeurs de développement par défaut, cf. appsettings.Development.json).

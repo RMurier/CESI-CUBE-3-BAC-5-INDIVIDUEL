@@ -16,7 +16,7 @@ public sealed class Order
     public required Guid ArticleId { get; init; }
     public required string ArticleTitle { get; init; }
 
-    /// <summary>Ids utilisateur (service Identity) — pas de clé étrangère cross-service.</summary>
+    /// <summary>Ids utilisateur (service Identity), pas de clé étrangère cross-service.</summary>
     public required Guid BuyerId { get; init; }
     public required Guid SellerId { get; init; }
 

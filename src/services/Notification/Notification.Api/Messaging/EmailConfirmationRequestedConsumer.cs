@@ -20,7 +20,7 @@ public sealed class EmailConfirmationRequestedConsumer(
         IEmailSender emailSender = scopedServices.GetRequiredService<IEmailSender>();
         IConfiguration configuration = scopedServices.GetRequiredService<IConfiguration>();
 
-        // Identity:PublicBaseUrl (externe, cliquable depuis un email) — distinct d'Identity:InternalBaseUrl
+        // Identity:PublicBaseUrl (externe, cliquable depuis un email), distinct d'Identity:InternalBaseUrl
         // (DNS interne au cluster, utilisé par SmtpEmailSender pour résoudre un userId -> email).
         string baseUrl = configuration["Identity:PublicBaseUrl"]
             ?? throw new InvalidOperationException("Configuration 'Identity:PublicBaseUrl' manquante.");

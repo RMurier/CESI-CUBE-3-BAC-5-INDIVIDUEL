@@ -30,7 +30,7 @@ public sealed class SmtpEmailSenderTests
             .Build();
         SmtpEmailSender sender = new(factory, configuration, NullLogger<SmtpEmailSender>.Instance);
 
-        // L'email introuvable (404) fait retourner avant toute tentative SmtpClient — aucune exception attendue.
+        // L'email introuvable (404) fait retourner avant toute tentative SmtpClient, aucune exception attendue.
         await sender.SendAsync(Guid.NewGuid(), "Sujet", "Corps");
     }
 }
