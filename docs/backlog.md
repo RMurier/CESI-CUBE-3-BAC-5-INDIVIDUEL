@@ -25,7 +25,7 @@ Chaque critère cite le test qui le prouve, ou dit qu'il n'est pas couvert. Les 
 | Les photos d'un article en attente, refusé ou retiré ne sont pas servies | `Photos_of_an_article_that_is_not_approved_are_not_served` |
 | Un article sans photo est refusé | `An_article_without_a_photo_is_refused_by_the_api` |
 | Un fichier qui n'est pas une image JPEG, PNG ou WebP est refusé | `Content_that_is_not_a_supported_image_is_rejected` |
-| Les photos sont réduites et perdent leur position GPS avant l'envoi | `réduit une grande photo à 1600 px en gardant ses proportions` (Jest) ; la perte des métadonnées découle du réencodage, sans test dédié |
+| Les photos sont réduites et perdent leur position GPS avant l'envoi | `réduit une grande photo à 1600 px en gardant ses proportions` et `n'envoie que l'image réencodée, jamais le fichier d'origine` (Jest) |
 
 ### US2. Contrôler l'article automatiquement (M, fait)
 
@@ -39,7 +39,7 @@ humaine **afin de** n'afficher que des articles conformes.
 | Un prix supérieur à 50 000 € est refusé | `An_article_with_a_suspiciously_high_price_is_rejected` |
 | Une description de moins de 10 caractères est refusée | `An_article_with_a_too_short_description_is_rejected` |
 | Le contenu des photos est contrôlé (contrefaçon, image choquante) | **Non couvert** : seuls le format, le poids et le nombre le sont |
-| Un article sans titre est refusé | **Non couvert** : règle codée dans `AutomatedModerationRules`, sans test |
+| Un article sans titre est refusé | `An_article_without_a_title_is_rejected` |
 | Un contrôle qui échoue cinq fois est abandonné, sans boucle infinie | `HandleDeliveryAsync_abandons_the_message_after_MaxAttempts_instead_of_looping_forever` et scénario S4 de l'[expérimentation](experimentation.md) |
 
 ### US3. Connaître le verdict (M, fait)

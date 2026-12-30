@@ -32,6 +32,14 @@ describe("preparePhoto", () => {
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 300, 200);
   });
 
+  it("n'envoie que l'image réencodée, jamais le fichier d'origine", async () => {
+    mockBitmap(300, 200);
+    const gpsFile: File = new File(["Exif GPS 48.85,2.35"], "vacances.jpg", { type: "image/jpeg" });
+
+    await expect(preparePhoto(gpsFile)).resolves.toBe("QUJD");
+    expect(HTMLCanvasElement.prototype.toDataURL).toHaveBeenCalledWith("image/jpeg", 0.85);
+  });
+
   it("nomme le fichier illisible", async () => {
     global.createImageBitmap = jest.fn().mockRejectedValue(new Error("decode"));
     await expect(preparePhoto(file)).rejects.toThrow("« vacances.jpg » n'est pas une image lisible.");
