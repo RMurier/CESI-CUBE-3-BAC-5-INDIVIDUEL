@@ -28,6 +28,7 @@ const article: Article = {
   rejectionReason: null,
   submittedAt: "2026-01-01T10:00:00Z",
   publishedAt: "2026-01-02T10:00:00Z",
+  photos: [{ id: "p1" }, { id: "p2" }],
 };
 
 describe("CataloguePage", () => {
@@ -65,11 +66,19 @@ describe("ArticleDetailClient", () => {
     expect(screen.getByText(/Connectez-vous/)).toBeInTheDocument(); // visiteur : pas de bouton Acheter
   });
 
+  it("affiche les photos avec un texte alternatif", async () => {
+    (getArticle as jest.Mock).mockResolvedValue(article);
+    render(<ArticleDetailClient id="a1" />);
+    const photo: HTMLElement = await screen.findByAltText("Figurine rare, photo 2 sur 2");
+    expect(photo).toHaveAttribute("src", expect.stringContaining("/articles/a1/photos/p2"));
+  });
+
   it("affiche le motif de rejet", async () => {
     (getArticle as jest.Mock).mockResolvedValue({ ...article, status: 2, publishedAt: null, rejectionReason: "Interdit" });
     render(<ArticleDetailClient id="a1" />);
     expect(await screen.findByText(/Motif du rejet : Interdit/)).toBeInTheDocument();
     expect(screen.queryByText("Publié le")).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("affiche l'erreur", async () => {

@@ -80,6 +80,7 @@ const article: Article = {
   rejectionReason: null,
   submittedAt: "2026-01-01T10:00:00Z",
   publishedAt: "2026-01-02T10:00:00Z",
+  photos: [{ id: "p1" }, { id: "p2" }],
 };
 
 const category: Category = { id: "c1", name: "Posters", createdAt: "2026-11-01T10:00:00Z" };

@@ -1,9 +1,7 @@
 {{- if .Values.networkPolicy.enabled }}
 {{- $root := . -}}
 # Isolation réseau (ingress) : k3s embarque un contrôleur NetworkPolicy (kube-router) qui les applique.
-# Principe : tout est refusé par défaut, puis on ouvre le strict nécessaire. Une instance SQL Server
-# n'est joignable QUE par son propre service (cf. isolation par instance, README section 4) : un
-# service compromis ne peut pas ouvrir une connexion TDS vers la base d'un autre service.
+# Principe : tout est refusé par défaut, puis on ouvre le strict nécessaire.
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -13,30 +11,36 @@ metadata:
 spec:
   podSelector: {}
   policyTypes: [Ingress]
-{{- range $name, $svc := .Values.services }}
-{{- if $svc.db }}
 ---
+# SQL Server : réservé aux services qui ont une base. La séparation entre services est faite par
+# les utilisateurs SQL, chacun limité à sa base (files/sql-init.sh).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: {{ $name }}-sql-from-{{ $name }}-only
-  namespace: {{ $root.Release.Namespace }}
+  name: sql-from-services
+  namespace: {{ .Release.Namespace }}
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: {{ $name }}-sql
-      app.kubernetes.io/instance: {{ $root.Release.Name }}
+      app.kubernetes.io/name: sql
+      app.kubernetes.io/instance: {{ .Release.Name }}
   policyTypes: [Ingress]
   ingress:
     - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: {{ $name }}
-              app.kubernetes.io/instance: {{ $root.Release.Name }}
+              app.kubernetes.io/instance: {{ .Release.Name }}
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  {{- range $name, $svc := .Values.services }}
+                  {{- if $svc.db }}
+                  - {{ $name }}
+                  {{- end }}
+                  {{- end }}
       ports:
         - { protocol: TCP, port: 1433 }
-{{- end }}
-{{- end }}
 ---
 # RabbitMQ : seuls les services applicatifs (pas le frontend) parlent AMQP. Le port management
 # (15672) n'est volontairement ouvert à personne.

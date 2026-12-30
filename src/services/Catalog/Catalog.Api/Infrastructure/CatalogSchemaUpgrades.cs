@@ -61,6 +61,27 @@ public static class CatalogSchemaUpgrades
             BEGIN
                 ALTER TABLE [Articles] ADD [CategoryId] uniqueidentifier NULL;
             END
+
+            IF OBJECT_ID(N'[ArticlePhotos]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [ArticlePhotos] (
+                    [Id] uniqueidentifier NOT NULL CONSTRAINT [PK_ArticlePhotos] PRIMARY KEY,
+                    [ArticleId] uniqueidentifier NOT NULL
+                        CONSTRAINT [FK_ArticlePhotos_Articles_ArticleId] REFERENCES [Articles] ([Id]) ON DELETE CASCADE,
+                    [Position] int NOT NULL,
+                    [ContentType] nvarchar(32) NOT NULL
+                );
+                CREATE INDEX [IX_ArticlePhotos_ArticleId] ON [ArticlePhotos] ([ArticleId]);
+            END
+
+            IF OBJECT_ID(N'[ArticlePhotoContents]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [ArticlePhotoContents] (
+                    [PhotoId] uniqueidentifier NOT NULL CONSTRAINT [PK_ArticlePhotoContents] PRIMARY KEY
+                        CONSTRAINT [FK_ArticlePhotoContents_ArticlePhotos_PhotoId] REFERENCES [ArticlePhotos] ([Id]) ON DELETE CASCADE,
+                    [Data] varbinary(max) NOT NULL
+                );
+            END
             """);
     }
 }

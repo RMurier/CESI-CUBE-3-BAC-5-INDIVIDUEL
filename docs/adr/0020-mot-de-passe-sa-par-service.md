@@ -1,6 +1,6 @@
 # 0020. Un mot de passe SQL Server « sa » distinct par service
 
-- Statut : Accepté
+- Statut : Remplacé par [0032](0032-sql-server-unique-par-environnement.md)
 - Date : 2026-10-16
 
 ## Contexte

@@ -29,4 +29,7 @@ public sealed class Article
     public string? RejectionReason { get; set; }
     public DateTimeOffset SubmittedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PublishedAt { get; set; }
+
+    /// <summary>Vide pour les articles soumis avant l'introduction des photos.</summary>
+    public List<ArticlePhoto> Photos { get; init; } = [];
 }

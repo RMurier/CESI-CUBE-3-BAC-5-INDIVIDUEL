@@ -1,0 +1,106 @@
+{{- /* Une seule instance SQL Server par environnement : une base et un utilisateur par service (ADR 0032). */ -}}
+{{- $services := list -}}
+{{- range $name, $svc := .Values.services }}{{- if $svc.db }}{{- $services = append $services $name }}{{- end }}{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: collector-sql-init
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collector.labels" (dict "root" . "serviceName" "sql") | nindent 4 }}
+data:
+  sql-init.sh: |
+    {{- .Files.Get "files/sql-init.sh" | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: collector-sql
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collector.labels" (dict "root" . "serviceName" "sql") | nindent 4 }}
+spec:
+  serviceName: collector-sql
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sql
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        {{- include "collector.labels" (dict "root" . "serviceName" "sql") | nindent 8 }}
+      annotations:
+        checksum/sql-init: {{ .Files.Get "files/sql-init.sh" | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: sql
+          image: {{ .Values.sqlServer.image }}
+          # sqlservr remplace le shell : il reçoit directement le signal d'arrêt de Kubernetes.
+          command: ["/bin/bash", "-c", "rm -f /tmp/sql-init-done; until bash /sql-init/sql-init.sh; do sleep 3; done & exec /opt/mssql/bin/sqlservr"]
+          ports:
+            - name: tds
+              containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_PID
+              value: {{ .Values.sqlServerEdition | quote }}
+            - name: MSSQL_MEMORY_LIMIT_MB
+              value: {{ .Values.sqlServer.memoryLimitMb | quote }}
+            - name: SQL_SERVICES
+              value: {{ join " " $services | quote }}
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "collector.secretName" . }}
+                  key: MSSQL_SA_PASSWORD
+            {{- range $services }}
+            - name: MSSQL_PASSWORD__{{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "collector.secretName" $ }}
+                  key: MSSQL_PASSWORD__{{ . }}
+            {{- end }}
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/tmp/sql-init-done"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/opt/mssql
+            - name: sql-init
+              mountPath: /sql-init
+              readOnly: true
+          resources:
+            {{- toYaml .Values.sqlServer.resources | nindent 12 }}
+      volumes:
+        - name: sql-init
+          configMap:
+            name: collector-sql-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: {{ .Values.sqlServer.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: collector-sql
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "collector.labels" (dict "root" . "serviceName" "sql") | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sql
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  ports:
+    - name: tds
+      port: 1433
+      targetPort: tds

@@ -48,6 +48,7 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
             Price = price,
             ShippingCost = shipping,
             CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
         })).Content.ReadFromJsonAsync<Article>())!;
 
         using var scope = factory.Services.CreateScope();
@@ -221,6 +222,7 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         {
             Title = "En attente", Description = "Article en attente de modération.", Price = 10m, ShippingCost = 1m,
             CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
         })).Content.ReadFromJsonAsync<Article>())!;
 
         var response = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });

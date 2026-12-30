@@ -1,9 +1,9 @@
 # Environnement ÉPHÉMÈRE des tests d'acceptation (src/tests/Collector.Acceptance.Tests) : les images
 # réelles de Identity, Catalog, Moderation et Notification, reliées par un vrai RabbitMQ, contre une
-# seule instance SQL Server (une base par service, créée par EnsureCreated au démarrage).
+# seule instance SQL Server, préparée par le même script que le chart Helm : une base et un utilisateur
+# limité par service. Un droit SQL manquant fait donc échouer ces tests avant tout déploiement.
 # Ni le frontend ni Chat : le fil rouge article -> modération -> notification n'en a pas besoin.
-# Ne sert jamais de référence de déploiement (dev/uat/prod tournent sur K3s, une base SQL isolée par
-# service) ni de confort de dev local (voir docker-compose.yml).
+# Ne sert jamais de référence de déploiement (dev/uat/prod tournent sur K3s) ni de confort de dev local (voir docker-compose.yml).
 #
 #   export ACCEPTANCE_SQL_PASSWORD="Acc_$(openssl rand -hex 12)!A1"
 #   docker compose -f docker-compose.acceptance.yml up -d --build --wait
@@ -15,8 +15,6 @@
 # chaque run par la CI) : un mot de passe en clair dans une chaîne de connexion est une vulnérabilité
 # bloquante pour Sonar (secrets:S6703). Sans Omnia:ProjectId/Secret, Smtp:Host ni Stripe:SecretKey, les services
 # basculent sur leurs stubs (log), dont le lien de confirmation d'email lu par le test.
-
-x-sql-password: &sql-password "${ACCEPTANCE_SQL_PASSWORD:?définir ACCEPTANCE_SQL_PASSWORD (voir en tête du fichier)}"
 
 x-service-env: &service-env
   Jwt__SigningKey: "acceptance-only-signing-key-0123456789abcdef0123456789abcdef"
@@ -41,10 +39,19 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
-      MSSQL_SA_PASSWORD: *sql-password
+      # Un suffixe par compte : un service câblé sur le mot de passe d'un autre, ou de `sa`, échoue.
+      MSSQL_SA_PASSWORD: "${ACCEPTANCE_SQL_PASSWORD:?définir ACCEPTANCE_SQL_PASSWORD (voir en tête du fichier)}_sa"
+      SQL_SERVICES: "identity catalog moderation notification"
+      MSSQL_PASSWORD__identity: "${ACCEPTANCE_SQL_PASSWORD}_identity"
+      MSSQL_PASSWORD__catalog: "${ACCEPTANCE_SQL_PASSWORD}_catalog"
+      MSSQL_PASSWORD__moderation: "${ACCEPTANCE_SQL_PASSWORD}_moderation"
+      MSSQL_PASSWORD__notification: "${ACCEPTANCE_SQL_PASSWORD}_notification"
+    # entrypoint et non command : remplace celui de l'image, comme `command` dans Kubernetes.
+    entrypoint: ["/bin/bash", "-c", "rm -f /tmp/sql-init-done; until bash /sql-init/sql-init.sh; do sleep 3; done & exec /opt/mssql/bin/sqlservr"]
+    volumes: ["./infra/helm/collector/files:/sql-init:ro"]
     ports: ["14330:1433"]
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q \"SELECT 1\" -b -o /dev/null"]
+      test: ["CMD", "test", "-f", "/tmp/sql-init-done"]
       interval: 5s
       timeout: 5s
       retries: 30
@@ -70,7 +77,7 @@ services:
       dockerfile: src/services/Identity/Identity.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=identity;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=identity;User Id=collector_identity;Password=${ACCEPTANCE_SQL_PASSWORD}_identity;TrustServerCertificate=True"
       # Compte admin de test : le test l'inscrit, confirme son email puis crée la catégorie.
       Admin__Emails: "admin.acceptance@collector.test"
       # Défaut 10/min par IP : tous les appels du test arrivent de la même IP.
@@ -84,7 +91,7 @@ services:
       dockerfile: src/services/Catalog/Catalog.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=catalog;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=catalog;User Id=collector_catalog;Password=${ACCEPTANCE_SQL_PASSWORD}_catalog;TrustServerCertificate=True"
     ports: ["5102:8080"]
     depends_on: *service-depends
 
@@ -94,7 +101,7 @@ services:
       dockerfile: src/services/Moderation/Moderation.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=moderation;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=moderation;User Id=collector_moderation;Password=${ACCEPTANCE_SQL_PASSWORD}_moderation;TrustServerCertificate=True"
     ports: ["5103:8080"]
     depends_on: *service-depends
 
@@ -104,7 +111,7 @@ services:
       dockerfile: src/services/Notification/Notification.Api/Dockerfile
     environment:
       <<: *service-env
-      ConnectionStrings__Default: "Server=sql,1433;Database=notification;User Id=sa;Password=${ACCEPTANCE_SQL_PASSWORD};TrustServerCertificate=True"
+      ConnectionStrings__Default: "Server=sql,1433;Database=notification;User Id=collector_notification;Password=${ACCEPTANCE_SQL_PASSWORD}_notification;TrustServerCertificate=True"
       # Lien de confirmation ouvert depuis l'hôte par le test (port publié d'Identity).
       Identity__PublicBaseUrl: "http://localhost:5101"
       Identity__InternalBaseUrl: "http://identity:8080"

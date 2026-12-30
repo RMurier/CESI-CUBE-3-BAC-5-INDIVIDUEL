@@ -1,0 +1,15 @@
+# Seul écart du labo par rapport au chart déployé en dev : pas de cert-manager en local, up.sh crée un
+# certificat autosigné sous le même nom de Secret. rendered.yaml est produit par up.sh (helm template).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: collector-lab
+resources:
+  - rendered.yaml
+patches:
+  - patch: |-
+      $patch: delete
+      apiVersion: cert-manager.io/v1
+      kind: Certificate
+      metadata:
+        name: collector-tls
+        namespace: collector-lab

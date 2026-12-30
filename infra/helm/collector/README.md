@@ -25,23 +25,22 @@ Ce chart ne contient que **l'application**. Le monitoring (`infra/prometheus`, `
 
 Toutes synchronisées automatiquement vers le Secret K8s `collector-secrets` par l'opérateur Infisical :
 
-**Un mot de passe `sa` distinct par service** (pas une valeur partagée entre les 5 instances SQL
-Server) : une base compromise ne donne pas accès aux 4 autres. Chaque `ConnectionStrings__<service>`
-doit utiliser le `MSSQL_SA_PASSWORD__<service>` **du même service**, jamais celui d'un autre.
+**Un SQL Server par environnement, un utilisateur par service** ([ADR 0032](../../../docs/adr/0032-sql-server-unique-par-environnement.md)) :
+le chart crée les bases, les utilisateurs et les chaînes de connexion. Il n'y a que des mots de passe à saisir.
+Chaque pod ne reçoit que les clés listées dans `services.<nom>.secrets` (`values.yaml`) : **ajouter une clé dans
+Infisical ne suffit pas, il faut aussi l'ajouter à cette liste.**
+
+Générer un mot de passe SQL, sans caractère spécial de chaîne de connexion : `echo "Db_$(openssl rand -hex 16)!A1"`.
 
 | Clé | Utilisée par |
 |---|---|
 | `Jwt__SigningKey` | Identity, Catalog, Chat, Notification (vérification JWT) |
-| `MSSQL_SA_PASSWORD__identity` | StatefulSet `collector-identity-sql` |
-| `ConnectionStrings__identity` | Identity.Api (`Server=collector-identity-sql,1433;Database=identity;User Id=sa;Password=<valeur de MSSQL_SA_PASSWORD__identity>;TrustServerCertificate=True`) |
-| `MSSQL_SA_PASSWORD__catalog` | StatefulSet `collector-catalog-sql` |
-| `ConnectionStrings__catalog` | Catalog.Api (idem avec `collector-catalog-sql` / `Database=catalog` / `MSSQL_SA_PASSWORD__catalog`) |
-| `MSSQL_SA_PASSWORD__chat` | StatefulSet `collector-chat-sql` |
-| `ConnectionStrings__chat` | Chat.Api (idem `collector-chat-sql` / `Database=chat` / `MSSQL_SA_PASSWORD__chat`) |
-| `MSSQL_SA_PASSWORD__notification` | StatefulSet `collector-notification-sql` |
-| `ConnectionStrings__notification` | Notification.Api (idem `collector-notification-sql` / `Database=notification` / `MSSQL_SA_PASSWORD__notification`) |
-| `MSSQL_SA_PASSWORD__moderation` | StatefulSet `collector-moderation-sql` |
-| `ConnectionStrings__moderation` | Moderation.Api (idem `collector-moderation-sql` / `Database=moderation` / `MSSQL_SA_PASSWORD__moderation`) |
+| `MSSQL_SA_PASSWORD` | Pod `collector-sql` seulement : administrateur, sert à créer bases et utilisateurs |
+| `MSSQL_PASSWORD__identity` | Utilisateur `collector_identity`, limité à la base `identity` (Identity.Api) |
+| `MSSQL_PASSWORD__catalog` | Utilisateur `collector_catalog`, limité à la base `catalog` (Catalog.Api) |
+| `MSSQL_PASSWORD__chat` | Utilisateur `collector_chat`, limité à la base `chat` (Chat.Api) |
+| `MSSQL_PASSWORD__notification` | Utilisateur `collector_notification`, limité à la base `notification` (Notification.Api) |
+| `MSSQL_PASSWORD__moderation` | Utilisateur `collector_moderation`, limité à la base `moderation` (Moderation.Api) |
 | `RabbitMq__UserName` / `RabbitMq__Password` | RabbitMQ (StatefulSet) + tous les services consommateurs |
 | `Stripe__SecretKey` | Catalog (création des sessions Stripe Checkout) — `sk_test_...` en dev/uat. Absente = paiement désactivé (`POST /orders` répond 503). **Connect doit être activé** sur le compte Stripe (onboarding vendeur), le service démarre quand même |
 | `Maintenance__ApiKey` | Identity, Catalog (endpoints `/internal/*` appelés par Airflow **et**, pour Identity, par Notification via `SmtpEmailSender` pour résoudre un email) — une valeur par environnement, identique à la Variable Airflow `collector_<env>_maintenance_key`. Absente = endpoints désactivés (404) |
