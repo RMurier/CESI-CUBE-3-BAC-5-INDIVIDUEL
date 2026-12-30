@@ -9,7 +9,7 @@ contexte et les conséquences, tirés du README (sections 5 à 13) et du code.
 |---|---|---|---|
 | [0001](0001-backend-csharp-dotnet.md) | [Backend en C# / .NET uniquement, en microservices](0001-backend-csharp-dotnet.md) | 2026-10-11 | Accepté |
 | [0002](0002-frontend-nextjs.md) | [Frontend Next.js (React), SPA complet](0002-frontend-nextjs.md) | 2026-10-11 | Accepté |
-| [0003](0003-sql-server-instance-par-service.md) | [Une instance SQL Server par service](0003-sql-server-instance-par-service.md) | 2026-10-11 | Accepté |
+| [0003](0003-sql-server-instance-par-service.md) | [Une instance SQL Server par service](0003-sql-server-instance-par-service.md) | 2026-10-11 | Remplacé par [0032](0032-sql-server-unique-par-environnement.md) |
 | [0004](0004-authentification-jwt-maison.md) | [Authentification par JWT maison (pas Keycloak)](0004-authentification-jwt-maison.md) | 2026-10-11 | Accepté |
 | [0005](0005-message-broker-rabbitmq.md) | [RabbitMQ comme message broker](0005-message-broker-rabbitmq.md) | 2026-10-11 | Accepté |
 | [0006](0006-ci-cd-github-actions.md) | [CI/CD sur GitHub et GitHub Actions](0006-ci-cd-github-actions.md) | 2026-10-11 | Accepté |
@@ -26,7 +26,7 @@ contexte et les conséquences, tirés du README (sections 5 à 13) et du code.
 | [0017](0017-strategie-de-branches-revisee.md) | [Stratégie de branches révisée : develop, master, release](0017-strategie-de-branches-revisee.md) | 2026-10-20 | Accepté |
 | [0018](0018-nom-de-domaine.md) | [Nom de domaine romainmurier.com](0018-nom-de-domaine.md) | 2026-10-14 | Accepté |
 | [0019](0019-separation-des-secrets.md) | [Séparation des secrets entre GitHub et Infisical](0019-separation-des-secrets.md) | 2026-10-15 | Accepté |
-| [0020](0020-mot-de-passe-sa-par-service.md) | [Un mot de passe SQL Server « sa » distinct par service](0020-mot-de-passe-sa-par-service.md) | 2026-10-16 | Accepté |
+| [0020](0020-mot-de-passe-sa-par-service.md) | [Un mot de passe SQL Server « sa » distinct par service](0020-mot-de-passe-sa-par-service.md) | 2026-10-16 | Remplacé par [0032](0032-sql-server-unique-par-environnement.md) |
 | [0021](0021-paiement-stripe-connect.md) | [Paiement par Stripe Checkout et Stripe Connect Express](0021-paiement-stripe-connect.md) | 2026-10-20 | Accepté |
 | [0022](0022-traitements-recurrents-airflow.md) | [Traitements récurrents par l'Airflow existant](0022-traitements-recurrents-airflow.md) | 2026-10-20 | Accepté |
 | [0023](0023-stack-de-monitoring.md) | [Stack de monitoring minimale dans un namespace partagé](0023-stack-de-monitoring.md) | 2026-10-20 | Accepté |
@@ -38,3 +38,4 @@ contexte et les conséquences, tirés du README (sections 5 à 13) et du code.
 | [0029](0029-confirmation-email.md) | [Confirmation d'email par flux événementiel](0029-confirmation-email.md) | 2026-10-24 | Accepté |
 | [0030](0030-convention-de-commits.md) | [Conventional Commits en français, avec un scope](0030-convention-de-commits.md) | 2026-12-04 | Accepté |
 | [0031](0031-back-office-admin.md) | [Back-office admin dans le frontend existant](0031-back-office-admin.md) | 2026-12-04 | Accepté |
+| [0032](0032-sql-server-unique-par-environnement.md) | [Une instance SQL Server par environnement, un utilisateur par service](0032-sql-server-unique-par-environnement.md) | 2026-12-27 | Accepté |

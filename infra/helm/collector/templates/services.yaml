@@ -38,15 +38,28 @@ spec:
           envFrom:
             - configMapRef:
                 name: {{ include "collector.configMapName" $root }}
-            - secretRef:
-                name: {{ include "collector.secretName" $root }}
-          {{- if $svc.db }}
+          {{- /* Chaque pod ne reçoit que ses propres clés (values.yaml, `secrets`), jamais le Secret entier :
+               un pod compromis ne donne ni `sa`, ni la base d'un autre service. */}}
+          {{- if or $svc.db $svc.secrets }}
           env:
-            - name: ConnectionStrings__Default
+            {{- range $svc.secrets }}
+            - name: {{ . }}
               valueFrom:
                 secretKeyRef:
                   name: {{ include "collector.secretName" $root }}
-                  key: ConnectionStrings__{{ $name }}
+                  key: {{ . }}
+                  # Une clé absente désactive la fonction concernée (Stripe, SMTP, Omnia...), sans bloquer le pod.
+                  optional: true
+            {{- end }}
+            {{- if $svc.db }}
+            - name: SQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "collector.secretName" $root }}
+                  key: MSSQL_PASSWORD__{{ $name }}
+            - name: ConnectionStrings__Default
+              value: "Server=collector-sql,1433;Database={{ $name }};User Id=collector_{{ $name }};Password=$(SQL_PASSWORD);TrustServerCertificate=True"
+            {{- end }}
           {{- end }}
           readinessProbe:
             httpGet:

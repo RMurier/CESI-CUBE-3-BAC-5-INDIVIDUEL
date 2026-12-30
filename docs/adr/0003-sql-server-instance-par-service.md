@@ -1,6 +1,6 @@
 # 0003. Une instance SQL Server par service
 
-- Statut : Accepté
+- Statut : Remplacé par [0032](0032-sql-server-unique-par-environnement.md)
 - Date : 2026-10-11
 
 ## Contexte

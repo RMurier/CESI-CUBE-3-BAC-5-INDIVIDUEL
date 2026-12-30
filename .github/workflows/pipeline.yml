@@ -37,7 +37,7 @@ name: CI/CD
 # Infisical, secrets d'infra CI/CD) vivent en secrets de REPO GitHub, pas dans Infisical — les 3
 # environnements tournent sur le même cluster physique, donc ce sont des valeurs identiques pour
 # dev/uat/prod (pas d'intérêt à les dupliquer en secrets d'environnement, cf. README section 4).
-# Infisical ne contient que les secrets APPLICATIFS (Jwt signing key, connection strings SQL,
+# Infisical ne contient que les secrets APPLICATIFS (Jwt signing key, mots de passe SQL,
 # RabbitMQ...), jamais lus par ce pipeline : l'Infisical Secrets Operator dans le cluster les
 # synchronise lui-même en continu (resyncInterval: 60s, voir templates/infisical-secret.yaml) —
 # un changement de valeur dans Infisical est reflété sans redéploiement CI/CD. Le Secret K8s
@@ -102,6 +102,7 @@ jobs:
               - 'global.json'
               - 'src/tests/**'
               - 'docker-compose.acceptance.yml'
+              - 'infra/helm/collector/files/**'
               # Une PR qui modifie le pipeline doit l'exercer en entier (ex. montée de version des actions).
               - '.github/workflows/**'
             frontend:
@@ -191,6 +192,18 @@ jobs:
         run: >
           dotnet test src/tests/Collector.Acceptance.Tests/Collector.Acceptance.Tests.csproj -c Release
           --logger "trx" --filter "Category=Acceptance"
+
+      - name: Un service ne lit pas la base d'un autre
+        run: |
+          as_catalog() {
+            docker compose -f docker-compose.acceptance.yml exec -T -e SQLCMDPASSWORD="${ACCEPTANCE_SQL_PASSWORD}_catalog" sql \
+              /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U collector_catalog -b -Q "USE [$1]; SELECT DB_NAME();"
+          }
+          as_catalog catalog
+          if as_catalog identity; then
+            echo "::error::collector_catalog accède à la base identity."
+            exit 1
+          fi
 
       - name: Logs des services (en cas d'échec)
         if: failure()
@@ -390,6 +403,19 @@ jobs:
           if [ "$QG_STATUS" != "OK" ]; then
             echo "Quality Gate Sonar non respectée (status=$QG_STATUS) — voir le dashboard pour le détail."
             exit 1
+          fi
+
+          # Indicateur « dette technique » (README §9) : la Quality Gate ne le contrôle pas.
+          MAX_DEBT_RATIO=5
+          DEBT_RATIO=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=sqale_debt_ratio" \
+            | sed '$d' | jq -r '.component.measures[0].value // empty' || true)
+          if [ -z "$DEBT_RATIO" ]; then
+            echo "::warning::Ratio de dette technique illisible dans SonarQube : seuil non contrôlé."
+          elif jq -en --argjson ratio "$DEBT_RATIO" --argjson max "$MAX_DEBT_RATIO" '$ratio > $max' >/dev/null; then
+            echo "Ratio de dette technique : $DEBT_RATIO % (seuil : $MAX_DEBT_RATIO %), dépassé."
+            exit 1
+          else
+            echo "Ratio de dette technique : $DEBT_RATIO % (seuil : $MAX_DEBT_RATIO %)."
           fi
 
   vulnerabilities:

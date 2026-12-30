@@ -3,7 +3,7 @@
 
 ## Collector.shop
 
-POC de marketplace d'objets de collection, réalisé pour l'évaluation CESI « Superviser et assurer le développement » (solo, rôle de Lead Developer). Microservices ASP.NET Core / .NET 10 avec un SQL Server par service, RabbitMQ, frontend Next.js 16, déploiement Helm sur K3s (OVH). `README.md` est le document de pilotage : contexte métier, décisions actées (section 4), questions ouvertes (section 12) et feuille de route (section 12.1). La sortie de planification BMAD va dans `_bmad-output/`.
+POC de marketplace d'objets de collection, réalisé pour l'évaluation CESI « Superviser et assurer le développement » (solo, rôle de Lead Developer). Microservices ASP.NET Core / .NET 10 avec un SQL Server par environnement (une base et un utilisateur par service), RabbitMQ, frontend Next.js 16, déploiement Helm sur K3s (OVH). `README.md` est le document de pilotage : contexte métier, décisions actées (section 4), questions ouvertes (section 12) et feuille de route (section 12.1). La sortie de planification BMAD va dans `_bmad-output/`.
 
 ## Policy
 
