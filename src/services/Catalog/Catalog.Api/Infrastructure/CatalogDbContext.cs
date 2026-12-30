@@ -7,6 +7,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 {
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<ArticlePhotoContent> ArticlePhotoContents => Set<ArticlePhotoContent>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<SellerPayoutAccount> SellerPayoutAccounts => Set<SellerPayoutAccount>();
@@ -26,6 +27,22 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.Property(a => a.Title).HasMaxLength(200).IsRequired();
             entity.Property(a => a.Price).HasColumnType("decimal(10,2)");
             entity.Property(a => a.ShippingCost).HasColumnType("decimal(10,2)");
+            entity.HasMany(a => a.Photos).WithOne().HasForeignKey(p => p.ArticleId);
+        });
+
+        modelBuilder.Entity<ArticlePhoto>(entity =>
+        {
+            entity.ToTable("ArticlePhotos");
+            entity.HasKey(p => p.Id);
+            entity.Property(p => p.ContentType).HasMaxLength(32).IsRequired();
+        });
+
+        modelBuilder.Entity<ArticlePhotoContent>(entity =>
+        {
+            entity.ToTable("ArticlePhotoContents");
+            entity.HasKey(c => c.PhotoId);
+            entity.Property(c => c.Data).IsRequired();
+            entity.HasOne<ArticlePhoto>().WithOne().HasForeignKey<ArticlePhotoContent>(c => c.PhotoId);
         });
 
         modelBuilder.Entity<Category>(entity =>

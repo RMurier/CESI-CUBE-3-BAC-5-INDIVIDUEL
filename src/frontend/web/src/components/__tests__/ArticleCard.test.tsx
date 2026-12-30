@@ -14,6 +14,7 @@ const article: Article = {
   rejectionReason: null,
   submittedAt: "2026-10-01T10:00:00Z",
   publishedAt: "2026-10-01T10:05:00Z",
+  photos: [],
 };
 
 describe("<ArticleCard />", () => {
@@ -23,5 +24,14 @@ describe("<ArticleCard />", () => {
     expect(screen.getByText("Figurine rare")).toBeInTheDocument();
     expect(screen.getByText("42,00 €")).toBeInTheDocument();
     expect(screen.getByRole("link")).toHaveAttribute("href", `/articles/${article.id}`);
+  });
+
+  it("affiche la première photo, et aucune pour un article qui n'en a pas", () => {
+    const { container, rerender } = render(<ArticleCard article={{ ...article, photos: [{ id: "p1" }, { id: "p2" }] }} />);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(container.querySelector("img")).toHaveAttribute("src", expect.stringContaining("/photos/p1"));
+
+    rerender(<ArticleCard article={article} />);
+    expect(container.querySelector("img")).toBeNull();
   });
 });

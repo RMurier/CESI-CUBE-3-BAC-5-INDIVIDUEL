@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArticleStatus, getArticle, type Article } from "@/lib/api/catalog";
+import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -27,6 +28,22 @@ export function ArticleDetailClient({ id }: { id: string }) {
         <h1 className="text-3xl font-semibold tracking-tight">{article.title}</h1>
         <StatusBadge status={article.status} />
       </div>
+
+      {/* L'API ne sert les photos qu'après un verdict favorable. */}
+      {(article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold) && article.photos.length > 0 && (
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {article.photos.map((photo, index) => (
+            <li key={photo.id} className={index === 0 ? "sm:col-span-2" : undefined}>
+              <ArticlePhotoImage
+                article={article}
+                photo={photo}
+                alt={`${article.title}, photo ${index + 1} sur ${article.photos.length}`}
+                className="max-h-[32rem] w-full rounded-xl object-contain"
+              />
+            </li>
+          ))}
+        </ul>
+      )}
 
       <p className="text-zinc-700 dark:text-zinc-300">{article.description}</p>
 

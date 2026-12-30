@@ -26,6 +26,9 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
 {
     private readonly AcceptanceEnvironment _env = fixture.Env;
 
+    /// <summary>Photo minimale : Catalog reconnaît le format à ces octets.</summary>
+    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
     [Fact]
     public async Task Article_conforme_est_publie_et_notifie_l_acheteur_abonne()
     {
@@ -111,6 +114,7 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
                 price,
                 shippingCost = 5m,
                 categoryId = fixture.CategoryId,
+                photos = new[] { PngSignature },
             },
             AcceptanceEnvironment.Json);
         await AcceptanceEnvironment.EnsureSuccessAsync(article, $"soumission de l'article « {title} »");
