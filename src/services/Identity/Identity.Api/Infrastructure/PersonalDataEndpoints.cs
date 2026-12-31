@@ -67,6 +67,7 @@ public static class PersonalDataEndpoints
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(CancellationToken.None);
         await db.RefreshTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(CancellationToken.None);
         await db.ConfirmationTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(CancellationToken.None);
+        await db.PasswordResetTokens.Where(t => t.UserId == user.Id).ExecuteDeleteAsync(CancellationToken.None);
         await db.Users.Where(u => u.Id == user.Id).ExecuteDeleteAsync(CancellationToken.None);
         await eventBus.PublishAsync(new UserDeletedEvent(user.Id, DateTimeOffset.UtcNow), CancellationToken.None);
         await transaction.CommitAsync(CancellationToken.None);

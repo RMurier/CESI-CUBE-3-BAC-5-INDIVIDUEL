@@ -5,10 +5,16 @@ import { listCategories, listPublishedArticles, type Article, type Category } fr
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticleCard } from "@/components/ArticleCard";
 
+const SEARCH_DELAY_MS: number = 300;
+
 export default function CataloguePage() {
   const [articles, setArticles] = useState<Article[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
+  const [search, setSearch] = useState<string>("");
+  const [minPrice, setMinPrice] = useState<string>("");
+  const [maxPrice, setMaxPrice] = useState<string>("");
+  const filtered: boolean = [selectedCategoryId, search, minPrice, maxPrice].some((value: string) => value.trim() !== "");
   const [error, setError] = useState<string | null>(null);
   const commissionRate: number | null = useCommissionRate();
   const myShopIds: ReadonlySet<string> = useMyShopIds();
@@ -22,10 +28,32 @@ export default function CataloguePage() {
   useEffect(() => {
     // Pas de setArticles(null) synchrone ici (react-hooks/set-state-in-effect) : le catalogue
     // précédent reste affiché jusqu'à l'arrivée du nouveau filtre plutôt qu'un flash de chargement.
-    listPublishedArticles(selectedCategoryId || undefined)
-      .then(setArticles)
-      .catch((err: Error) => setError(err.message));
-  }, [selectedCategoryId]);
+    let active: boolean = true;
+    // On attend la fin de la frappe, et une réponse arrivée trop tard ne remplace pas la plus récente.
+    const timer: ReturnType<typeof setTimeout> = setTimeout(
+      () => {
+        listPublishedArticles({ categoryId: selectedCategoryId, q: search, minPrice, maxPrice })
+          .then((found: Article[]) => {
+            if (!active) return;
+            setArticles(found);
+            setError(null);
+          })
+          .catch((err: Error) => active && setError(err.message));
+      },
+      search || minPrice || maxPrice ? SEARCH_DELAY_MS : 0,
+    );
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [selectedCategoryId, search, minPrice, maxPrice]);
+
+  function clearFilters(): void {
+    setSelectedCategoryId("");
+    setSearch("");
+    setMinPrice("");
+    setMaxPrice("");
+  }
 
   return (
     <div className="flex flex-col gap-8">
@@ -33,6 +61,29 @@ export default function CataloguePage() {
         <h1 className="title">Catalogue</h1>
         <p className="mt-2 text-muted">Objets de collection entre particuliers. Le vendeur est payé quand vous avez reçu le colis.</p>
       </div>
+
+      <div className="flex flex-col gap-4">
+        <div role="search" className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
+          <label className="label col-span-2 sm:col-span-1">
+            Rechercher{" "}
+            <input
+              type="search"
+              maxLength={100}
+              placeholder="Console, vinyle, figurine…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="field"
+            />
+          </label>
+          <label className="label">
+            Prix min (€){" "}
+            <input type="number" min="0" step="any" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="field" />
+          </label>
+          <label className="label">
+            Prix max (€){" "}
+            <input type="number" min="0" step="any" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="field" />
+          </label>
+        </div>
 
       {categories.length > 0 && (
           <div role="group" aria-label="Filtrer par catégorie" className="flex flex-wrap gap-2">
@@ -52,15 +103,25 @@ export default function CataloguePage() {
             ))}
           </div>
         )}
+      </div>
 
       {error && <p className="alert">{error}</p>}
 
       {articles === null && !error && <p className="text-sm text-muted">Chargement du catalogue…</p>}
 
       {articles !== null && articles.length === 0 && (
-        <p className="text-sm text-muted">
-          Aucun article en ligne pour le moment. Inscrivez-vous et devenez vendeur pour publier le premier !
-        </p>
+        <div role="status" className="flex flex-col items-start gap-3 text-sm text-muted">
+          {filtered ? (
+            <>
+              <p>Aucun article ne correspond à votre recherche.</p>
+              <button type="button" onClick={clearFilters} className="btn-quiet">
+                Effacer les filtres
+              </button>
+            </>
+          ) : (
+            <p>Aucun article en ligne pour le moment. Inscrivez-vous et devenez vendeur pour publier le premier !</p>
+          )}
+        </div>
       )}
 
       {articles !== null && articles.length > 0 && (

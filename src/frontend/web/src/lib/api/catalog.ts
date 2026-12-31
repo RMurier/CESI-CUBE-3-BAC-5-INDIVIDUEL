@@ -81,8 +81,20 @@ async function parseOrThrow<T>(res: Response, fallback: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function listPublishedArticles(categoryId?: string): Promise<Article[]> {
-  const query: string = categoryId ? `?categoryId=${encodeURIComponent(categoryId)}` : "";
+export interface ArticleFilters {
+  categoryId?: string;
+  q?: string;
+  minPrice?: string;
+  maxPrice?: string;
+}
+
+/** Les filtres vides sont ignorés, les autres se cumulent. */
+export function listPublishedArticles(filters: ArticleFilters = {}): Promise<Article[]> {
+  const params: URLSearchParams = new URLSearchParams(
+    Object.entries(filters).filter((entry: [string, string | undefined]): entry is [string, string] => !!entry[1]?.trim()),
+  );
+  const encoded: string = params.toString();
+  const query: string = encoded ? `?${encoded}` : "";
   return fetch(`${apiConfig.catalog}/articles${query}`, { cache: "no-store" }).then((res) =>
     parseOrThrow(res, "Impossible de charger le catalogue."),
   );
@@ -165,10 +177,21 @@ export function listMyArticles(token: string): Promise<Article[]> {
   );
 }
 
-/** Nom public du vendeur. */
-export async function getSellerName(articleId: string): Promise<string> {
+/** Moyenne des notes reçues, null sans aucune note. */
+export interface Reputation {
+  average: number | null;
+  count: number;
+}
+
+export interface Seller {
+  shopName: string;
+  reputation: Reputation;
+}
+
+/** Nom public et note du vendeur. */
+export async function getSeller(articleId: string): Promise<Seller> {
   const res: Response = await fetch(`${apiConfig.catalog}/articles/${articleId}/seller`, { cache: "no-store" });
-  return (await parseOrThrow<{ shopName: string }>(res, "Vendeur inconnu.")).shopName;
+  return parseOrThrow<Seller>(res, "Vendeur inconnu.");
 }
 
 /** Données de démonstration seulement : le site ne montre pas de boutique. */

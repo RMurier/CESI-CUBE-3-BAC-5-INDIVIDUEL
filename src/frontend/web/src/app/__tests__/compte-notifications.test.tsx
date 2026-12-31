@@ -8,6 +8,7 @@ import { listNotifications, listSubscriptions, markRead, subscribe, unsubscribe 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("@/lib/api/orders", () => ({ getMyReputation: jest.fn(async () => ({ average: 4.5, count: 2 })) }));
 jest.mock("@/lib/api/personal-data", () => ({ deleteMyAccount: jest.fn(), exportMyData: jest.fn() }));
 jest.mock("@/lib/api/notification", () => ({
   listNotifications: jest.fn(),
@@ -43,7 +44,7 @@ describe("AccountPage", () => {
 
   it("permet de devenir vendeur et gère l'échec", async () => {
     const becomeSeller = jest.fn().mockRejectedValueOnce(new Error("Non")).mockRejectedValueOnce("x").mockResolvedValue(undefined);
-    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, becomeSeller });
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t", becomeSeller });
     render(<AccountPage />);
     const btn = screen.getByRole("button", { name: "Devenir vendeur" });
     fireEvent.click(btn);
@@ -55,7 +56,7 @@ describe("AccountPage", () => {
   });
 
   it("mène le vendeur à ses articles et à son portefeuille", () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false });
+    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
     const { container } = render(<AccountPage />);
     expect(screen.getByRole("link", { name: "Mes articles" })).toHaveAttribute("href", "/mes-articles");
     expect(screen.getByRole("link", { name: "Mon portefeuille" })).toHaveAttribute("href", "/portefeuille");

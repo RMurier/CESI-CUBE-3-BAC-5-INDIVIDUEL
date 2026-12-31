@@ -37,6 +37,7 @@ builder.Services.Configure<AdminOptions>(builder.Configuration.GetSection(AdminO
 builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddScoped<RefreshTokenService>();
 builder.Services.AddScoped<EmailConfirmationService>();
+builder.Services.AddScoped<PasswordService>();
 builder.Services.AddCollectorEventBus(builder.Configuration);
 builder.Services.AddHttpClient<ICatalogAccountClient, CatalogAccountClient>(client =>
 {
@@ -306,6 +307,8 @@ app.MapMaintenanceEndpoints();
 app.MapAdminEndpoints();
 
 app.MapPersonalDataEndpoints();
+
+app.MapProfileEndpoints();
 
 await app.RunAsync();
 

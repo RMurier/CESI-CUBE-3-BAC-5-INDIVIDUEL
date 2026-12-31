@@ -15,7 +15,7 @@ public sealed record OrderPaidEvent(
     decimal SellerAmount);
 
 /// <summary>Publié par Catalog quand le vendeur confirme l'envoi du colis.</summary>
-public sealed record OrderShippedEvent(Guid OrderId, string ArticleTitle, Guid BuyerId, DateTimeOffset ShippedAt, Guid ArticleId, Guid SellerId);
+public sealed record OrderShippedEvent(Guid OrderId, string ArticleTitle, Guid BuyerId, DateTimeOffset ShippedAt, Guid ArticleId, Guid SellerId, string? TrackingNumber = null);
 
 /// <summary>Publié par Catalog quand l'acheteur confirme la réception : le vendeur est payé.</summary>
 public sealed record OrderReceivedEvent(

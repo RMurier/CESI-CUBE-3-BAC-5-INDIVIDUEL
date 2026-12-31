@@ -43,6 +43,20 @@ public static class IdentitySchemaUpgrades
                 CREATE INDEX [IX_ConfirmationTokens_UserId] ON [ConfirmationTokens] ([UserId]);
             END
 
+            IF OBJECT_ID(N'[PasswordResetTokens]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [PasswordResetTokens] (
+                    [Id] uniqueidentifier NOT NULL CONSTRAINT [PK_PasswordResetTokens] PRIMARY KEY,
+                    [UserId] uniqueidentifier NOT NULL,
+                    [TokenHash] nvarchar(64) NOT NULL,
+                    [ExpiresAt] datetimeoffset NOT NULL,
+                    [CreatedAt] datetimeoffset NOT NULL,
+                    [UsedAt] datetimeoffset NULL
+                );
+                CREATE UNIQUE INDEX [IX_PasswordResetTokens_TokenHash] ON [PasswordResetTokens] ([TokenHash]);
+                CREATE INDEX [IX_PasswordResetTokens_UserId] ON [PasswordResetTokens] ([UserId]);
+            END
+
             IF COL_LENGTH(N'Users', N'IsEmailConfirmed') IS NULL
             BEGIN
                 ALTER TABLE [Users] ADD [IsEmailConfirmed] bit NOT NULL CONSTRAINT [DF_Users_IsEmailConfirmed] DEFAULT 0;

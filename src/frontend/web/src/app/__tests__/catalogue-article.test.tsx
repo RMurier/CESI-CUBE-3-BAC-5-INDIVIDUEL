@@ -12,7 +12,7 @@ jest.mock("@/lib/api/catalog", () => ({
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
   listMyShops: jest.fn(),
-  getSellerName: jest.fn(async () => "Camille"),
+  getSeller: jest.fn(async () => ({ shopName: "Camille", reputation: { average: 4.5, count: 2 } })),
 }));
 const mockAuth: { auth: { userId: string } | null; getToken: () => Promise<string> } = { auth: null, getToken: async () => "t" };
 jest.mock("@/lib/auth-context", () => ({ useAuth: () => mockAuth }));
@@ -45,13 +45,13 @@ describe("gain du vendeur", () => {
   it("s'affiche dans le catalogue sur ses propres articles seulement", async () => {
     (listPublishedArticles as jest.Mock).mockResolvedValue([article, { ...article, id: "a2", shopId: "s2" }]);
     render(<CataloguePage />);
-    expect(await screen.findAllByText(/Vous gagnez 9,40/)).toHaveLength(1);
+    expect(await screen.findAllByText(/Vous gagnez 9,50/)).toHaveLength(1);
   });
 
   it("s'affiche sur la page de son article", async () => {
     (getArticle as jest.Mock).mockResolvedValue(article);
     render(<ArticleDetailClient id="a1" />);
-    expect(await screen.findByText(/Vous gagnez 9,40/)).toBeInTheDocument();
+    expect(await screen.findByText(/Vous gagnez 9,50/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Acheter" })).not.toBeInTheDocument(); // on n'achète pas son propre article
   });
 

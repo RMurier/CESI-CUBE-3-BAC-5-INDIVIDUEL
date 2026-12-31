@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace Chat.Api.Infrastructure;
 
 /// <param name="ActorId">Personne à l'origine de l'étape : seule l'autre a un message non lu.</param>
-public sealed record OrderStepChange(Guid OrderId, Guid ArticleId, string ArticleTitle, Guid BuyerId, Guid SellerId, string Step, Guid ActorId);
+public sealed record OrderStepChange(Guid OrderId, Guid ArticleId, string ArticleTitle, Guid BuyerId, Guid SellerId, string Step, Guid ActorId, string? TrackingNumber = null);
 
 /// <summary>Écrit les étapes de la commande (payée, envoyée, reçue) dans la conversation de l'acheteur et du vendeur.</summary>
 public sealed class OrderTimeline(ChatDbContext db, ICatalogClient catalog, IHubContext<ChatHub> hub, ILogger<OrderTimeline> logger)
@@ -23,7 +23,7 @@ public sealed class OrderTimeline(ChatDbContext db, ICatalogClient catalog, IHub
         {
             ConversationId = conversation.Id.ToString(),
             SenderId = change.ActorId,
-            Content = OrderStep.Describe(change.Step),
+            Content = OrderStep.Describe(change.Step) + (change.TrackingNumber is null ? "" : $" Numéro de suivi : {change.TrackingNumber}."),
             OrderStep = change.Step,
         };
 

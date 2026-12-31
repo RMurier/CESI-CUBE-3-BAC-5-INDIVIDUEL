@@ -43,6 +43,7 @@ builder.Services.AddHostedService<OrderPaidConsumer>();
 builder.Services.AddHostedService<OrderShippedConsumer>();
 builder.Services.AddHostedService<OrderReceivedConsumer>();
 builder.Services.AddHostedService<EmailConfirmationRequestedConsumer>();
+builder.Services.AddHostedService<PasswordResetRequestedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
 builder.Services.AddHostedService<UserDeletedConsumer>();
 // Smtp:Host absent (local dev, tests) = stub de log, comme Stripe/Omnia (voir IEmailSender.cs).

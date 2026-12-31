@@ -28,5 +28,6 @@ dont aucun ne lit la base d'un autre.
 - Les jetons déjà émis restent valables jusqu'à leur expiration (15 min au plus), sans pouvoir être renouvelés.
   Catalog garde l'identifiant des comptes supprimés pour refuser une vente ou un achat pendant ce délai.
 - Un compte Stripe qui ne peut pas être fermé tout de suite est signalé dans les logs, à fermer à la main.
-- Restent à faire : purge des commandes après 10 ans, modification du nom et de l'email, identité et contact du responsable
-  du traitement sur la page de confidentialité.
+- Le nom et le mot de passe se changent dans « Mon compte » ; `UserRenamedEvent` met à jour les copies de Catalog et Chat.
+- Les notes reçues sont effacées avec le compte, celles données restent sans nom.
+- Restent à faire : purge des commandes après 10 ans, modification de l'email.

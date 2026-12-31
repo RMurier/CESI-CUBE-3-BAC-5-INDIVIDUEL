@@ -87,6 +87,20 @@ public static class CatalogSchemaUpgrades
                 );
             END
 
+            IF OBJECT_ID(N'[Reviews]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [Reviews] (
+                    [Id] uniqueidentifier NOT NULL CONSTRAINT [PK_Reviews] PRIMARY KEY,
+                    [OrderId] uniqueidentifier NOT NULL,
+                    [AuthorId] uniqueidentifier NOT NULL,
+                    [SubjectId] uniqueidentifier NOT NULL,
+                    [Rating] int NOT NULL,
+                    [CreatedAt] datetimeoffset NOT NULL
+                );
+                CREATE UNIQUE INDEX [IX_Reviews_OrderId_AuthorId] ON [Reviews] ([OrderId], [AuthorId]);
+                CREATE INDEX [IX_Reviews_SubjectId] ON [Reviews] ([SubjectId]);
+            END
+
             IF OBJECT_ID(N'[Categories]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [Categories] (

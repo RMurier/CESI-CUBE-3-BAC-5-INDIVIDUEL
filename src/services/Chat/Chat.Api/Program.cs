@@ -36,6 +36,7 @@ builder.Services.AddHostedService<OrderPaidConsumer>();
 builder.Services.AddHostedService<OrderShippedConsumer>();
 builder.Services.AddHostedService<OrderReceivedConsumer>();
 builder.Services.AddHostedService<UserDeletedConsumer>();
+builder.Services.AddHostedService<UserRenamedConsumer>();
 
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();

@@ -40,7 +40,7 @@ function MyArticle({ article, rate }: Readonly<{ article: Article; rate: number 
         <p className="text-sm text-muted">{currency.format(article.price)}</p>
         {article.rejectionReason && <p className="text-sm text-danger">{article.rejectionReason}</p>}
         {rate !== null && article.status !== ArticleStatus.Rejected && (
-          <SellerGain price={article.price} shippingCost={article.shippingCost} rate={rate} />
+          <SellerGain price={article.price} rate={rate} />
         )}
       </div>
       <StatusBadge status={article.status} />

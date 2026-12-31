@@ -48,7 +48,7 @@ const thread: Conversation = {
 
 const bought: Order = {
   id: "o1", articleId: "a1", articleTitle: "Game Boy", itemPrice: 50, shippingCost: 10, totalAmount: 60, commissionAmount: 3, status: "Shipped",
-  createdAt: "2026-01-01T10:00:00Z", paidAt: "2026-01-01T10:00:00Z", sellerId: "u2", sellerAmount: 47, shippedAt: "2026-01-02T10:00:00Z", receivedAt: null,
+  createdAt: "2026-01-01T10:00:00Z", paidAt: "2026-01-01T10:00:00Z", sellerId: "u2", sellerAmount: 47, shippedAt: "2026-01-02T10:00:00Z", receivedAt: null, trackingNumber: null,
 };
 
 beforeEach(() => {

@@ -68,7 +68,7 @@ describe("vendre", () => {
     type(/Taille du colis/, "medium");
     type(/Catégorie/, "c1");
     selectPhotos(1);
-    expect(screen.getByRole("status")).toHaveTextContent(/Vous gagnez 94,60.*moins 5,40.*5 %/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Vous gagnez 95,00.*moins 5,00.*5 %/);
     submit();
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/mes-articles"));
@@ -115,7 +115,7 @@ describe("mes articles", () => {
     (listMyArticles as jest.Mock).mockResolvedValue([article, { ...article, id: "a2", title: "Refusé", status: 2, rejectionReason: "Prix suspect" }]);
     const { container }: RenderResult = render(<MyArticlesPage />);
     expect(await screen.findByRole("link", { name: "Objet" })).toHaveAttribute("href", "/articles/a1");
-    expect(await screen.findByText(/Vous gagnez 4,70/)).toBeInTheDocument();
+    expect(await screen.findByText(/Vous gagnez 4,75/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Refusé" })).not.toBeInTheDocument();
     expect(screen.getByText("Prix suspect")).toBeInTheDocument();
     await expectNoSeriousViolations(container);

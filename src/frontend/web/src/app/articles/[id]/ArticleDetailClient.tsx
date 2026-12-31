@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArticleStatus, getArticle, getSellerName, type Article } from "@/lib/api/catalog";
+import { ArticleStatus, getArticle, getSeller, type Article, type Seller } from "@/lib/api/catalog";
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
 import { ContactSellerButton } from "@/components/ContactSellerButton";
+import { Rating } from "@/components/Rating";
 import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -15,7 +16,7 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeS
 export function ArticleDetailClient({ id }: { id: string }) {
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sellerName, setSellerName] = useState<string | null>(null);
+  const [seller, setSeller] = useState<Seller | null>(null);
   const commissionRate: number | null = useCommissionRate();
   const myShopIds: ReadonlySet<string> = useMyShopIds();
 
@@ -27,9 +28,9 @@ export function ArticleDetailClient({ id }: { id: string }) {
 
   // Le nom du vendeur est un complément : la page reste utilisable sans lui.
   useEffect(() => {
-    getSellerName(id)
-      .then(setSellerName)
-      .catch(() => setSellerName(null));
+    getSeller(id)
+      .then(setSeller)
+      .catch(() => setSeller(null));
   }, [id]);
 
   if (error) return <p className="alert">{error}</p>;
@@ -64,9 +65,12 @@ export function ArticleDetailClient({ id }: { id: string }) {
         <div className="flex flex-col items-start gap-3">
           <StatusBadge status={article.status} />
           <h1 className="title">{article.title}</h1>
-          {sellerName && (
+          {seller && (
             <p className="text-sm text-muted">
-              Vendu par <span className="font-semibold text-foreground">{sellerName}</span>, vendeur particulier
+              Vendu par <span className="font-semibold text-foreground">{seller.shopName}</span>, vendeur particulier{" "}
+              <span className="block">
+                <Rating reputation={seller.reputation} />
+              </span>
             </p>
           )}
         </div>
@@ -77,7 +81,7 @@ export function ArticleDetailClient({ id }: { id: string }) {
         </p>
 
         {commissionRate !== null && article.status !== ArticleStatus.Rejected && isMine && (
-          <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
+          <SellerGain price={article.price} rate={commissionRate} />
         )}
 
         {article.rejectionReason && <p className="alert">Motif du rejet : {article.rejectionReason}</p>}

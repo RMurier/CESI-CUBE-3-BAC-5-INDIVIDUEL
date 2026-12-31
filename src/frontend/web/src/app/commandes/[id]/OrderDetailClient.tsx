@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { CardPayment } from "@/components/CardPayment";
 import { getOrder, orderStatusLabel, type Order } from "@/lib/api/orders";
 import { OrderProgress } from "@/components/OrderProgress";
+import { RateOrder } from "@/components/RateOrder";
 import { OrderStepPanel } from "@/components/OrderStepPanel";
 import { useAuth } from "@/lib/auth-context";
 
@@ -102,6 +103,7 @@ export function OrderDetailClient({ id }: { id: string }) {
         )}
       </dl>
       <OrderStepPanel order={order} isSeller={isSeller} onChange={setOrder} />
+      {order.paidAt && <RateOrder order={order} isSeller={isSeller} />}
       {pending && !paymentSent && <CardPayment orderId={id} onPaid={() => setPaymentSent(true)} />}
       <Link href="/" className="link text-sm">
         Retour au catalogue

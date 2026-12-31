@@ -33,6 +33,7 @@ public sealed class OrderShippedConsumer(
             "Confirmer la réception",
             configuration.SiteUrl($"/commandes/{order.OrderId}"))
         {
+            Summary = order.TrackingNumber is null ? [] : [("Numéro de suivi", order.TrackingNumber)],
             Note = "Ne confirmez pas avant d'avoir le colis entre les mains.",
         };
         await emailSender.SendAsync(order.BuyerId, email, cancellationToken);

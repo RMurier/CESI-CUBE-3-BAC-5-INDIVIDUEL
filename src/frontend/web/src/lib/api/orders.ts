@@ -1,4 +1,5 @@
 import { apiConfig } from "../config";
+import type { Reputation } from "./catalog";
 
 export type OrderStatus = "Pending" | "Paid" | "Shipped" | "Received" | "Cancelled";
 
@@ -18,6 +19,8 @@ export interface Order {
   sellerAmount: number;
   shippedAt: string | null;
   receivedAt: string | null;
+  /** Numéro simulé, présent dès l'envoi. */
+  trackingNumber: string | null;
 }
 
 export const orderStatusLabel: Record<OrderStatus, string> = {
@@ -93,6 +96,33 @@ export function confirmShipping(token: string, id: string): Promise<Order> {
 /** L'acheteur a reçu le colis : le vendeur est payé. */
 export function confirmReception(token: string, id: string): Promise<Order> {
   return confirmStep(token, id, "received");
+}
+
+export interface OrderReview {
+  /** Note déjà donnée, null sinon. */
+  mine: number | null;
+  /** Réputation de l'autre personne de la commande. */
+  other: Reputation;
+}
+
+export function getReview(token: string, id: string): Promise<OrderReview> {
+  return fetch(`${apiConfig.catalog}/orders/${id}/review`, { headers: authHeaders(token), cache: "no-store" }).then((res: Response) =>
+    parseOrThrow<OrderReview>(res, "Impossible de charger la note."),
+  );
+}
+
+export function rateOrder(token: string, id: string, rating: number): Promise<OrderReview> {
+  return fetch(`${apiConfig.catalog}/orders/${id}/review`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...authHeaders(token) },
+    body: JSON.stringify({ rating }),
+  }).then((res: Response) => parseOrThrow<OrderReview>(res, "Votre note n'a pas été enregistrée. Réessayez."));
+}
+
+export function getMyReputation(token: string): Promise<Reputation> {
+  return fetch(`${apiConfig.catalog}/me/rating`, { headers: authHeaders(token), cache: "no-store" }).then((res: Response) =>
+    parseOrThrow<Reputation>(res, "Impossible de charger votre note."),
+  );
 }
 
 export type PayoutState = "None" | "Incomplete" | "DocumentRequired" | "AddressProofRequired" | "Verifying" | "Ready";

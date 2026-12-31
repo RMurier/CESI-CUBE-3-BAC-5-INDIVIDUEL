@@ -65,6 +65,10 @@ export default function LoginPage() {
         </button>
       </form>
 
+      <Link href="/mot-de-passe-oublie" className="link w-fit text-sm">
+        Mot de passe oublié ?
+      </Link>
+
       <p className="text-sm text-muted">
         Pas encore de compte ?{" "}
         <Link href="/register" className="link">

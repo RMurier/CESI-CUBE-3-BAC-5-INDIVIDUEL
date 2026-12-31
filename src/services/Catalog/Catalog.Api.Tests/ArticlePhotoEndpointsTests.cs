@@ -108,11 +108,13 @@ public sealed class CatalogSchemaUpgradesTests(CatalogApiFactory factory) : ICla
     {
         using IServiceScope scope = factory.Services.CreateScope();
         CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-        await db.Database.ExecuteSqlRawAsync("DROP TABLE [ArticlePhotoContents]; DROP TABLE [ArticlePhotos];");
+        await db.Database.ExecuteSqlRawAsync("DROP TABLE [ArticlePhotoContents]; DROP TABLE [ArticlePhotos]; DROP TABLE [Reviews]; DROP TABLE [DeletedUsers];");
 
         await db.EnsureCreatedAndUpToDateAsync();
         await db.EnsureCreatedAndUpToDateAsync();
 
+        db.Reviews.Add(new Review { OrderId = Guid.NewGuid(), AuthorId = Guid.NewGuid(), SubjectId = Guid.NewGuid(), Rating = 5 });
+        db.DeletedUsers.Add(new DeletedUser { UserId = Guid.NewGuid() });
         Shop shop = new() { SellerId = Guid.NewGuid(), Name = "Boutique" };
         ArticlePhoto photo = new() { Position = 0, ContentType = "image/png" };
         db.Shops.Add(shop);

@@ -21,7 +21,7 @@ export function ArticleCard({ article, commissionRate = null }: Readonly<{ artic
           <span className="text-sm font-medium text-muted">+ {currency.format(article.shippingCost)} de port</span>
         </p>
         <h3 className="leading-snug font-medium group-hover:underline">{article.title}</h3>
-        {commissionRate !== null && <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />}
+        {commissionRate !== null && <SellerGain price={article.price} rate={commissionRate} />}
       </div>
     </Link>
   );

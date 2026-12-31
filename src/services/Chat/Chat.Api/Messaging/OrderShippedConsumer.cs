@@ -14,6 +14,6 @@ public sealed class OrderShippedConsumer(
 {
     protected override Task HandleAsync(OrderShippedEvent order, IServiceProvider scopedServices, CancellationToken cancellationToken) =>
         scopedServices.GetRequiredService<OrderTimeline>().ApplyAsync(
-            new OrderStepChange(order.OrderId, order.ArticleId, order.ArticleTitle, order.BuyerId, order.SellerId, OrderStep.Shipped, ActorId: order.SellerId),
+            new OrderStepChange(order.OrderId, order.ArticleId, order.ArticleTitle, order.BuyerId, order.SellerId, OrderStep.Shipped, ActorId: order.SellerId, order.TrackingNumber),
             cancellationToken);
 }

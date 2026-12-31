@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { OrderProgress } from "@/components/OrderProgress";
+import { RateOrder } from "@/components/RateOrder";
 import { OrderStepPanel } from "@/components/OrderStepPanel";
 import { getArticle, type Article } from "@/lib/api/catalog";
 import { getConversation, markConversationRead, sendMessage, type ChatMessage, type Conversation } from "@/lib/api/chat";
@@ -84,6 +85,7 @@ function Summary({ conversation, userId }: Readonly<{ conversation: Conversation
               <OrderProgress status={order.status} />
               <p className="sr-only">{orderStatusLabel[order.status]}</p>
               <OrderStepPanel order={order} isSeller={order.sellerId === userId} onChange={setOrder} />
+              <RateOrder order={order} isSeller={order.sellerId === userId} />
             </>
           )}
           <Link href={`/commandes/${orderId}`} className="link w-fit text-sm">

@@ -41,7 +41,7 @@ public sealed class OrderTimelineTests(ChatApiFactory factory) : IClassFixture<C
 
     private Task ShipAsync() => HandleAsync(
         new OrderShippedConsumer(Options.Create(new RabbitMqOptions()), _scopes, NullLogger<OrderShippedConsumer>.Instance),
-        new OrderShippedEvent(_orderId, "Game Boy", _buyerId, DateTimeOffset.UtcNow, _articleId, _sellerId));
+        new OrderShippedEvent(_orderId, "Game Boy", _buyerId, DateTimeOffset.UtcNow, _articleId, _sellerId, "COL0000000001"));
 
     private Task ReceiveAsync() => HandleAsync(
         new OrderReceivedConsumer(Options.Create(new RabbitMqOptions()), _scopes, NullLogger<OrderReceivedConsumer>.Instance),
@@ -66,6 +66,12 @@ public sealed class OrderTimelineTests(ChatApiFactory factory) : IClassFixture<C
         ConversationResponse thread = (await ClientFor(_buyerId).GetFromJsonAsync<ConversationResponse>($"/conversations/{summary.Id}"))!;
         Assert.Equal(_orderId, thread.OrderId);
         Assert.Equal([OrderStep.Paid, OrderStep.Shipped, OrderStep.Received], thread.Messages.Select(m => m.OrderStep));
+        Assert.Contains("COL0000000001", thread.Messages[1].Content);
+
+        await HandleAsync(
+            new UserRenamedConsumer(Options.Create(new RabbitMqOptions()), _scopes, NullLogger<UserRenamedConsumer>.Instance),
+            new UserRenamedEvent(_sellerId, "Camille", "Sacha"));
+        Assert.Equal("Sacha", (await OnlyConversationAsync(ClientFor(_buyerId))).OtherName);
     }
 
     [Fact]

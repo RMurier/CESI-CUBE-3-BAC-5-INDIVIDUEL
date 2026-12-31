@@ -29,7 +29,7 @@ jest.mock("@/lib/api/catalog", () => ({
   listCategories: jest.fn(),
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
-  getSellerName: jest.fn(async () => "Camille"),
+  getSeller: jest.fn(async () => ({ shopName: "Camille", reputation: { average: null, count: 0 } })),
   listMyShops: jest.fn(async () => []),
   createCategory: jest.fn(),
 }));
@@ -107,7 +107,7 @@ const order: Order = {
   sellerId: "seller-1",
   sellerAmount: 94.5,
   shippedAt: null,
-  receivedAt: null,
+  receivedAt: null, trackingNumber: null,
 };
 
 const adminArticle: AdminArticle = {

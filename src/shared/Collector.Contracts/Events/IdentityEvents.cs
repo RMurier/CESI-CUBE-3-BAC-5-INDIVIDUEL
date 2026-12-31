@@ -16,3 +16,15 @@ public sealed record UserSuspendedEvent(
 public sealed record UserDeletedEvent(
     Guid UserId,
     DateTimeOffset DeletedAt);
+
+/// <summary>Publié par Identity quand une personne demande un nouveau mot de passe, consommé par Notification pour envoyer le lien.</summary>
+public sealed record PasswordResetRequestedEvent(
+    Guid UserId,
+    string ResetToken,
+    DateTimeOffset ExpiresAt);
+
+/// <summary>Publié par Identity quand une personne change son nom affiché : Catalog et Chat en gardent une copie.</summary>
+public sealed record UserRenamedEvent(
+    Guid UserId,
+    string PreviousName,
+    string NewName);

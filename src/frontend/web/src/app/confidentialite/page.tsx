@@ -31,6 +31,12 @@ const USAGES: readonly Usage[] = [
     kept: "10 ans au moins (durée légale), sans votre nom ni votre email après la suppression du compte",
   },
   {
+    data: "Notes de 1 à 5 après une vente",
+    why: "Aider à choisir un vendeur ou un acheteur de confiance",
+    basis: "Intérêt légitime (confiance)",
+    kept: "Les notes reçues : jusqu'à la suppression du compte. Celles que vous donnez restent, sans votre nom",
+  },
+  {
     data: "Messages entre acheteur et vendeur",
     why: "Échanger sur un article. Un administrateur peut les lire pour la modération",
     basis: "Contrat et intérêt légitime (sécurité)",
@@ -71,6 +77,13 @@ export default function PrivacyPage() {
       <div>
         <h1 className="title">Politique de confidentialité</h1>
         <p className="mt-2 text-muted">Collector.shop ne vend pas vos données et n&apos;affiche pas de publicité ciblée.</p>
+        <p className="mt-2">
+          Une question sur vos données ? Écrivez à l&apos;éditeur du site, responsable de leur traitement :{" "}
+          <a href="mailto:contact@romainmurier.com" className="link">
+            contact@romainmurier.com
+          </a>
+          .
+        </p>
       </div>
 
       <Section title="Ce que nous gardons">
@@ -124,7 +137,8 @@ export default function PrivacyPage() {
           <Link href="/notifications" className="link">
             Notifications
           </Link>
-          . Vous avez aussi le droit de faire corriger vos données, de limiter leur usage et de vous y opposer.
+          . Votre nom et votre mot de passe se changent aussi dans Mon compte. Pour toute autre correction, pour limiter
+          l&apos;usage de vos données ou vous y opposer, écrivez-nous.
         </p>
         <p>
           En cas de désaccord, vous pouvez saisir la{" "}

@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { createArticle, createShop, getArticle, getSellerName, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, publishArticle } from "../catalog";
+import { createArticle, createShop, getArticle, getSeller, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, publishArticle } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -49,11 +49,17 @@ describe("catalog api", () => {
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toEqual(["AAAA"]);
   });
 
+  it("n'envoie que les filtres remplis", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
+    await listPublishedArticles({ categoryId: "", q: "game boy", minPrice: " ", maxPrice: "80" });
+    expect(new URL(fetchMock.mock.calls[0][0]).search).toBe("?q=game+boy&maxPrice=80");
+  });
+
   it("vend sans boutique, liste ses articles et lit le nom du vendeur", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ shopName: "Camille" }) });
     await publishArticle("tok", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: [] });
     await listMyArticles("tok");
-    await expect(getSellerName("a1")).resolves.toBe("Camille");
+    await expect(getSeller("a1")).resolves.toEqual({ shopName: "Camille" });
     const urls: string[] = fetchMock.mock.calls.map((call: [string]) => new URL(call[0]).pathname);
     expect(urls).toEqual(["/articles", "/articles/mine", "/articles/a1/seller"]);
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer tok");

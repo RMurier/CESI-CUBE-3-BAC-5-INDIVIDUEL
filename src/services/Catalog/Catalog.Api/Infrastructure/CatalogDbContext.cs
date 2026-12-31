@@ -12,6 +12,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<ArticlePhotoContent> ArticlePhotoContents => Set<ArticlePhotoContent>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Review> Reviews => Set<Review>();
     public DbSet<DeletedUser> DeletedUsers => Set<DeletedUser>();
     public DbSet<SellerPayoutAccount> SellerPayoutAccounts => Set<SellerPayoutAccount>();
 
@@ -76,6 +77,15 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             // Montants dérivés des valeurs figées : non persistés.
             entity.Ignore(o => o.TotalAmount);
             entity.Ignore(o => o.SellerAmount);
+            entity.Ignore(o => o.TrackingNumber);
+        });
+
+        modelBuilder.Entity<Review>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            // Une seule note par personne et par commande, garanti par la base.
+            entity.HasIndex(r => new { r.OrderId, r.AuthorId }).IsUnique();
+            entity.HasIndex(r => r.SubjectId);
         });
 
         modelBuilder.Entity<DeletedUser>().HasKey(u => u.UserId);

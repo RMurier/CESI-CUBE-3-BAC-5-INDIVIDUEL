@@ -115,7 +115,7 @@ public static class OrderEndpoints
                 SellerId = shop.SellerId,
                 ItemPrice = article.Price,
                 ShippingCost = article.ShippingCost,
-                CommissionAmount = Order.ComputeCommission(article.Price + article.ShippingCost),
+                CommissionAmount = Order.ComputeCommission(article.Price),
                 SellerAccountId = payoutAccount.StripeAccountId,
             };
 
@@ -193,12 +193,13 @@ public static class OrderEndpoints
         // Mise à jour conditionnelle : un double clic n'envoie pas deux emails.
         int updated = await db.Orders.Where(o => o.Id == id && o.ShippedAt == null)
             .ExecuteUpdateAsync(o => o.SetProperty(x => x.ShippedAt, now), cancellationToken);
+        Order shipped = await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id, CancellationToken.None);
         if (updated == 1)
         {
-            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now, order.ArticleId, order.SellerId), CancellationToken.None);
+            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now, order.ArticleId, order.SellerId, shipped.TrackingNumber), CancellationToken.None);
         }
 
-        return Results.Ok(OrderResponse.From(await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id, cancellationToken)));
+        return Results.Ok(OrderResponse.From(shipped));
     }
 
     /// <summary>L'acheteur confirme avoir reçu le colis : l'argent est versé au vendeur.</summary>
@@ -301,7 +302,7 @@ public static class OrderEndpoints
 public sealed record OrderResponse(
     Guid Id, Guid ArticleId, string ArticleTitle, decimal ItemPrice, decimal ShippingCost,
     decimal TotalAmount, decimal CommissionAmount, string Status, DateTimeOffset CreatedAt, DateTimeOffset? PaidAt,
-    Guid SellerId, decimal SellerAmount, DateTimeOffset? ShippedAt, DateTimeOffset? ReceivedAt)
+    Guid SellerId, decimal SellerAmount, DateTimeOffset? ShippedAt, DateTimeOffset? ReceivedAt, string? TrackingNumber)
 {
     /// <summary>Pending, Paid, Shipped, Received ou Cancelled.</summary>
     public static string StatusOf(Order o) => o switch
@@ -314,5 +315,5 @@ public sealed record OrderResponse(
     public static OrderResponse From(Order o) => new(
         o.Id, o.ArticleId, o.ArticleTitle, o.ItemPrice, o.ShippingCost,
         o.TotalAmount, o.CommissionAmount, StatusOf(o), o.CreatedAt, o.PaidAt,
-        o.SellerId, o.SellerAmount, o.ShippedAt, o.ReceivedAt);
+        o.SellerId, o.SellerAmount, o.ShippedAt, o.ReceivedAt, o.TrackingNumber);
 }

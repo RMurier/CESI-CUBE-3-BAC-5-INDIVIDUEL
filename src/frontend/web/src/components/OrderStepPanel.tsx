@@ -67,6 +67,11 @@ export function OrderStepPanel({ order, isSeller, onChange }: Readonly<{ order: 
   return (
     <div className="panel flex flex-col gap-3">
       <p>{step.text}</p>
+      {order.trackingNumber && (
+        <p className="text-sm text-muted">
+          Numéro de suivi : <span className="font-semibold text-foreground">{order.trackingNumber}</span>
+        </p>
+      )}
       {step.button && (
         <button type="button" onClick={() => handleConfirm(step)} disabled={confirming} className="btn">
           {confirming ? "Un instant…" : step.button}

@@ -138,6 +138,10 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Base de données | **SQL Server uniquement**, **une instance par environnement**, avec une base et un utilisateur limité par service ([ADR 0032](docs/adr/0032-sql-server-unique-par-environnement.md)) | 2026-12-27 | Remplace « une instance par service » (2026-10-11) : quinze instances étaient démesurées pour un seul serveur. Un service ne lit toujours pas la base d'un autre, les droits SQL l'en empêchent |
 | Vente | **Des articles, pas de boutique à l'écran** ; `Shop` reste un rangement interne ([ADR 0033](docs/adr/0033-articles-sans-boutique.md)) | 2026-12-31 | Demande utilisateur ; le sujet dit qu'un vendeur « peut » créer des boutiques. |
 | Données personnelles | **Copie et suppression par la personne elle-même** ([ADR 0034](docs/adr/0034-donnees-personnelles.md)) | 2026-12-31 | RGPD ; chaque service efface ses propres données. |
+| Commission | **5 % du prix de l'article, sans les frais de port** | 2026-12-31 | Demande utilisateur ; les frais de port paient le colis. |
+| Notes | **De 1 à 5, sans commentaire**, entre acheteur et vendeur après réception | 2026-12-31 | Exigence du sujet ; un texte libre demanderait une modération et permettrait d'échanger des coordonnées. |
+| Suivi de colis | **Numéro simulé** (`Order.TrackingNumber`), sans transporteur | 2026-12-31 | Hors sujet, utile à la démonstration. |
+| Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
 | CI/CD | **GitHub + GitHub Actions** | 2026-10-11 | Intégration simple, registre d'images GHCR, Dependabot/CodeQL dispo |
@@ -565,7 +569,8 @@ Docker : ils tournent en CI.
 
 > Le parcours métier est câblé sur les API d'Identity, Catalog, Notification et Chat (section 5).
 
-- `/` : catalogue public (visiteur, `GET /articles`, articles `Published` uniquement).
+- `/` : catalogue public (visiteur, articles `Published` uniquement), filtres cumulables par mots, prix et catégorie
+  (`GET /articles?q=&minPrice=&maxPrice=&categoryId=`).
 - `/articles/[id]` : détail d'un article + statut de modération.
 - `/login`, `/register` : Identity (`/auth/login`, `/auth/register`), JWT stocké côté client
   (`localStorage`, décodé pour en extraire `sub`/`email`/`display_name` : les rôles viennent
@@ -574,6 +579,8 @@ Docker : ils tournent en CI.
 - `/vendre` : publication d'un article (`POST /articles`), avec le gain annoncé avant l'envoi.
 - `/mes-articles` : articles du vendeur (`GET /articles/mine`), **polling 3 s** pour voir en direct la transition
   `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
+- `/mot-de-passe-oublie`, `/nouveau-mot-de-passe` : demande du lien, puis choix du mot de passe.
+- `/mentions-legales` : éditeur, contact et hébergeur.
 - `/confidentialite` : données gardées, raisons, durées et droits.
 - `/messages`, `/messages/[id]` : liste et conversation côte à côte, messages en direct. La livraison (payée, envoyée, reçue)
   s'affiche dans la conversation, avec les boutons d'envoi et de réception.
@@ -814,6 +821,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2026-12-27 | **SQL Server** : l'utilisateur juge quinze instances démesurées ; une instance par environnement, une base et un utilisateur par service (ADR 0032). **Secrets** : chaque pod ne reçoit plus que les siens. **Photos d'article** : 1 à 5 par article, stockées en base par Catalog. **Expérimentation RabbitMQ** menée sur un K3s local (`docs/experimentation.md`). |
 | 2026-12-31 | **Paiements entièrement sur le site** (exigence utilisateur, révise l'ADR 0021) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Mon compte », vendeur sans accès à Stripe. **Double vente corrigée** : réservation en base avant l'appel à Stripe, avec un index unique. |
 | 2026-12-31 | **Pas de boutique à l'écran, RGPD, livraison dans les messages** (demandes utilisateur). Un vendeur publie un article sans créer de boutique (ADR 0033). Chacun peut copier ses données et supprimer son compte ; `UserDeletedEvent` fait effacer le reste par Catalog, Chat et Notification (ADR 0034). Chat écoute les événements de commande et écrit chaque étape dans la conversation. |
+| 2026-12-31 | **Notes, profil, recherche** (demandes utilisateur) : notes de 1 à 5 après réception, mot de passe oublié, changement de nom et de mot de passe, recherche par mots, prix et catégorie, numéro de suivi simulé, commission sur l'article seul, mentions légales. Pas de bouton de réclamation : absent du sujet. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

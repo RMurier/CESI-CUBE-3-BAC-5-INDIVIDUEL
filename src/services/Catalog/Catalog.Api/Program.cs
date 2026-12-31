@@ -48,6 +48,7 @@ else
 builder.Services.AddHostedService<ModerationResultConsumer>();
 builder.Services.AddHostedService<UserSuspendedConsumer>();
 builder.Services.AddHostedService<UserDeletedConsumer>();
+builder.Services.AddHostedService<UserRenamedConsumer>();
 builder.Services.AddScoped<PendingOrderCanceller>();
 builder.Services.AddScoped<SellerPaymentReleaser>();
 builder.Services.AddScoped<PaymentFeeRecorder>();
@@ -188,12 +189,10 @@ app.MapGet("/articles/mine", async (ClaimsPrincipal principal, CatalogDbContext 
         .ToListAsync();
 }).RequireAuthorization();
 
-app.MapGet("/articles", async (Guid? categoryId, CatalogDbContext db) =>
-    await db.Articles
-        .Where(a => a.Status == ArticleStatus.Published)
-        .Where(a => categoryId == null || a.CategoryId == categoryId)
+app.MapGet("/articles", async ([AsParameters] ArticleSearch search, CatalogDbContext db, CancellationToken cancellationToken) =>
+    await search.Apply(db.Articles.Where(a => a.Status == ArticleStatus.Published))
         .Include(a => a.Photos.OrderBy(p => p.Position))
-        .ToListAsync());
+        .ToListAsync(cancellationToken));
 
 app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
     await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id)
@@ -205,7 +204,9 @@ app.MapGet("/articles/{id:guid}/seller", async (Guid id, CatalogDbContext db) =>
         .Where(a => a.Id == id && (a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold))
         .Join(db.Shops, a => a.ShopId, s => s.Id, (a, s) => new ArticleSellerResponse(a.Title, s.SellerId, s.Name))
         .SingleOrDefaultAsync()
-        is { } seller ? Results.Ok(seller) : Results.NotFound());
+        is { } seller
+            ? Results.Ok(seller with { Reputation = await ReviewEndpoints.ReadReputationAsync(db, seller.SellerId, CancellationToken.None) })
+            : Results.NotFound());
 
 app.MapPut("/articles/{id:guid}/price", async (
     Guid id,
@@ -237,6 +238,7 @@ app.MapMaintenanceEndpoints();
 app.MapCategoryEndpoints();
 app.MapAdminArticleEndpoints();
 app.MapPersonalDataEndpoints();
+app.MapReviewEndpoints();
 
 await app.RunAsync();
 

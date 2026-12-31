@@ -38,6 +38,14 @@ public static class MaintenanceEndpoints
             return Results.Ok(new { deleted });
         });
 
+        // Purge des liens « mot de passe oublié » expirés (15 min, voir PasswordService).
+        group.MapPost("/maintenance/purge-password-reset-tokens", async (IdentityDbContext db, CancellationToken cancellationToken) =>
+        {
+            DateTimeOffset now = DateTimeOffset.UtcNow;
+            int deleted = await db.PasswordResetTokens.Where(t => t.ExpiresAt < now).ExecuteDeleteAsync(cancellationToken);
+            return Results.Ok(new { deleted });
+        });
+
         // Résolution userId -> email, appelée par Notification.Api pour l'envoi SMTP (voir SmtpEmailSender).
         group.MapGet("/users/{id:guid}/email", async (Guid id, IdentityDbContext db, CancellationToken cancellationToken) =>
         {

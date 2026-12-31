@@ -2,17 +2,17 @@ import { useEffect, useState } from "react";
 import { getCommissionRate, listMyShops, type MyShop } from "./api/catalog";
 import { useAuth } from "./auth-context";
 
-/** Même calcul que Order.SellerAmount côté serveur : prix moins la commission sur article et port, arrondie au centime. */
-export function sellerGain(price: number, shippingCost: number, rate: number): number {
-  return Math.max(0, (Math.round(price * 100) - commissionCents(price, shippingCost, rate)) / 100);
+/** Même calcul que Order.SellerAmount côté serveur : prix de l'article moins la commission, arrondie au centime. */
+export function sellerGain(price: number, rate: number): number {
+  return Math.max(0, (Math.round(price * 100) - commissionCents(price, rate)) / 100);
 }
 
-export function commission(price: number, shippingCost: number, rate: number): number {
-  return commissionCents(price, shippingCost, rate) / 100;
+export function commission(price: number, rate: number): number {
+  return commissionCents(price, rate) / 100;
 }
 
-function commissionCents(price: number, shippingCost: number, rate: number): number {
-  return Math.round(Number(((price + shippingCost) * 100 * rate).toFixed(4)));
+function commissionCents(price: number, rate: number): number {
+  return Math.round(Number((price * 100 * rate).toFixed(4)));
 }
 
 /** Taux de commission ; null tant qu'il est inconnu, on n'annonce alors aucun montant. */

@@ -98,7 +98,7 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         var order = (await buyer.GetFromJsonAsync<OrderView>($"/orders/{created.OrderId}"))!;
         Assert.Equal("Pending", order.Status);
         Assert.Equal(110m, order.TotalAmount);
-        Assert.Equal(5.50m, order.CommissionAmount); // 5 % de (100 + 10)
+        Assert.Equal(5m, order.CommissionAmount); // 5 % de l'article, sans le port
     }
 
     [Fact]
@@ -110,8 +110,8 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         var created = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
 
         var checkout = factory.Payments.Requests.Single(r => r.OrderId == created.OrderId);
-        Assert.Equal(5.50m, checkout.CommissionAmount);
-        Assert.Equal(94.50m, checkout.SellerAmount); // sans les frais de port
+        Assert.Equal(5m, checkout.CommissionAmount);
+        Assert.Equal(95m, checkout.SellerAmount); // sans les frais de port
 
         // Rien n'est versé au vendeur avant la réception.
         await PostWebhookAsync("Completed", created.OrderId);
@@ -123,14 +123,14 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         Assert.Equal("Received", (await (await buyer.PostAsync($"/orders/{created.OrderId}/received", null)).Content.ReadFromJsonAsync<OrderView>())!.Status);
         await buyer.PostAsync($"/orders/{created.OrderId}/received", null);
         SellerTransferRequest transfer = Assert.Single(factory.Payments.Transfers, t => t.OrderId == created.OrderId);
-        Assert.Equal((94.50m, $"acct_test_{sellerId:N}"), (transfer.Amount, transfer.SellerAccountId));
-        Assert.Single(factory.EventBus.PublishedOf<OrderReceivedEvent>(), e => e.OrderId == created.OrderId && e.SellerAmount == 94.50m);
+        Assert.Equal((95m, $"acct_test_{sellerId:N}"), (transfer.Amount, transfer.SellerAccountId));
+        Assert.Single(factory.EventBus.PublishedOf<OrderReceivedEvent>(), e => e.OrderId == created.OrderId && e.SellerAmount == 95m);
 
         using IServiceScope scope = factory.Services.CreateScope();
         CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
         Assert.Equal(FakePaymentGateway.PaymentFee, (await db.Orders.FindAsync(created.OrderId))!.PaymentFee);
         SalesBreakdown sales = await SalesMetrics.ReadAsync(db, CancellationToken.None);
-        Assert.True(sales.PaidToSellers >= 94.50m && sales.Shipping >= 10m);
+        Assert.True(sales.PaidToSellers >= 95m && sales.Shipping >= 10m);
         Assert.Equal(sales.Total, sales.PaidToSellers + sales.HeldForSellers + sales.Shipping + sales.PaymentFees + sales.Kept);
     }
 

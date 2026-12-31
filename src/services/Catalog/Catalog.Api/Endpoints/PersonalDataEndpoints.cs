@@ -36,6 +36,8 @@ public static class PersonalDataEndpoints
                 .Select(o => new { o.ArticleTitle, o.TotalAmount, Status = OrderResponse.StatusOf(o), o.CreatedAt, o.PaidAt, o.ShippedAt, o.ReceivedAt }),
             sales = orders.Where(o => o.SellerId == userId)
                 .Select(o => new { o.ArticleTitle, o.SellerAmount, Status = OrderResponse.StatusOf(o), o.CreatedAt, o.PaidAt, o.ShippedAt, o.ReceivedAt }),
+            ratingsGiven = await db.Reviews.Where(r => r.AuthorId == userId).Select(r => new { r.Rating, r.CreatedAt }).ToListAsync(cancellationToken),
+            ratingsReceived = await db.Reviews.Where(r => r.SubjectId == userId).Select(r => new { r.Rating, r.CreatedAt }).ToListAsync(cancellationToken),
             hasPayoutAccount = await db.SellerPayoutAccounts.AnyAsync(a => a.SellerId == userId, cancellationToken),
         });
     }
