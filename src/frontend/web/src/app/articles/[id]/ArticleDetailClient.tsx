@@ -45,12 +45,12 @@ export function ArticleDetailClient({ id }: { id: string }) {
       {showPhotos && article.photos.length > 0 ? (
         <ul className="grid grid-cols-3 gap-3 sm:gap-4">
           {article.photos.map((photo, index) => (
-            <li key={photo.id} className={`stage ${index === 0 ? "col-span-3 aspect-[4/3]" : "aspect-square"}`}>
+            <li key={photo.id} className={`stage ${index === 0 ? "col-span-3 mx-auto w-fit" : "aspect-square"}`}>
               <ArticlePhotoImage
                 article={article}
                 photo={photo}
                 alt={`${article.title}, photo ${index + 1} sur ${article.photos.length}`}
-                className={`h-full w-full object-contain ${index === 0 ? "p-4 sm:p-6" : "p-2"}`}
+                className={index === 0 ? "h-auto max-h-[70vh] w-auto max-w-full" : "h-full w-full object-cover"}
               />
             </li>
           ))}

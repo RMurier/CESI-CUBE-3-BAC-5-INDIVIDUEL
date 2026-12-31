@@ -160,7 +160,7 @@
     @apply border-foreground bg-foreground text-background;
   }
 
-  /* Scène claire où le fond blanc des photos d'objets disparaît. */
+  /* La photo remplit la case : aucune marge claire autour, surtout en mode sombre. */
   .stage {
     @apply overflow-hidden rounded-xl bg-stage;
   }

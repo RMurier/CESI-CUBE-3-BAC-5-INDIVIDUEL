@@ -12,7 +12,7 @@ export function ArticleCard({ article, commissionRate = null }: Readonly<{ artic
       <div className="stage aspect-square w-full">
         {article.photos.length > 0 && (
           // Décorative ici : le titre qui suit nomme déjà le lien.
-          <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-contain p-4" />
+          <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-cover" />
         )}
       </div>
       <div className="flex flex-col gap-1">
