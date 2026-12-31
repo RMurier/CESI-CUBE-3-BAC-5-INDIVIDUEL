@@ -205,12 +205,12 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 className="field"
               />
             </label>
-            <div role="status" className="rounded-lg bg-sun p-4 text-sm text-ink sm:col-span-2">
+            <div role="status" className="rounded-lg border border-line bg-background p-4 text-sm sm:col-span-2">
               {gain === null || commissionRate === null || !selectedSize ? (
                 <p>Indiquez le prix et la taille du colis pour voir combien vous gagnez.</p>
               ) : (
                 <>
-                  <p className="text-2xl font-extrabold">Vous gagnez {currency.format(gain)}</p>
+                  <p className="text-xl font-semibold">Vous gagnez {currency.format(gain)}</p>
                   <p>
                     {currency.format(Number(price))} moins {currency.format(commission(Number(price), selectedSize.shippingCost, commissionRate))} de commission (
                     {(commissionRate * 100).toLocaleString("fr-FR")} % sur l&apos;article et le port). L&apos;acheteur paie le port en

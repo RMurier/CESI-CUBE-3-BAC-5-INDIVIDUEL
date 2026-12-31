@@ -26,9 +26,9 @@ export function NavBar() {
   }
 
   return (
-    <header className="border-b-2 border-line bg-background">
+    <header className="border-b border-line bg-background">
       <nav aria-label="Navigation principale" className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/" className="rounded-md bg-sun px-2 py-1.5 text-base leading-none sm:px-3 sm:text-xl font-extrabold tracking-tight text-ink [font-stretch:118%]">
+        <Link href="/" className="text-lg font-bold tracking-tight">
           Collector.shop
         </Link>
 

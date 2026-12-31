@@ -108,7 +108,7 @@ export default function NotificationsPage() {
               <li
                 key={notification.id}
                 className={`row flex items-center justify-between gap-4 ${
-                  notification.read ? "text-muted" : "border-sun font-semibold"
+                  notification.read ? "text-muted" : "border-brand font-medium"
                 }`}
               >
                 <div>

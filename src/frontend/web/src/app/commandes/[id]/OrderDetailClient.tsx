@@ -126,7 +126,7 @@ export function OrderDetailClient({ id }: { id: string }) {
         {orderStatusLabel[order.status]}
         {pending && paymentSent && ", confirmation du paiement en cours…"}
       </p>
-      <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-8 gap-y-2 border-y-2 border-line py-4 [&_dd]:text-right">
+      <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-8 gap-y-2 border-y border-line py-4 [&_dd]:text-right">
         <dt className="text-muted">Article</dt>
         <dd>{currency.format(order.itemPrice)}</dd>
         {isSeller ? (
@@ -141,14 +141,14 @@ export function OrderDetailClient({ id }: { id: string }) {
             <dt className="text-muted">Commission Collector</dt>
             <dd>{currency.format(-order.commissionAmount)}</dd>
             <dt className="font-medium">Vous recevez</dt>
-            <dd className="text-xl font-extrabold">{currency.format(order.sellerAmount)}</dd>
+            <dd className="text-lg font-bold">{currency.format(order.sellerAmount)}</dd>
           </>
         ) : (
           <>
             <dt className="text-muted">Frais de port</dt>
             <dd>{currency.format(order.shippingCost)}</dd>
             <dt className="font-medium">Total</dt>
-            <dd className="text-xl font-extrabold">{currency.format(order.totalAmount)}</dd>
+            <dd className="text-lg font-bold">{currency.format(order.totalAmount)}</dd>
           </>
         )}
       </dl>

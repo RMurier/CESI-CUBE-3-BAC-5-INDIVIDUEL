@@ -58,7 +58,7 @@ export function ArticleDetailClient({ id }: { id: string }) {
           <h1 className="title">{article.title}</h1>
         </div>
 
-        <p className="text-4xl font-extrabold">
+        <p className="text-3xl font-bold">
           {currency.format(article.price)}{" "}
           <span className="block text-base font-medium text-muted">+ {currency.format(article.shippingCost)} de frais de port</span>
         </p>
@@ -78,7 +78,7 @@ export function ArticleDetailClient({ id }: { id: string }) {
 
         <p className="max-w-prose whitespace-pre-line">{article.description}</p>
 
-        <dl className="grid grid-cols-2 gap-4 border-t-2 border-line pt-4 text-sm">
+        <dl className="grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm">
           <div>
             <dt className="text-muted">Soumis le</dt>
             <dd className="font-semibold">{dateFormat.format(new Date(article.submittedAt))}</dd>

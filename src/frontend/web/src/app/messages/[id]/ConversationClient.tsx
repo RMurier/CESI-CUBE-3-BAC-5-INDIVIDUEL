@@ -112,7 +112,7 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
       {!conversation && !error && <p className="text-sm text-muted">Chargement…</p>}
       {conversation && auth && (
         <>
-          <div className="border-b-2 border-line pb-4">
+          <div className="border-b border-line pb-4">
             <h1 className="title">{conversation.otherName}</h1>
             <Link href={`/articles/${conversation.articleId}`} className="link text-sm">
               {conversation.articleTitle}
