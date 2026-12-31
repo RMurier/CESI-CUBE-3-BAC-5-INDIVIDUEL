@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { createArticle, createShop, getArticle, getShop, listParcelSizes, listPublishedArticles } from "../catalog";
+import { createArticle, createShop, getArticle, getShop, listMyShops, listParcelSizes, listPublishedArticles } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -34,6 +34,13 @@ describe("catalog api", () => {
     const init = fetchMock.mock.calls[0][1];
     expect(init.headers.Authorization).toBe("Bearer tok");
     expect(JSON.parse(init.body)).toEqual({ name: "Ma boutique", description: null });
+  });
+
+  it("listMyShops envoie le jeton du vendeur", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
+    await expect(listMyShops("tok")).resolves.toEqual([]);
+    expect(fetchMock.mock.calls[0][0]).toMatch(/\/shops\/mine$/);
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
   });
 
   it("createArticle poste sur la boutique", async () => {

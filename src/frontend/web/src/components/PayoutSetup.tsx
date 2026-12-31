@@ -109,7 +109,7 @@ export function PayoutSetup() {
       {status?.state === "Ready" && (
         <>
           <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
-            Votre RIB est enregistré : vous recevez le montant de vos ventes, moins 5 % de commission Collector.
+            Votre RIB est enregistré : vos ventes, moins 5 % de commission Collector, arrivent dans votre portefeuille.
           </p>
           {!changingBankAccount && (
             <button type="button" onClick={() => setChangingBankAccount(true)} className="w-fit text-sm underline">
@@ -130,7 +130,7 @@ export function PayoutSetup() {
         <>
           <p className="text-sm text-zinc-600 dark:text-zinc-400">
             {status.state === "None"
-              ? "Collector encaisse vos ventes, garde 5 % de commission et vous verse le reste. Indiquez qui vous êtes et sur quel compte vous payer."
+              ? "Collector encaisse vos ventes, garde 5 % de commission et met le reste dans votre portefeuille. Indiquez qui vous êtes et vers quel compte le virer."
               : "Il manque une information ou l'une d'elles a été refusée. Vérifiez-les et enregistrez à nouveau."}
           </p>
           <form onSubmit={submitWith(fullSetupTokens)} aria-label="Mes informations de paiement" className="flex max-w-md flex-col gap-3">

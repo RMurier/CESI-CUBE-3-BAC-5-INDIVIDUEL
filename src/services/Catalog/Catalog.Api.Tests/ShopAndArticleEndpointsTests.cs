@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Catalog.Api.Contracts;
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
 using Collector.Contracts.Events;
@@ -100,6 +101,36 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
         Assert.Contains(
             factory.EventBus.PublishedOf<PriceChangedEvent>(),
             e => e.ArticleId == article.Id && e.PreviousPrice == 20m && e.NewPrice == 35m);
+    }
+
+    [Fact]
+    public async Task A_seller_lists_only_their_own_shops_with_the_article_count()
+    {
+        HttpClient seller = CreateAuthenticatedClient(factory, out _);
+        Shop first = (await (await seller.PostAsJsonAsync("/shops", new { Name = "Première" })).Content.ReadFromJsonAsync<Shop>())!;
+        await AssertStatusAsync(await seller.PostAsJsonAsync("/shops", new { Name = "Vide" }), HttpStatusCode.Created);
+        await AssertStatusAsync(await _client.PostAsJsonAsync("/shops", new { Name = "Autre vendeur" }), HttpStatusCode.Created);
+        await AssertStatusAsync(await seller.PostAsJsonAsync($"/shops/{first.Id}/articles", new
+        {
+            Title = "Cassette rare",
+            Description = "Cassette testée et fonctionnelle.",
+            Price = 20m,
+            ParcelSize = "small",
+            CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
+        }), HttpStatusCode.Created);
+
+        List<MyShopResponse> shops = (await seller.GetFromJsonAsync<List<MyShopResponse>>("/shops/mine"))!;
+
+        Assert.Equal([("Première", 1), ("Vide", 0)], shops.Select(s => (s.Name, s.ArticleCount)));
+    }
+
+    [Fact]
+    public async Task Listing_my_shops_without_a_token_is_rejected()
+    {
+        HttpResponseMessage response = await factory.CreateClient().GetAsync("/shops/mine");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]

@@ -116,6 +116,16 @@ app.MapPost("/shops", async (CreateShopRequest request, ClaimsPrincipal principa
     return Results.Created($"/shops/{shop.Id}", shop);
 }).RequireAuthorization();
 
+app.MapGet("/shops/mine", async (ClaimsPrincipal principal, CatalogDbContext db) =>
+{
+    Guid sellerId = CurrentUserId(principal);
+    return await db.Shops
+        .Where(s => s.SellerId == sellerId)
+        .OrderBy(s => s.CreatedAt)
+        .Select(s => new MyShopResponse(s.Id, s.Name, s.Articles.Count(a => a.Status != ArticleStatus.Removed)))
+        .ToListAsync();
+}).RequireAuthorization();
+
 app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
     // Les articles retirés (back-office, suspension du vendeur) ne sont plus jamais exposés publiquement.
     await db.Shops
@@ -220,6 +230,7 @@ app.MapPut("/articles/{id:guid}/price", async (
 app.MapArticlePhotoEndpoints();
 app.MapOrderEndpoints();
 app.MapPayoutEndpoints();
+app.MapWalletEndpoints();
 app.MapMaintenanceEndpoints();
 app.MapCategoryEndpoints();
 app.MapAdminArticleEndpoints();

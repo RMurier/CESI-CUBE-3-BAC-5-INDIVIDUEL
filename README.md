@@ -153,7 +153,7 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Nom de domaine | **romainmurier.com** : `dev.collector.romainmurier.com` (dev), `uat.collector.romainmurier.com` (uat), `collector.romainmurier.com` (prod) | 2026-10-14 | Domaine personnel de l'utilisateur, déjà configurable (DNS + cert-manager/Let's Encrypt) |
 | Séparation des secrets | **GitHub** (secrets de **repo**, une seule valeur de chaque) = secrets d'infra CI/CD : `KUBE_CONFIG_B64`, `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, `SONAR_HOST_URL`/`SONAR_TOKEN`. **Infisical** = secrets applicatifs uniquement, jamais lus par la CI, synchronisés en continu vers K8s par l'Infisical Secrets Operator (`resyncInterval: 60`), dont le Secret d'auth (`infisical-machine-identity`) est lui-même reprovisionné à chaque déploiement via `--set` depuis les GitHub Secrets ci-dessus | 2026-10-15 | Les 3 environnements tournent sur le **même cluster OVH physique** : ce sont des valeurs identiques pour dev/uat/prod, donc secret de repo (pas de secret d'environnement : le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production`, dupliquer la valeur n'ajoutait aucune barrière réelle en plus). Objectif annexe : changer de serveur (nouveau `KUBE_CONFIG_B64`) ne doit demander aucune étape manuelle côté Infisical, satisfait en faisant provisionner `infisical-machine-identity` par le chart lui-même |
 | Mot de passe SQL Server par service | `MSSQL_PASSWORD__<service>` : un utilisateur `collector_<service>` par service ; `MSSQL_SA_PASSWORD` réservé à l'initialisation. Chaque pod ne reçoit que ses propres secrets | 2026-12-27 | Remplace « un `sa` par service » (2026-10-16) : plus aucun service n'est administrateur de SQL Server |
-| Paiement | **Tout se passe sur le site** (Stripe en mode test, invisible) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Mon compte » et envoyés à Stripe sous forme de jetons. Collector encaisse, garde **5 %** (sur article + port, montant **figé et persisté** dans `Order.CommissionAmount`) et le reste est versé au vendeur (*destination charge*). Le vendeur n'a aucun accès à Stripe ; un vendeur dont le compte n'est pas prêt ne peut pas vendre. Code derrière `IPaymentGateway` (ADR 0021) | 2026-10-20, révisé le 2026-12-31 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo, personne ne quitte le site (exigences utilisateur) |
+| Paiement | **Tout se passe sur le site** (Stripe en mode test, invisible) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Portefeuille » et envoyés à Stripe sous forme de jetons. Collector encaisse, garde **5 %** (sur article + port, montant **figé et persisté** dans `Order.CommissionAmount`) et le reste va dans le **portefeuille** du vendeur (*destination charge*), qui le vire vers son RIB quand il veut. Le vendeur n'a aucun accès à Stripe ; un vendeur dont le compte n'est pas prêt ne peut pas vendre. Code derrière `IPaymentGateway` (ADR 0021) | 2026-10-20, révisé le 2026-12-31 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo, personne ne quitte le site (exigences utilisateur) |
 | Traitements récurrents | **Airflow existant** de l'utilisateur (aucune nouvelle instance) : endpoints `/internal/*` protégés par `X-Maintenance-Key` (404 si clé absente) appelés par 3 DAGs (`collector_expire_pending_orders`, `collector_purge_refresh_tokens`, `collector_commission_report`), pas de scheduler dans les services. Convention des dépôts `{app}-airflow` : fichiers à plat préfixés `collector_`, un fichier par DAG. dev **et** uat partagent l'instance dev (`/opt/airflow-dev`), une tâche par environnement (`expand`), prod sur `/opt/airflow-prod` | 2026-10-20 | Un seul fichier par DAG pour 2 environnements, aucune collision avec omnia/porty (préfixe), l'instance dev ne peut pas atteindre la prod |
 | Stack de monitoring | **Prometheus + kube-state-metrics + Grafana + Headlamp**, un chart par dossier (`infra/prometheus`, `infra/kube-state-metrics`, `infra/grafana`, `infra/headlamp`), un seul namespace `collector-monitoring` pour les 3 environnements. **Pas d'ArgoCD** (le pipeline fait déjà `helm upgrade`), pas de Loki (logs = Omnia), pas d'Alertmanager. Mot de passe admin Grafana dans Infisical (`/monitoring`). Headlamp en lecture seule (jeton `view`) | 2026-10-20 | RAM limitée sur un serveur unique ; voir les pods se créer pendant les tests de charge sans outil GitOps |
 | Déploiements annexes | Monitoring (`deploy-prometheus`, `deploy-kube-state-metrics`, `deploy-headlamp`, `deploy-grafana` : un job par chart) et DAGs Airflow (`deploy-airflow`) se déploient **en parallèle** de `deploy-dev/uat/prod` et entre eux, avec les mêmes conditions : `needs: build-and-push`, mêmes branches, mêmes environnements GitHub (approbation « production » sur master) | 2026-10-20 | « Mis à jour à chaque push comme l'application » (exigence utilisateur) ; scindé en 4 jobs (un seul job monitoring jugé trop gros) |
@@ -255,14 +255,14 @@ flowchart TB
    sur `/auth/*`. Tout compte est acheteur par défaut, le switch de rôle acheteur ↔ vendeur se fait via
    `become-seller`. `POST /internal/maintenance/purge-refresh-tokens` (clé de maintenance, appelé par Airflow).
 2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : boutiques virtuelles (1 vendeur → N
-   boutiques), articles avec photos (`POST /shops`, `POST /shops/{id}/articles`, `GET /articles` catalogue public,
+   boutiques), articles avec photos (`POST /shops`, `GET /shops/mine`, `POST /shops/{id}/articles`, `GET /articles` catalogue public,
    `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
    publication des événements `ArticleSubmittedEvent` / `ArticlePublishedEvent` / `PriceChangedEvent` /
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
    **Commandes et paiement** : `POST /orders` (réserve l'article, commission 5 % retenue), `GET /orders/mine`,
    `GET /orders/{id}`, `GET /orders/{id}/payment` (champs carte), `POST /webhooks/stripe` (signature vérifiée, idempotent). **RIB du vendeur** :
-   `PUT` et `GET /seller/payout-account` (jetons Stripe uniquement). **Maintenance** (Airflow) :
+   `PUT` et `GET /seller/payout-account` (jetons Stripe uniquement). **Portefeuille** : `GET /seller/wallet`, `POST /seller/wallet/payouts`. **Maintenance** (Airflow) :
    `POST /internal/maintenance/expire-pending-orders`, `GET /internal/reports/commissions`.
 3. **Chat** (`src/services/Chat/Chat.Api`) : `ChatHub` SignalR (`/hubs/chat`, JWT via query string
    `access_token`), historique persistant, **filtrage automatique email/téléphone** dans les messages
@@ -279,7 +279,7 @@ flowchart TB
    sans toucher aux consumers (build/buy non tranché par la direction).
 6. **Frontend** (`src/frontend/web`) : Next.js (App Router), `output: "standalone"` pour l'image Docker.
    Headers de sécurité (HSTS, CSP en production), renouvellement automatique du jeton d'accès, achat via
-   carte sur la page de la commande, pages `/commandes`, RIB du vendeur sur `/compte`.
+   carte sur la page de la commande, pages `/commandes`, RIB du vendeur sur `/portefeuille`.
 
 **Expérimentation** (critère 1) : RabbitMQ sur Kubernetes, protocole et résultats dans
 [docs/experimentation.md](docs/experimentation.md), scripts dans `infra/lab`.
@@ -565,23 +565,18 @@ Docker : ils tournent en CI.
   (`localStorage`, décodé pour en extraire `sub`/`email`/`display_name` : les rôles viennent
   directement de la réponse API, jamais décodés depuis le token).
 - `/compte` : tableau de bord : bouton "Devenir vendeur" (`/auth/become-seller`), création de
-  boutique (`POST /shops`), liste des boutiques du vendeur (voir limite ci-dessous).
+  boutique (`POST /shops`), liste des boutiques du vendeur (`GET /shops/mine`).
 - `/boutiques/[shopId]` : détail boutique + formulaire de publication d'article
   (`POST /shops/{id}/articles`), **polling 3 s** sur `GET /shops/{id}` pour visualiser en direct la
   transition `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
 - `/commandes`, `/commandes/[id]` : commandes de l'acheteur et paiement par carte ; l'achat part de
   `/articles/[id]`.
+- `/portefeuille` : solde du vendeur, mouvements, virement vers son RIB et saisie du RIB.
 - `/admin` : back-office (rôle Admin) : catégories, articles, utilisateurs, messages du chat.
   En dev et uat, un onglet crée des données de démonstration (`global.demoData` du chart Helm ; catalogue et
   crédits des photos dans `src/frontend/web/public/demo`).
 - `/notifications` : abonnement à un centre d'intérêt (`POST /subscriptions`) + liste des
   notifications in-app (`GET /notifications/{userId}`, `POST /notifications/{id}/read`).
-
-**Limite connue assumée** : `Catalog.Api` n'expose aucun endpoint "boutiques d'un vendeur", la
-liste des boutiques sur `/compte` est donc reconstituée **côté client** (`localStorage`, par
-utilisateur) au moment de la création. Une boutique créée sur un autre navigateur/appareil reste
-accessible via son URL directe mais n'apparaît pas automatiquement dans cette liste. À corriger en
-ajoutant un vrai `GET /shops?sellerId=` si ce point est jugé bloquant pour la démo.
 
 **Glue backend indispensable ajoutée pour que le frontend fonctionne en local** (Identity, Catalog,
 Notification uniquement, Chat/Moderation non appelés par le frontend pour l'instant) :

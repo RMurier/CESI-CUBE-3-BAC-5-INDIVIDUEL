@@ -74,6 +74,27 @@ public sealed class FakePaymentGateway : IPaymentGateway
     public Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken) =>
         Task.FromResult(SellerStatus);
 
+    /// <summary>Solde disponible par compte vendeur ; un virement le vide.</summary>
+    public ConcurrentDictionary<string, decimal> AvailableBalances { get; } = [];
+
+    public ConcurrentQueue<(string AccountId, SellerPayout Payout)> Payouts { get; } = [];
+
+    public Task<SellerWallet> GetSellerWalletAsync(string accountId, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing();
+        return Task.FromResult(new SellerWallet(
+            AvailableBalances.GetValueOrDefault(accountId), Pending: 5m, [.. Payouts.Where(p => p.AccountId == accountId).Select(p => p.Payout)]));
+    }
+
+    public Task<decimal> PayOutAvailableBalanceAsync(string accountId, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing();
+        if (!AvailableBalances.TryRemove(accountId, out decimal amount)) return Task.FromResult(0m);
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        Payouts.Enqueue((accountId, new SellerPayout($"po_{Payouts.Count}", amount, SellerPayoutState.InProgress, now, now.AddDays(2))));
+        return Task.FromResult(amount);
+    }
+
     private void ThrowIfFailing()
     {
         if (Failing) throw new PaymentProviderException(new InvalidOperationException("panne simulée"), Refusing);

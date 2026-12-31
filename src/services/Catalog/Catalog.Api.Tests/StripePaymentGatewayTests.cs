@@ -19,6 +19,9 @@ public sealed class StripePaymentGatewayTests
 {
     private readonly Mock<SessionService> _sessionService = new();
     private readonly Mock<AccountService> _accountService = new();
+    private readonly Mock<BalanceService> _balanceService = new();
+    private readonly Mock<BalanceSettingsService> _balanceSettingsService = new();
+    private readonly Mock<PayoutService> _payoutService = new();
     private readonly StripePaymentGateway _gateway;
 
     public StripePaymentGatewayTests()
@@ -26,7 +29,10 @@ public sealed class StripePaymentGatewayTests
         _gateway = new StripePaymentGateway(
             Options.Create(new StripeOptions { SecretKey = "sk_test_dummy", PublishableKey = "pk_test_dummy", WebhookSecret = "whsec_dummy" }),
             _sessionService.Object,
-            _accountService.Object);
+            _accountService.Object,
+            _balanceService.Object,
+            _balanceSettingsService.Object,
+            _payoutService.Object);
     }
 
     private static CheckoutRequest SampleRequest(decimal itemPrice = 100m, decimal shippingCost = 0m, decimal commission = 5m) =>
@@ -84,6 +90,97 @@ public sealed class StripePaymentGatewayTests
             .ReturnsAsync(new Session { Id = "cs_test_3" });
 
         await _gateway.CreateCheckoutSessionAsync(SampleRequest(shippingCost: 0m), default);
+    }
+
+    private void SetupBalance(long available, long pending = 0) =>
+        _balanceService
+            .Setup(s => s.GetAsync(It.Is<RequestOptions>(o => o.StripeAccount == "acct_1"), default))
+            .ReturnsAsync(new Balance
+            {
+                Available = [new BalanceAmount { Amount = available, Currency = "eur" }, new BalanceAmount { Amount = 999, Currency = "usd" }],
+                Pending = [new BalanceAmount { Amount = pending, Currency = "eur" }],
+            });
+
+    [Theory]
+    [InlineData("application", "daily", 1)]
+    [InlineData("application", "manual", 0)]
+    [InlineData("stripe", "daily", 0)]
+    public async Task GetSellerWalletAsync_reads_the_balance_and_stops_automatic_payouts_of_our_accounts(string collection, string interval, int updates)
+    {
+        SetupBalance(available: 12345, pending: 950);
+        _accountService
+            .Setup(s => s.GetAsync("acct_1", It.IsAny<AccountGetOptions>(), null, default))
+            .ReturnsAsync(new Account
+            {
+                Controller = new AccountController { RequirementCollection = collection },
+                Settings = new AccountSettings
+                {
+                    Payouts = new AccountSettingsPayouts { Schedule = new AccountSettingsPayoutsSchedule { Interval = interval } },
+                },
+            });
+        _payoutService
+            .Setup(s => s.ListAsync(It.IsAny<PayoutListOptions>(), It.Is<RequestOptions>(o => o.StripeAccount == "acct_1"), default))
+            .ReturnsAsync(new StripeList<Payout>
+            {
+                Data =
+                [
+                    new Payout { Id = "po_1", Amount = 100, Status = "pending" },
+                    new Payout { Id = "po_2", Amount = 200, Status = "paid" },
+                    new Payout { Id = "po_3", Amount = 300, Status = "failed" },
+                ],
+            });
+
+        SellerWallet wallet = await _gateway.GetSellerWalletAsync("acct_1", default);
+
+        Assert.Equal((123.45m, 9.50m), (wallet.Available, wallet.Pending));
+        Assert.Equal(
+            [(1m, SellerPayoutState.InProgress), (2m, SellerPayoutState.Paid), (3m, SellerPayoutState.Failed)],
+            wallet.Payouts.Select(p => (p.Amount, p.State)));
+        _balanceSettingsService.Verify(
+            s => s.UpdateAsync(
+                It.Is<BalanceSettingsUpdateOptions>(o => o.Payments.Payouts.Schedule.Interval == "manual"),
+                It.Is<RequestOptions>(o => o.StripeAccount == "acct_1"),
+                default),
+            Times.Exactly(updates));
+    }
+
+    [Fact]
+    public async Task PayOutAvailableBalanceAsync_pays_the_whole_euro_balance_of_the_seller()
+    {
+        SetupBalance(available: 12345);
+        _payoutService
+            .Setup(s => s.CreateAsync(
+                It.Is<PayoutCreateOptions>(o => o.Amount == 12345 && o.Currency == "eur"),
+                It.Is<RequestOptions>(o => o.StripeAccount == "acct_1"),
+                default))
+            .ReturnsAsync(new Payout())
+            .Verifiable();
+
+        Assert.Equal(123.45m, await _gateway.PayOutAvailableBalanceAsync("acct_1", default));
+        _payoutService.Verify();
+    }
+
+    [Theory]
+    [InlineData(99)]
+    [InlineData(0)]
+    [InlineData(-500)]
+    public async Task PayOutAvailableBalanceAsync_does_nothing_below_the_one_euro_minimum(long available)
+    {
+        SetupBalance(available);
+
+        Assert.Equal(0m, await _gateway.PayOutAvailableBalanceAsync("acct_1", default));
+        _payoutService.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task PayOutAvailableBalanceAsync_reports_nothing_when_a_simultaneous_request_took_the_balance()
+    {
+        SetupBalance(available: 5000);
+        _payoutService
+            .Setup(s => s.CreateAsync(It.IsAny<PayoutCreateOptions>(), It.IsAny<RequestOptions>(), default))
+            .ThrowsAsync(new StripeException(HttpStatusCode.BadRequest, new StripeError { Code = "balance_insufficient" }, "solde insuffisant"));
+
+        Assert.Equal(0m, await _gateway.PayOutAvailableBalanceAsync("acct_1", default));
     }
 
     public static TheoryData<Exception, bool> ProviderFailures => new()

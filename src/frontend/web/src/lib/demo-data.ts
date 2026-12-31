@@ -1,5 +1,5 @@
 import { listAdminArticles, type AdminArticle } from "./api/admin";
-import { createArticle, createCategory, createShop, listCategories, type Category } from "./api/catalog";
+import { createArticle, createCategory, createShop, listCategories, listMyShops, type Category, type MyShop } from "./api/catalog";
 import { getPayoutStatus, savePayoutAccount, type PayoutStatus } from "./api/orders";
 import { apiConfig } from "./config";
 import { decodeJwt } from "./jwt";
@@ -194,22 +194,17 @@ async function fillSite(options: DemoOptions): Promise<number> {
     }
 
     const sellerId: string | undefined = decodeJwt(token)?.sub;
+    const myShops: Map<string, string> = new Map((await listMyShops(token)).map((s: MyShop) => [s.name, s.id]));
     for (const shop of seller.shops) {
       const inShop: AdminArticle[] = existing.filter((a: AdminArticle) => a.sellerId === sellerId && a.shopName === shop.name);
       const titles: Set<string> = new Set(inShop.filter((a: AdminArticle) => a.status !== "Removed").map((a: AdminArticle) => a.title));
       const missing: DemoArticle[] = shop.articles.filter((article: DemoArticle) => !titles.has(article.title));
-      // Avant la boutique : une boutique sans article ne serait pas retrouvée à la relance.
-      const photosByTitle: Map<string, string[]> = new Map();
-      for (const article of missing) photosByTitle.set(article.title, await Promise.all(article.photos.map(loadPhoto)));
-      const shopId: string = inShop[0]?.shopId ?? (await createShop(token, shop.name, shop.description)).id;
-      for (const { category, title, description, price, parcelSize } of missing) {
+      const shopId: string = myShops.get(shop.name) ?? (await createShop(token, shop.name, shop.description)).id;
+      for (const { category, photos, ...article } of missing) {
         await createArticle(token, shopId, {
-          title,
-          description,
-          price,
-          parcelSize,
+          ...article,
           categoryId: categoryIds.get(category.toLowerCase()) ?? "",
-          photos: photosByTitle.get(title) ?? [],
+          photos: await Promise.all(photos.map(loadPhoto)),
         });
       }
       onProgress(`Boutique « ${shop.name} » : ${missing.length} article(s) créé(s), ${shop.articles.length - missing.length} déjà là`);

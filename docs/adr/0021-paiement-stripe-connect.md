@@ -17,7 +17,7 @@ parcours d'inscription Stripe Connect Express. Révision du 2026-12-31, à la de
 
 - **Acheteur** : les champs carte (Stripe Elements, au style du site) sont affichés dans la page de la
   commande. Carte uniquement : pas de moyen de paiement qui redirige.
-- **Vendeur** : identité et RIB sont saisis dans « Mon compte ». Le navigateur les envoie directement à
+- **Vendeur** : identité et RIB sont saisis dans « Portefeuille ». Le navigateur les envoie directement à
   Stripe et reçoit des **jetons**, seuls transmis à Catalog. Ces jetons sont de toute façon obligatoires
   pour une plateforme française (DSP2).
 - **Compte vendeur sans tableau de bord Stripe** : c'est Collector qui recueille les informations
@@ -26,6 +26,9 @@ parcours d'inscription Stripe Connect Express. Révision du 2026-12-31, à la de
   (`Order.CommissionAmount`, figée sur la commande) et Stripe verse le reste au vendeur (*destination
   charge* avec `application_fee_amount`). Le tableau de bord Stripe de Collector montre pour chaque
   vente le total, la commission et le montant reversé.
+- **Portefeuille** : les virements automatiques sont désactivés. L'argent des ventes reste sur le compte du
+  vendeur jusqu'à ce qu'il demande un virement de tout le solde disponible. Les soldes affichés viennent de
+  Stripe, Collector ne les recalcule pas.
 - **Pas de double vente** : la commande est enregistrée avant l'appel à Stripe, et un index unique
   n'autorise qu'une commande en attente ou payée par article.
 - Un vendeur dont le compte n'est pas prêt ne peut pas vendre (`POST /orders` répond 409).
@@ -52,5 +55,9 @@ parcours d'inscription Stripe Connect Express. Révision du 2026-12-31, à la de
   l'évolution des informations exigées.
 - Le webhook `/webhooks/stripe` vérifie la signature HMAC et traite de façon idempotente ; chaque
   environnement a son endpoint et son `Stripe__WebhookSecret` dans Infisical.
+- Stripe impose de virer les fonds sous 90 jours. La page le rappelle au vendeur, mais aucun virement forcé
+  n'est fait : limite assumée.
+- Un vendeur suspendu ne peut plus se connecter, donc plus demander de virement : son argent attend sa
+  réactivation, ou un virement lancé par Collector depuis le tableau de bord Stripe.
 - Limites assumées : vendeurs particuliers en France, pas de
   remboursement ni de litige automatisés, pas d'outbox pour `OrderPaidEvent` (section 12.1).

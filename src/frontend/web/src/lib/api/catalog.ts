@@ -52,6 +52,12 @@ export interface ShopSummary {
   createdAt: string;
 }
 
+export interface MyShop {
+  id: string;
+  name: string;
+  articleCount: number;
+}
+
 export interface ShopDetail extends ShopSummary {
   articles: Article[];
 }
@@ -120,6 +126,12 @@ export function articlePhotoUrl(articleId: string, photoId: string): string {
 export function getShop(id: string): Promise<ShopDetail> {
   return fetch(`${apiConfig.catalog}/shops/${id}`, { cache: "no-store" }).then((res) =>
     parseOrThrow(res, "Boutique introuvable."),
+  );
+}
+
+export function listMyShops(token: string): Promise<MyShop[]> {
+  return fetch(`${apiConfig.catalog}/shops/mine`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } }).then((res: Response) =>
+    parseOrThrow(res, "Impossible de charger vos boutiques."),
   );
 }
 

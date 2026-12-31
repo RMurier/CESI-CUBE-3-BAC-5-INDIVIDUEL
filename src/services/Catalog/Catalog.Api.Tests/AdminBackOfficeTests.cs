@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Catalog.Api.Contracts;
 using Catalog.Api.Domain;
 using Catalog.Api.Endpoints;
 using Catalog.Api.Infrastructure;
@@ -217,6 +218,19 @@ public sealed class AdminBackOfficeTests(CatalogApiFactory factory) : IClassFixt
         string body = await response.Content.ReadAsStringAsync();
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.DoesNotContain(removed.Id.ToString(), body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task A_removed_article_is_not_counted_in_the_sellers_shops()
+    {
+        Guid sellerId = Guid.NewGuid();
+        await SeedArticleAsync(ArticleStatus.Removed, sellerId);
+        HttpClient seller = factory.CreateClient();
+        seller.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestJwtTokenFactory.IssueToken(sellerId, "Buyer", "Seller"));
+
+        List<MyShopResponse> shops = (await seller.GetFromJsonAsync<List<MyShopResponse>>("/shops/mine"))!;
+
+        Assert.Equal(0, Assert.Single(shops).ArticleCount);
     }
 
     [Fact]

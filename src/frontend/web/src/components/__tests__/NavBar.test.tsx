@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import { NavBar } from "../NavBar";
 import { useAuth } from "@/lib/auth-context";
 
@@ -13,6 +13,15 @@ describe("NavBar", () => {
     expect(screen.getByText("Connexion")).toBeInTheDocument();
     expect(screen.getByText("Inscription")).toBeInTheDocument();
     expect(screen.queryByText("Notifications")).not.toBeInTheDocument();
+  });
+
+  it("propose le portefeuille aux vendeurs seulement", () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: { displayName: "Alice", roles: ["Buyer"] }, logout: jest.fn() });
+    const { rerender }: RenderResult = render(<NavBar />);
+    expect(screen.queryByRole("link", { name: "Portefeuille" })).not.toBeInTheDocument();
+    (useAuth as jest.Mock).mockReturnValue({ auth: { displayName: "Alice", roles: ["Buyer", "Seller"] }, logout: jest.fn() });
+    rerender(<NavBar />);
+    expect(screen.getByRole("link", { name: "Portefeuille" })).toHaveAttribute("href", "/portefeuille");
   });
 
   it("affiche le nom et déconnecte puis redirige", () => {

@@ -37,6 +37,22 @@ public enum SellerAccountState
 /// <param name="CanReceiveFunds">Vrai si l'argent d'une vente peut lui être transféré : condition pour vendre.</param>
 public sealed record SellerAccountStatus(SellerAccountState State, bool CanReceiveFunds);
 
+public enum SellerPayoutState
+{
+    InProgress,
+    Paid,
+
+    /// <summary>Refusé par la banque ou annulé : l'argent est revenu dans le solde.</summary>
+    Failed,
+}
+
+public sealed record SellerPayout(string Id, decimal Amount, SellerPayoutState State, DateTimeOffset CreatedAt, DateTimeOffset ExpectedAt);
+
+/// <param name="Available">Montant virable maintenant.</param>
+/// <param name="Pending">Ventes récentes dont l'argent n'est pas encore disponible.</param>
+/// <param name="Payouts">Derniers virements vers le RIB, du plus récent au plus ancien.</param>
+public sealed record SellerWallet(decimal Available, decimal Pending, IReadOnlyList<SellerPayout> Payouts);
+
 /// <param name="ClientSecret">Permet au navigateur de l'acheteur de régler, tant que la session est ouverte.</param>
 /// <param name="Paid">Vrai si la session a été réglée.</param>
 public sealed record CheckoutSessionView(string? ClientSecret, bool Paid);
@@ -80,6 +96,12 @@ public interface IPaymentGateway
 
     /// <summary>État du compte, ou null si ce n'est pas un compte géré par Collector (ancien format Express).</summary>
     Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken);
+
+    /// <summary>Solde et derniers virements du vendeur. Son argent ne part vers son RIB que s'il le demande.</summary>
+    Task<SellerWallet> GetSellerWalletAsync(string accountId, CancellationToken cancellationToken);
+
+    /// <summary>Vire tout le solde disponible vers le RIB du vendeur et renvoie le montant (0 : moins de 1 €, le minimum).</summary>
+    Task<decimal> PayOutAvailableBalanceAsync(string accountId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Vérifie la signature du webhook puis le traduit. Renvoie null si la signature est invalide

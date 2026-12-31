@@ -27,6 +27,11 @@ public sealed class StripeOptions
 public sealed class StripePaymentGateway : IPaymentGateway
 {
     private const string Currency = "eur";
+    private const string ManualPayouts = "manual";
+    private const int MaxPayouts = 20;
+
+    /// <summary>Virement minimal imposé par Stripe en France : 1 €.</summary>
+    private const long MinimumPayoutCents = 100;
 
     // Stripe refuse une expiration à moins de 30 min de la réception : une minute de marge pour le trajet.
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(31);
@@ -35,6 +40,9 @@ public sealed class StripePaymentGateway : IPaymentGateway
     private readonly string? _siteUrl;
     private readonly SessionService _sessionService;
     private readonly AccountService _accountService;
+    private readonly BalanceService _balanceService;
+    private readonly BalanceSettingsService _balanceSettingsService;
+    private readonly PayoutService _payoutService;
 
     public StripePaymentGateway(IOptions<StripeOptions> options, IConfiguration config)
     {
@@ -43,18 +51,27 @@ public sealed class StripePaymentGateway : IPaymentGateway
         StripeClient client = new(_options.SecretKey);
         _sessionService = new SessionService(client);
         _accountService = new AccountService(client);
+        _balanceService = new BalanceService(client);
+        _balanceSettingsService = new BalanceSettingsService(client);
+        _payoutService = new PayoutService(client);
     }
 
     /// <summary>Seam de test : substitue les services Stripe (voir StripePaymentGatewayTests).</summary>
     internal StripePaymentGateway(
         IOptions<StripeOptions> options,
         SessionService sessionService,
-        AccountService accountService)
+        AccountService accountService,
+        BalanceService balanceService,
+        BalanceSettingsService balanceSettingsService,
+        PayoutService payoutService)
     {
         _options = options.Value;
         _siteUrl = "https://collector.test";
         _sessionService = sessionService;
         _accountService = accountService;
+        _balanceService = balanceService;
+        _balanceSettingsService = balanceSettingsService;
+        _payoutService = payoutService;
     }
 
     public string PublishableKey => string.IsNullOrWhiteSpace(_options.PublishableKey)
@@ -148,6 +165,14 @@ public sealed class StripePaymentGateway : IPaymentGateway
                 Url = _siteUrl,
                 ProductDescription = "Vente d'objets de collection entre particuliers sur Collector.shop",
             },
+            // Pas de virement automatique : l'argent attend dans le portefeuille que le vendeur le demande.
+            Settings = new AccountSettingsOptions
+            {
+                Payouts = new AccountSettingsPayoutsOptions
+                {
+                    Schedule = new AccountSettingsPayoutsScheduleOptions { Interval = ManualPayouts },
+                },
+            },
             AccountToken = tokens.AccountToken,
             ExternalAccount = tokens.BankAccountToken,
             Metadata = new Dictionary<string, string> { ["seller_id"] = sellerId.ToString() },
@@ -182,6 +207,73 @@ public sealed class StripePaymentGateway : IPaymentGateway
             : SellerAccountState.Verifying;
         return new SellerAccountStatus(state, canReceiveFunds);
     }
+
+    public async Task<SellerWallet> GetSellerWalletAsync(string accountId, CancellationToken cancellationToken)
+    {
+        await StopAutomaticPayoutsAsync(accountId, cancellationToken);
+        Task<Balance> balanceTask = CallAsync(() => _balanceService.GetAsync(OnAccount(accountId), cancellationToken), cancellationToken);
+        Task<StripeList<Payout>> payoutsTask = CallAsync(
+            () => _payoutService.ListAsync(new PayoutListOptions { Limit = MaxPayouts }, OnAccount(accountId), cancellationToken), cancellationToken);
+        await Task.WhenAll(balanceTask, payoutsTask);
+
+        Balance balance = await balanceTask;
+        StripeList<Payout> payouts = await payoutsTask;
+        return new SellerWallet(
+            ToEuros(AvailableCents(balance)),
+            ToEuros(balance.Pending?.Where(p => p.Currency == Currency).Sum(p => p.Amount) ?? 0),
+            [.. payouts.Data.Select(p => new SellerPayout(p.Id, ToEuros(p.Amount), StateOf(p), p.Created, p.ArrivalDate))]);
+    }
+
+    public async Task<decimal> PayOutAvailableBalanceAsync(string accountId, CancellationToken cancellationToken)
+    {
+        Balance balance = await CallAsync(() => _balanceService.GetAsync(OnAccount(accountId), cancellationToken), cancellationToken);
+        long amount = AvailableCents(balance);
+        if (amount < MinimumPayoutCents) return 0m;
+
+        PayoutCreateOptions options = new() { Amount = amount, Currency = Currency };
+        try
+        {
+            await CallAsync(() => _payoutService.CreateAsync(options, OnAccount(accountId), cancellationToken), cancellationToken);
+            return ToEuros(amount);
+        }
+        catch (PaymentProviderException ex) when (ex.InnerException is StripeException { StripeError.Code: "balance_insufficient" })
+        {
+            return 0m; // une demande simultanée vient de virer ce solde
+        }
+    }
+
+    /// <summary>Les comptes créés avant le portefeuille étaient virés automatiquement : on les bascule à la première ouverture.</summary>
+    private async Task StopAutomaticPayoutsAsync(string accountId, CancellationToken cancellationToken)
+    {
+        Account account = await CallAsync(() => _accountService.GetAsync(accountId, cancellationToken: cancellationToken), cancellationToken);
+        // Un ancien compte Express va être oublié par Collector : bloquer ses virements y laisserait l'argent coincé.
+        if (account.Controller?.RequirementCollection != "application") return;
+        if (account.Settings?.Payouts?.Schedule?.Interval == ManualPayouts) return;
+
+        BalanceSettingsUpdateOptions options = new()
+        {
+            Payments = new BalanceSettingsPaymentsOptions
+            {
+                Payouts = new BalanceSettingsPaymentsPayoutsOptions
+                {
+                    Schedule = new BalanceSettingsPaymentsPayoutsScheduleOptions { Interval = ManualPayouts },
+                },
+            },
+        };
+        await CallAsync(() => _balanceSettingsService.UpdateAsync(options, OnAccount(accountId), cancellationToken), cancellationToken);
+    }
+
+    private static SellerPayoutState StateOf(Payout payout) => payout.Status switch
+    {
+        "paid" => SellerPayoutState.Paid,
+        "failed" or "canceled" => SellerPayoutState.Failed,
+        _ => SellerPayoutState.InProgress,
+    };
+
+    private static long AvailableCents(Balance balance) =>
+        balance.Available?.Where(a => a.Currency == Currency).Sum(a => a.Amount) ?? 0;
+
+    private static RequestOptions OnAccount(string accountId) => new() { StripeAccount = accountId };
 
     private static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
     {
@@ -227,6 +319,8 @@ public sealed class StripePaymentGateway : IPaymentGateway
         };
     }
 
+    private static decimal ToEuros(long cents) => cents / 100m;
+
     private static long ToCents(decimal amount) => (long)Math.Round(amount * 100m, 0, MidpointRounding.AwayFromZero);
 
     private static SessionLineItemOptions LineItem(string name, decimal amount) => new()
@@ -262,6 +356,12 @@ public sealed class DisabledPaymentGateway : IPaymentGateway
         throw new PaymentsNotConfiguredException();
 
     public Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task<SellerWallet> GetSellerWalletAsync(string accountId, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task<decimal> PayOutAvailableBalanceAsync(string accountId, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();
 
     public PaymentWebhookEvent? ParseWebhook(string payload, string? signatureHeader) => null;

@@ -27,7 +27,8 @@ npm run build
 |---|---|
 | `/`, `/articles/[id]` | Catalogue public, détail et achat |
 | `/login`, `/register` | Connexion et inscription |
-| `/compte` | Devenir vendeur, boutiques, paiements Stripe |
+| `/compte` | Devenir vendeur, boutiques |
+| `/portefeuille` | Solde du vendeur, virement vers son RIB, saisie du RIB |
 | `/boutiques/[shopId]` | Boutique et soumission d'un article |
 | `/commandes`, `/commandes/[id]` | Commandes de l'acheteur |
 | `/notifications` | Centres d'intérêt et notifications |

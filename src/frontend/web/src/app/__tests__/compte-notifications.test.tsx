@@ -2,14 +2,13 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import AccountPage from "../compte/page";
 import NotificationsPage from "../notifications/page";
 import { useAuth } from "@/lib/auth-context";
-import { createShop } from "@/lib/api/catalog";
+import { createShop, listMyShops } from "@/lib/api/catalog";
 import { listNotifications, markRead, subscribe } from "@/lib/api/notification";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
-jest.mock("@/components/PayoutSetup", () => ({ PayoutSetup: () => <p>payout-setup</p> }));
-jest.mock("@/lib/api/catalog", () => ({ createShop: jest.fn() }));
+jest.mock("@/lib/api/catalog", () => ({ createShop: jest.fn(), listMyShops: jest.fn() }));
 jest.mock("@/lib/api/notification", () => ({
   listNotifications: jest.fn(),
   markRead: jest.fn(),
@@ -23,6 +22,7 @@ beforeEach(() => {
   push.mockReset();
   localStorage.clear();
   jest.clearAllMocks();
+  (listMyShops as jest.Mock).mockResolvedValue([]);
 });
 
 describe("AccountPage", () => {
@@ -52,16 +52,33 @@ describe("AccountPage", () => {
     await waitFor(() => expect(becomeSeller).toHaveBeenCalledTimes(3));
   });
 
-  it("crée une boutique, la mémorise et l'affiche", async () => {
+  it("crée une boutique et l'affiche", async () => {
     (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
     (createShop as jest.Mock).mockResolvedValue({ id: "s1", name: "Ma boutique" });
     render(<AccountPage />);
-    expect(screen.getByText(/Aucune boutique créée/)).toBeInTheDocument();
+    expect(await screen.findByText(/Aucune boutique créée/)).toBeInTheDocument();
+    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Ma boutique", articleCount: 0 }]);
     fireEvent.change(screen.getByLabelText(/Nom/), { target: { value: "Ma boutique" } });
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: "desc" } });
     fireEvent.click(screen.getByRole("button", { name: "Créer la boutique" }));
     await waitFor(() => expect(createShop).toHaveBeenCalledWith("t", "Ma boutique", "desc"));
-    expect(await screen.findByText("Ma boutique", { selector: "a" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Ma boutique (0 article)" })).toBeInTheDocument();
+  });
+
+  it("affiche les boutiques du vendeur, quel que soit le navigateur de création", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
+    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Pixel", articleCount: 11 }]);
+    render(<AccountPage />);
+    expect(await screen.findByRole("link", { name: "Pixel (11 articles)" })).toHaveAttribute("href", "/boutiques/s1");
+    expect(listMyShops).toHaveBeenCalledWith("t");
+  });
+
+  it("signale une liste de boutiques indisponible", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
+    (listMyShops as jest.Mock).mockRejectedValue(new Error("Impossible de charger vos boutiques."));
+    render(<AccountPage />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger vos boutiques.");
+    expect(screen.queryByText(/Aucune boutique créée/)).not.toBeInTheDocument();
   });
 
   it("affiche l'erreur de création de boutique", async () => {

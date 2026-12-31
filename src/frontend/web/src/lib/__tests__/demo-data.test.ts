@@ -1,13 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listAdminArticles, type AdminArticle } from "../api/admin";
-import { createArticle, createCategory, createShop, listCategories } from "../api/catalog";
+import { createArticle, createCategory, createShop, listCategories, listMyShops } from "../api/catalog";
 import { getPayoutStatus, savePayoutAccount } from "../api/orders";
 import { createDemoData, type DemoArticle, type DemoCatalogue, type DemoSeller, type DemoShop } from "../demo-data";
 import { createBankAccountToken, createIdentityToken } from "../stripe";
 
 jest.mock("../api/admin", () => ({ listAdminArticles: jest.fn() }));
-jest.mock("../api/catalog", () => ({ listCategories: jest.fn(), createCategory: jest.fn(), createShop: jest.fn(), createArticle: jest.fn() }));
+jest.mock("../api/catalog", () => ({ listMyShops: jest.fn(), listCategories: jest.fn(), createCategory: jest.fn(), createShop: jest.fn(), createArticle: jest.fn() }));
 jest.mock("../api/orders", () => ({ getPayoutStatus: jest.fn(), savePayoutAccount: jest.fn() }));
 jest.mock("../stripe", () => ({ createIdentityToken: jest.fn(), createBankAccountToken: jest.fn() }));
 jest.mock("../photo", () => ({ preparePhoto: async (): Promise<string> => "cGhvdG8=" }));
@@ -45,6 +45,7 @@ describe("createDemoData", () => {
       return reply(200);
     });
     (listAdminArticles as jest.Mock).mockResolvedValue([]);
+    (listMyShops as jest.Mock).mockResolvedValue([]);
     (listCategories as jest.Mock)
       .mockReset()
       .mockResolvedValueOnce([])
@@ -87,12 +88,23 @@ describe("createDemoData", () => {
     );
     existing[0].status = "Removed";
     (listAdminArticles as jest.Mock).mockResolvedValue(existing);
+    (listMyShops as jest.Mock).mockImplementation(async (token: string) =>
+      catalogue.sellers[Number(token.match(/vendeur(\d)/)?.[1]) - 1].shops.map((shop: DemoShop) => ({ id: `existing-${shop.name}`, name: shop.name })),
+    );
 
     await run();
 
     expect(createShop).not.toHaveBeenCalled();
     expect(createArticle).toHaveBeenCalledTimes(1);
     expect((createArticle as jest.Mock).mock.calls[0][1]).toBe(existing[0].shopId);
+  });
+
+  it("reprend une boutique restée vide après une coupure", async () => {
+    const name: string = catalogue.sellers[0].shops[0].name;
+    (listMyShops as jest.Mock).mockResolvedValueOnce([{ id: "vide", name, articleCount: 0 }]);
+    await run();
+    expect(createShop).toHaveBeenCalledTimes(shopCount - 1);
+    expect((createArticle as jest.Mock).mock.calls[0][1]).toBe("vide");
   });
 
   it("n'envoie rien à Stripe et ne publie rien avec une clé réelle", async () => {

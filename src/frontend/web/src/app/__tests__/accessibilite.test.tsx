@@ -7,7 +7,7 @@ import AccountPage from "../compte/page";
 import OrdersPage from "../commandes/page";
 import AdminPage from "../admin/page";
 import { useAuth } from "@/lib/auth-context";
-import { getArticle, listCategories, listPublishedArticles, type Article, type Category } from "@/lib/api/catalog";
+import { getArticle, listCategories, listMyShops, listPublishedArticles, type Article, type Category } from "@/lib/api/catalog";
 import { getPayoutStatus, listMyOrders, type Order } from "@/lib/api/orders";
 import {
   listAdminArticles,
@@ -17,7 +17,7 @@ import {
   type AdminChatMessage,
   type AdminUser,
 } from "@/lib/api/admin";
-import { addKnownShop } from "@/lib/known-shops";
+import WalletPage from "../portefeuille/page";
 import { expectNoSeriousViolations } from "@/test/axe";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -28,6 +28,7 @@ jest.mock("@/lib/api/catalog", () => ({
   listCategories: jest.fn(),
   getArticle: jest.fn(),
   createShop: jest.fn(),
+  listMyShops: jest.fn(),
   createCategory: jest.fn(),
 }));
 jest.mock("@/lib/api/orders", () => ({
@@ -36,6 +37,10 @@ jest.mock("@/lib/api/orders", () => ({
   getPayoutStatus: jest.fn(),
   savePayoutAccount: jest.fn(),
   createOrder: jest.fn(),
+}));
+jest.mock("@/lib/api/wallet", () => ({
+  getWallet: async (): Promise<object> => ({ available: 10, pending: 0, totalEarned: 10, sales: [], payouts: [] }),
+  requestPayout: jest.fn(),
 }));
 jest.mock("@/lib/api/admin", () => ({
   listUsers: jest.fn(),
@@ -172,10 +177,17 @@ describe("accessibilité (axe-core, impacts serious et critical)", () => {
 
   it("compte (/compte)", async () => {
     (useAuth as jest.Mock).mockReturnValue(authAs(["Buyer", "Seller"]));
-    addKnownShop("u1", { id: "s1", name: "Ma boutique" });
+    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Ma boutique", articleCount: 2 }]);
     const { container }: RenderResult = render(<AccountPage />);
+    expect(await screen.findByRole("link", { name: "Ma boutique (2 articles)" })).toBeInTheDocument();
+    await expectNoSeriousViolations(container);
+  });
+
+  it("portefeuille (/portefeuille), formulaire du RIB compris", async () => {
+    (useAuth as jest.Mock).mockReturnValue(authAs(["Buyer", "Seller"]));
+    const { container }: RenderResult = render(<WalletPage />);
     await screen.findByRole("button", { name: "Enregistrer" });
-    expect(screen.getByRole("link", { name: "Ma boutique" })).toBeInTheDocument();
+    await screen.findByRole("button", { name: "Virer vers mon RIB" });
     await expectNoSeriousViolations(container);
   });
 
