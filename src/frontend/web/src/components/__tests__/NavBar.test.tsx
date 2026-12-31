@@ -6,6 +6,8 @@ const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
 
+jest.mock("@/components/MessagesLink", () => ({ MessagesLink: () => null }));
+
 describe("NavBar", () => {
   it("affiche connexion / inscription pour un visiteur", () => {
     (useAuth as jest.Mock).mockReturnValue({ auth: null, logout: jest.fn() });

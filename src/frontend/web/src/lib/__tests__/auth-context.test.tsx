@@ -123,6 +123,45 @@ describe("AuthProvider", () => {
     expect(r.current.auth?.refreshToken).toBe("r1");
   });
 
+  describe("plusieurs onglets", () => {
+    const fresh: string = makeToken({ sub: "u1", exp: Math.floor(Date.now() / 1000) + 900 });
+    const expired: object = { token, refreshToken: "r1", userId: "u1", email: "a@b.c", displayName: "Alice", roles: [] };
+
+    async function mountExpired(): Promise<{ current: ReturnType<typeof useAuth> }> {
+      fetchMock.mockResolvedValue({ ok: true, status: 204 });
+      localStorage.setItem("collector.auth", JSON.stringify(expired));
+      return mount();
+    }
+    const refreshCalls = (): unknown[] => fetchMock.mock.calls.filter(([url]: [string]) => url.endsWith("/auth/refresh"));
+
+    it("reprend le jeton renouvelé par un autre onglet au lieu de rejouer l'ancien", async () => {
+      const r: { current: ReturnType<typeof useAuth> } = await mountExpired();
+      localStorage.setItem("collector.auth", JSON.stringify({ ...expired, token: fresh, refreshToken: "r2" }));
+      await act(async () => {
+        expect(await r.current.getToken()).toBe(fresh);
+      });
+      expect(refreshCalls()).toHaveLength(0);
+      expect(r.current.auth?.refreshToken).toBe("r2");
+    });
+
+    it("n'agit pas au nom d'un autre compte connecté entre-temps", async () => {
+      const r: { current: ReturnType<typeof useAuth> } = await mountExpired();
+      localStorage.setItem("collector.auth", JSON.stringify({ ...expired, token: fresh, userId: "u2" }));
+      await act(async () => {
+        await expect(r.current.getToken()).rejects.toThrow("autre onglet");
+      });
+      expect(r.current.auth?.userId).toBe("u2");
+    });
+
+    it("suit la déconnexion faite dans un autre onglet", async () => {
+      const r: { current: ReturnType<typeof useAuth> } = await mountExpired();
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: "collector.auth", newValue: null }));
+      });
+      expect(r.current.auth).toBeNull();
+    });
+  });
+
   describe("compte suspendu", () => {
     type Session = { current: ReturnType<typeof useAuth> };
     const message: string = "Votre compte est suspendu. Contact : x";

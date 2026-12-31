@@ -220,6 +220,25 @@ public sealed class AdminBackOfficeTests(CatalogApiFactory factory) : IClassFixt
         Assert.DoesNotContain(removed.Id.ToString(), body, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData(ArticleStatus.Published, HttpStatusCode.OK)]
+    [InlineData(ArticleStatus.Sold, HttpStatusCode.OK)]
+    [InlineData(ArticleStatus.PendingReview, HttpStatusCode.NotFound)]
+    [InlineData(ArticleStatus.Removed, HttpStatusCode.NotFound)]
+    public async Task The_seller_of_an_article_is_given_only_when_the_article_is_public(ArticleStatus status, HttpStatusCode expected)
+    {
+        Guid sellerId = Guid.NewGuid();
+        Article article = await SeedArticleAsync(status, sellerId);
+
+        HttpResponseMessage response = await factory.CreateClient().GetAsync($"/articles/{article.Id}/seller");
+
+        Assert.Equal(expected, response.StatusCode);
+        if (expected == HttpStatusCode.OK)
+        {
+            Assert.Equal(sellerId, (await response.Content.ReadFromJsonAsync<ArticleSellerResponse>())!.SellerId);
+        }
+    }
+
     [Fact]
     public async Task A_removed_article_is_not_counted_in_the_sellers_shops()
     {

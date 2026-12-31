@@ -29,9 +29,14 @@ public static class AdminChatEndpoints
                 await db.SaveChangesAsync(cancellationToken);
             }
             // Diffusé à chaque appel (idempotent côté client) : un nouvel essai rattrape une diffusion
-            // échouée après l'enregistrement. Les clients SignalR de la conversation remplacent le message.
-            await hub.Clients.Group(message.ConversationId)
-                .SendAsync("MessageDeleted", new { message.Id, message.ConversationId, Content = ChatMessage.DeletedPlaceholder }, cancellationToken);
+            // échouée après l'enregistrement. Le message est remplacé en direct chez les deux participants.
+            if (Guid.TryParse(message.ConversationId, out Guid conversationId)
+                && await db.Conversations.FindAsync([conversationId], cancellationToken) is { } conversation)
+            {
+                await hub.Clients.Users(ConversationEndpoints.Participants(conversation))
+                    .SendAsync("MessageDeleted", new { message.Id, message.ConversationId, Content = ChatMessage.DeletedPlaceholder }, cancellationToken);
+            }
+
             return Results.NoContent();
         });
     }

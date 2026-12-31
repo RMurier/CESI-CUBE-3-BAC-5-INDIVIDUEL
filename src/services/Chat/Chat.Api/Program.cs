@@ -1,10 +1,10 @@
 using Prometheus;
 using System.Text;
-using Chat.Api.Domain;
 using Chat.Api.Hubs;
 using Chat.Api.Infrastructure;
 using Collector.Observability;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 
@@ -29,6 +29,13 @@ builder.Services.AddDbContext<ChatDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
 
 builder.Services.AddSignalR();
+builder.Services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();
+builder.Services.AddHttpClient<ICatalogClient, CatalogClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Catalog:InternalBaseUrl"]
+        ?? throw new InvalidOperationException("Configuration 'Catalog:InternalBaseUrl' manquante."));
+    client.Timeout = TimeSpan.FromSeconds(5);
+});
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");
@@ -107,22 +114,7 @@ app.MapHealthChecks("/health/ready");
 
 app.MapHub<ChatHub>("/hubs/chat");
 
-app.MapGet("/conversations/{conversationId}/messages", async (string conversationId, ChatDbContext db) =>
-    await db.Messages
-        .Where(m => m.ConversationId == conversationId)
-        .OrderBy(m => m.SentAt)
-        .Select(m => new
-        {
-            m.Id,
-            m.ConversationId,
-            m.SenderId,
-            Content = m.DeletedAt == null ? m.Content : ChatMessage.DeletedPlaceholder,
-            m.SentAt,
-            IsDeleted = m.DeletedAt != null,
-        })
-        .ToListAsync())
-    .RequireAuthorization();
-
+app.MapConversationEndpoints();
 app.MapAdminChatEndpoints();
 
 await app.RunAsync();

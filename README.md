@@ -264,8 +264,11 @@ flowchart TB
    `GET /orders/{id}`, `GET /orders/{id}/payment` (champs carte), `POST /webhooks/stripe` (signature vérifiée, idempotent). **RIB du vendeur** :
    `PUT` et `GET /seller/payout-account` (jetons Stripe uniquement). **Portefeuille** : `GET /seller/wallet`, `POST /seller/wallet/payouts`. **Maintenance** (Airflow) :
    `POST /internal/maintenance/expire-pending-orders`, `GET /internal/reports/commissions`.
-3. **Chat** (`src/services/Chat/Chat.Api`) : `ChatHub` SignalR (`/hubs/chat`, JWT via query string
-   `access_token`), historique persistant, **filtrage automatique email/téléphone** dans les messages
+3. **Chat** (`src/services/Chat/Chat.Api`) : une conversation par article et par acheteur (`POST` et `GET /conversations`,
+   `GET /conversations/{id}`, `POST .../messages`, `POST .../read`, `GET /conversations/unread-count`), réservée à ses
+   deux participants. Le vendeur est demandé à Catalog (`GET /articles/{id}/seller`), jamais au navigateur. `ChatHub`
+   SignalR (`/hubs/chat`, JWT via query string `access_token`) pousse les messages en direct ; un seul pod, faute de bus
+   SignalR entre pods. Historique persistant, **filtrage automatique email/téléphone** dans les messages
    (anti-contournement du paiement, `PersonalDataFilter`).
 4. **Notification** (`src/services/Notification/Notification.Api`) : `POST /subscriptions` (centres
    d'intérêt acheteur), consomme `ArticlePublishedEvent` et notifie (in-app + email stub via
@@ -463,7 +466,7 @@ voir `infra/helm/collector/README.md`.
   clé, restriction d'IP optionnelle sur Traefik (`maintenance.allowedCidrs`).
 - **Supply chain** : Dependabot, CodeQL, scan Trivy des images, SBOM CycloneDX par image.
 - **Anti-contournement paiement** : filtrage/masquage des patterns email/téléphone dans le chat,
-  **implémenté** (`Chat.Api/Domain/PersonalDataFilter.cs`, regex appliquée dans `ChatHub.SendMessage`).
+  **implémenté** (`Chat.Api/Domain/PersonalDataFilter.cs`, regex appliquée à l'envoi d'un message, `ConversationEndpoints`).
 
 **DevSecOps, étape par étape**
 
@@ -556,8 +559,7 @@ Docker : ils tournent en CI.
 
 ## 10.1 Frontend Next.js : parcours implémenté (2026-10-13)
 
-> Le parcours métier est câblé sur les API d'Identity, Catalog et Notification (section 5). Le **chat SignalR**
-> n'a pas de page dans le frontend : le service existe, son interface est hors périmètre du POC.
+> Le parcours métier est câblé sur les API d'Identity, Catalog, Notification et Chat (section 5).
 
 - `/` : catalogue public (visiteur, `GET /articles`, articles `Published` uniquement).
 - `/articles/[id]` : détail d'un article + statut de modération.
@@ -569,6 +571,8 @@ Docker : ils tournent en CI.
 - `/boutiques/[shopId]` : détail boutique + formulaire de publication d'article
   (`POST /shops/{id}/articles`), **polling 3 s** sur `GET /shops/{id}` pour visualiser en direct la
   transition `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
+- `/messages`, `/messages/[id]` : échanges entre acheteur et vendeur, ouverts depuis la page d'un article ; messages en
+  direct, compteur de non lus dans le menu.
 - `/commandes`, `/commandes/[id]` : commandes de l'acheteur et paiement par carte ; l'achat part de
   `/articles/[id]`.
 - `/portefeuille` : solde du vendeur, mouvements, virement vers son RIB et saisie du RIB.
@@ -579,7 +583,7 @@ Docker : ils tournent en CI.
   notifications in-app (`GET /notifications/{userId}`, `POST /notifications/{id}/read`).
 
 **Glue backend indispensable ajoutée pour que le frontend fonctionne en local** (Identity, Catalog,
-Notification uniquement, Chat/Moderation non appelés par le frontend pour l'instant) :
+Notification uniquement, Moderation non appelé par le frontend pour l'instant) :
 - CORS (`Cors:FrontendOrigin`, nouvelle clé de config, valeur dev `http://localhost:3000` dans
   `appsettings.Development.json` de chaque service ; **à définir via Helm/Infisical pour
   uat/prod une fois le nom de domaine du frontend connu**, voir questions ouvertes).
