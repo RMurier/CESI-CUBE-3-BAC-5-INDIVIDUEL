@@ -69,6 +69,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.Property(o => o.CheckoutSessionId).HasMaxLength(255);
             entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
             entity.Property(o => o.CommissionAmount).HasColumnType("decimal(10,2)");
+            entity.Property(o => o.PaymentFee).HasColumnType("decimal(10,2)");
+            entity.Property(o => o.TransferId).HasMaxLength(64);
             entity.Property(o => o.SellerAccountId).HasMaxLength(64).IsRequired();
             // Montants dérivés des valeurs figées : non persistés.
             entity.Ignore(o => o.TotalAmount);

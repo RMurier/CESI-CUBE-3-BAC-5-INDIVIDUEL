@@ -36,7 +36,7 @@ export default function NotificationsPage() {
     refresh();
   }, [refresh]);
 
-  if (loading || !auth) return <p className="text-sm text-zinc-500">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
 
   async function handleSubscribe(event: FormEvent) {
     event.preventDefault();
@@ -63,62 +63,62 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Notifications</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <h1 className="title">Notifications</h1>
+        <p className="mt-2 text-sm text-muted">
           Paramétrez vos centres d&apos;intérêt : vous serez averti ici (et par email) quand un article
           publié correspond à un mot-clé.
         </p>
       </div>
 
-      <section className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-        <h2 className="text-lg font-semibold">S&apos;abonner à un centre d&apos;intérêt</h2>
+      <section className="flex flex-col gap-3 panel">
+        <h2 className="subtitle">S&apos;abonner à un centre d&apos;intérêt</h2>
         <form onSubmit={handleSubscribe} className="flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="label">
             Mot-clé{" "}
             <input
               required
               placeholder="ex: figurine"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+              className="field"
             />
           </label>
           <button
             type="submit"
             disabled={subscribing}
-            className="rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+            className="btn"
           >
             {subscribing ? "Enregistrement…" : "S'abonner"}
           </button>
         </form>
-        {subscribeMessage && <p className="text-sm text-zinc-600 dark:text-zinc-400">{subscribeMessage}</p>}
+        {subscribeMessage && <p className="text-sm text-muted">{subscribeMessage}</p>}
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Mes notifications</h2>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        <h2 className="subtitle">Mes notifications</h2>
+        {error && <p className="alert">{error}</p>}
         {notifications !== null && notifications.length === 0 && (
-          <p className="text-sm text-zinc-500">Aucune notification pour l&apos;instant.</p>
+          <p className="text-sm text-muted">Aucune notification pour l&apos;instant.</p>
         )}
         {notifications !== null && notifications.length > 0 && (
           <ul className="flex flex-col gap-2">
             {notifications.map((notification) => (
               <li
                 key={notification.id}
-                className={`flex items-center justify-between gap-4 rounded-lg border border-black/[.08] px-4 py-3 dark:border-white/[.145] ${
-                  notification.read ? "opacity-60" : ""
+                className={`row flex items-center justify-between gap-4 ${
+                  notification.read ? "text-muted" : "border-sun font-semibold"
                 }`}
               >
                 <div>
                   <p className="text-sm">{notification.message}</p>
-                  <p className="text-xs text-zinc-500">{dateFormat.format(new Date(notification.createdAt))}</p>
+                  <p className="text-xs text-muted">{dateFormat.format(new Date(notification.createdAt))}</p>
                 </div>
                 {!notification.read && (
                   <button
                     onClick={() => handleMarkRead(notification.id)}
-                    className="shrink-0 rounded-full border border-black/[.08] px-3 py-1 text-xs transition-colors hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a]"
+                    className="btn-quiet btn-small shrink-0"
                   >
                     Marquer comme lue
                   </button>

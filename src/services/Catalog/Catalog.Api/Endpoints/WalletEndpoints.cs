@@ -27,13 +27,18 @@ public static class WalletEndpoints
         ClaimsPrincipal principal,
         CatalogDbContext db,
         IPaymentGateway payments,
+        SellerPaymentReleaser releaser,
         ILogger<SellerPayoutAccount> logger,
         CancellationToken cancellationToken)
     {
         Guid sellerId = SellerId(principal);
-        IQueryable<Order> paidOrders = db.Orders.Where(o => o.SellerId == sellerId && o.Status == OrderStatus.Paid);
-        decimal totalEarned = await paidOrders.SumAsync(o => o.ItemPrice + o.ShippingCost - o.CommissionAmount, cancellationToken);
-        List<Order> sales = await paidOrders.OrderByDescending(o => o.PaidAt).Take(MaxSales).ToListAsync(cancellationToken);
+        List<Order> sales = await db.Orders.Where(o => o.SellerId == sellerId && o.Status == OrderStatus.Paid)
+            .OrderByDescending(o => o.PaidAt).ToListAsync(cancellationToken);
+        foreach (Order received in sales.Where(o => o.ReceivedAt is not null && o.TransferId is null))
+        {
+            await releaser.TryReleaseAsync(received, cancellationToken);
+        }
+
         SellerPayoutAccount? account = await db.SellerPayoutAccounts.FindAsync([sellerId], cancellationToken);
 
         try
@@ -44,8 +49,9 @@ public static class WalletEndpoints
             return Results.Ok(new WalletResponse(
                 wallet.Available,
                 wallet.Pending,
-                totalEarned,
-                [.. sales.Select(o => new WalletSale(o.Id, o.ArticleTitle, o.SellerAmount, o.PaidAt ?? o.CreatedAt))],
+                AwaitingReception: sales.Where(o => o.TransferId is null).Sum(o => o.SellerAmount),
+                TotalEarned: sales.Sum(o => o.SellerAmount),
+                [.. sales.Take(MaxSales).Select(o => new WalletSale(o.Id, o.ArticleTitle, o.SellerAmount, o.PaidAt ?? o.CreatedAt, OrderResponse.StatusOf(o)))],
                 [.. wallet.Payouts.Select(p => new WalletPayout(p.Id, p.Amount, p.State.ToString(), p.CreatedAt, p.ExpectedAt))]));
         }
         catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
@@ -88,12 +94,13 @@ public static class WalletEndpoints
 }
 
 /// <param name="Available">Montant que le vendeur peut virer maintenant.</param>
-/// <param name="Pending">Ventes récentes, bientôt disponibles.</param>
-/// <param name="TotalEarned">Total net gagné depuis le début, commission déduite.</param>
+/// <param name="Pending">Argent déjà versé au vendeur, disponible sous quelques jours.</param>
+/// <param name="AwaitingReception">Ventes payées, gardées par Collector jusqu'à ce que l'acheteur confirme la réception.</param>
+/// <param name="TotalEarned">Total net gagné depuis le début, hors frais de port, commission déduite.</param>
 public sealed record WalletResponse(
-    decimal Available, decimal Pending, decimal TotalEarned, IReadOnlyList<WalletSale> Sales, IReadOnlyList<WalletPayout> Payouts);
+    decimal Available, decimal Pending, decimal AwaitingReception, decimal TotalEarned, IReadOnlyList<WalletSale> Sales, IReadOnlyList<WalletPayout> Payouts);
 
-public sealed record WalletSale(Guid OrderId, string ArticleTitle, decimal Amount, DateTimeOffset PaidAt);
+public sealed record WalletSale(Guid OrderId, string ArticleTitle, decimal Amount, DateTimeOffset PaidAt, string Status);
 
 /// <param name="State">InProgress, Paid ou Failed.</param>
 public sealed record WalletPayout(string Id, decimal Amount, string State, DateTimeOffset CreatedAt, DateTimeOffset ExpectedAt);

@@ -3,7 +3,7 @@ import CataloguePage from "../page";
 import { ArticleDetailClient } from "../articles/[id]/ArticleDetailClient";
 import ArticleDetailPage from "../articles/[id]/page";
 import ShopDetailPage from "../boutiques/[shopId]/page";
-import { getArticle, listCategories, listPublishedArticles, type Article } from "@/lib/api/catalog";
+import { getArticle, getCommissionRate, listCategories, listMyShops, listPublishedArticles, type Article } from "@/lib/api/catalog";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/api/catalog", () => ({
@@ -11,8 +11,11 @@ jest.mock("@/lib/api/catalog", () => ({
   listPublishedArticles: jest.fn(),
   listCategories: jest.fn(),
   getArticle: jest.fn(),
+  getCommissionRate: jest.fn(async () => 0.05),
+  listMyShops: jest.fn(),
 }));
-jest.mock("@/lib/auth-context", () => ({ useAuth: () => ({ auth: null, getToken: jest.fn() }) }));
+const mockAuth: { auth: { userId: string } | null; getToken: () => Promise<string> } = { auth: null, getToken: async () => "t" };
+jest.mock("@/lib/auth-context", () => ({ useAuth: () => mockAuth }));
 jest.mock("../boutiques/[shopId]/ShopDetailClient", () => ({
   ShopDetailClient: ({ shopId }: { shopId: string }) => <p>shop:{shopId}</p>,
 }));
@@ -31,6 +34,38 @@ const article: Article = {
   publishedAt: "2026-01-02T10:00:00Z",
   photos: [{ id: "p1" }, { id: "p2" }],
 };
+
+describe("gain du vendeur", () => {
+  beforeEach(() => {
+    mockAuth.auth = { userId: "u1" };
+    (listCategories as jest.Mock).mockResolvedValue([]);
+    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Ma boutique", articleCount: 1 }]);
+  });
+  afterEach(() => {
+    mockAuth.auth = null;
+  });
+
+  it("s'affiche dans le catalogue sur ses propres articles seulement", async () => {
+    (listPublishedArticles as jest.Mock).mockResolvedValue([article, { ...article, id: "a2", shopId: "s2" }]);
+    render(<CataloguePage />);
+    expect(await screen.findAllByText(/Vous gagnez 9,40/)).toHaveLength(1);
+  });
+
+  it("s'affiche sur la page de son article", async () => {
+    (getArticle as jest.Mock).mockResolvedValue(article);
+    render(<ArticleDetailClient id="a1" />);
+    expect(await screen.findByText(/Vous gagnez 9,40/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Acheter" })).not.toBeInTheDocument(); // on n'achète pas son propre article
+  });
+
+  it("n'empêche pas de voir l'article si la commission ne charge pas", async () => {
+    (getCommissionRate as jest.Mock).mockRejectedValueOnce(new Error("KO"));
+    (getArticle as jest.Mock).mockResolvedValue(article);
+    render(<ArticleDetailClient id="a1" />);
+    expect(await screen.findByText("Figurine rare")).toBeInTheDocument();
+    expect(screen.queryByText(/Vous gagnez/)).not.toBeInTheDocument();
+  });
+});
 
 describe("CataloguePage", () => {
   beforeEach(() => {

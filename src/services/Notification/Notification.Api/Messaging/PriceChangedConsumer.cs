@@ -25,6 +25,9 @@ public sealed class PriceChangedConsumer(
     {
         NotificationDbContext db = scopedServices.GetRequiredService<NotificationDbContext>();
         IEmailSender emailSender = scopedServices.GetRequiredService<IEmailSender>();
+        IConfiguration configuration = scopedServices.GetRequiredService<IConfiguration>();
+        string previousPrice = EmailContent.Euros(priceChange.PreviousPrice);
+        string newPrice = EmailContent.Euros(priceChange.NewPrice);
 
         List<InterestSubscription> matchingSubscriptions = await db.Subscriptions
             .Where(s => priceChange.Title.Contains(s.Keyword))
@@ -33,10 +36,19 @@ public sealed class PriceChangedConsumer(
         foreach (InterestSubscription subscription in matchingSubscriptions)
         {
             string direction = priceChange.NewPrice < priceChange.PreviousPrice ? "baissé" : "augmenté";
-            string message = $"Le prix de « {priceChange.Title} » a {direction} : {priceChange.PreviousPrice:C} → {priceChange.NewPrice:C}";
+            string message = $"Le prix de « {priceChange.Title} » a {direction} : {previousPrice} → {newPrice}";
 
             db.Notifications.Add(new UserNotification { UserId = subscription.UserId, Message = message });
-            await emailSender.SendAsync(subscription.UserId, "Changement de prix - Collector.shop", message, cancellationToken);
+            EmailContent email = new(
+                $"Le prix de « {priceChange.Title} » a {direction}",
+                $"Le prix a {direction}",
+                $"Le prix de « {priceChange.Title} », qui correspond à votre centre d'intérêt « {subscription.Keyword} », a changé.",
+                "Voir l'article",
+                configuration.SiteUrl($"/articles/{priceChange.ArticleId}"))
+            {
+                Summary = [("Ancien prix", previousPrice), ("Nouveau prix", newPrice)],
+            };
+            await emailSender.SendAsync(subscription.UserId, email, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

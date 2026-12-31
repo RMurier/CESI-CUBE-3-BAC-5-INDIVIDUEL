@@ -49,13 +49,12 @@ public static class MaintenanceEndpoints
         // Rapprochement : commissions encaissées sur une période (contrôle comptable quotidien).
         group.MapGet("/reports/commissions", async (DateTimeOffset from, DateTimeOffset to, CatalogDbContext db, CancellationToken cancellationToken) =>
         {
-            var paid = await db.Orders
+            List<Order> paid = await db.Orders.AsNoTracking()
                 .Where(o => o.Status == OrderStatus.Paid && o.PaidAt >= from && o.PaidAt < to)
-                .Select(o => new { o.ItemPrice, o.ShippingCost, o.CommissionAmount })
                 .ToListAsync(cancellationToken);
             var total = paid.Sum(o => o.ItemPrice + o.ShippingCost);
             var commission = paid.Sum(o => o.CommissionAmount);
-            return Results.Ok(new { from, to, orders = paid.Count, totalAmount = total, commissionAmount = commission, sellerAmount = total - commission });
+            return Results.Ok(new { from, to, orders = paid.Count, totalAmount = total, commissionAmount = commission, shippingAmount = paid.Sum(o => o.ShippingCost), sellerAmount = paid.Sum(o => o.SellerAmount) });
         });
     }
 

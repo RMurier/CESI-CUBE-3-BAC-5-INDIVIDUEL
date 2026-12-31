@@ -16,12 +16,12 @@ function Bubble({ message, mine, otherName }: Readonly<{ message: ChatMessage; m
       <span className="sr-only">{mine ? "Vous" : otherName} :</span>
       <p
         className={`whitespace-pre-wrap rounded-2xl px-4 py-2 [overflow-wrap:anywhere] ${
-          mine ? "bg-foreground text-background" : "bg-black/[.06] dark:bg-white/[.12]"
+          mine ? "rounded-br-sm bg-brand text-on-brand" : "rounded-bl-sm bg-surface"
         } ${message.isDeleted ? "italic" : ""}`}
       >
         {message.content}
       </p>
-      <time dateTime={message.sentAt} className="text-xs text-zinc-600 dark:text-zinc-400">
+      <time dateTime={message.sentAt} className="text-xs text-muted">
         {dateFormat.format(new Date(message.sentAt))}
       </time>
     </li>
@@ -100,26 +100,26 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <Link href="/messages" className="w-fit text-sm underline">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <Link href="/messages" className="link w-fit text-sm">
         Tous mes messages
       </Link>
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}
-      {!conversation && !error && <p className="text-sm text-zinc-500">Chargement…</p>}
+      {!conversation && !error && <p className="text-sm text-muted">Chargement…</p>}
       {conversation && auth && (
         <>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight">{conversation.otherName}</h1>
-            <Link href={`/articles/${conversation.articleId}`} className="text-sm underline">
+          <div className="border-b-2 border-line pb-4">
+            <h1 className="title">{conversation.otherName}</h1>
+            <Link href={`/articles/${conversation.articleId}`} className="link text-sm">
               {conversation.articleTitle}
             </Link>
           </div>
           {conversation.messages.length === 0 && (
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">Posez votre question sur cet article.</p>
+            <p className="text-sm text-muted">Posez votre question sur cet article.</p>
           )}
           <ul aria-label="Messages" aria-live="polite" className="flex flex-col gap-4">
             {conversation.messages.map((message: ChatMessage) => (
@@ -127,7 +127,7 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
             ))}
           </ul>
           <form onSubmit={handleSubmit} aria-label="Écrire un message" className="flex flex-col gap-2">
-            <label className="flex flex-col gap-1 text-sm">
+            <label className="label">
               Votre message{" "}
               <textarea
                 required
@@ -136,22 +136,22 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               />
             </label>
             {sendError && (
-              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              <p role="alert" className="alert">
                 {sendError}
               </p>
             )}
             <button
               type="submit"
               disabled={sending || draft.trim() === ""}
-              className="w-fit rounded-full bg-foreground px-5 py-2 text-background disabled:opacity-50"
+              className="btn"
             >
               {sending ? "Envoi…" : "Envoyer"}
             </button>
-            <p className="text-xs text-zinc-600 dark:text-zinc-400">
+            <p className="text-xs text-muted">
               Pour votre sécurité, payez toujours sur le site : les emails et numéros de téléphone sont masqués.
             </p>
           </form>

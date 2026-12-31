@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using Catalog.Api.Domain;
 using Microsoft.Extensions.Options;
 using Stripe;
 using Stripe.Checkout;
@@ -43,6 +45,8 @@ public sealed class StripePaymentGateway : IPaymentGateway
     private readonly BalanceService _balanceService;
     private readonly BalanceSettingsService _balanceSettingsService;
     private readonly PayoutService _payoutService;
+    private readonly TransferService _transferService;
+    private readonly PaymentIntentService _paymentIntentService;
 
     public StripePaymentGateway(IOptions<StripeOptions> options, IConfiguration config)
     {
@@ -54,6 +58,8 @@ public sealed class StripePaymentGateway : IPaymentGateway
         _balanceService = new BalanceService(client);
         _balanceSettingsService = new BalanceSettingsService(client);
         _payoutService = new PayoutService(client);
+        _transferService = new TransferService(client);
+        _paymentIntentService = new PaymentIntentService(client);
     }
 
     /// <summary>Seam de test : substitue les services Stripe (voir StripePaymentGatewayTests).</summary>
@@ -63,7 +69,9 @@ public sealed class StripePaymentGateway : IPaymentGateway
         AccountService accountService,
         BalanceService balanceService,
         BalanceSettingsService balanceSettingsService,
-        PayoutService payoutService)
+        PayoutService payoutService,
+        TransferService transferService,
+        PaymentIntentService paymentIntentService)
     {
         _options = options.Value;
         _siteUrl = "https://collector.test";
@@ -72,6 +80,8 @@ public sealed class StripePaymentGateway : IPaymentGateway
         _balanceService = balanceService;
         _balanceSettingsService = balanceSettingsService;
         _payoutService = payoutService;
+        _transferService = transferService;
+        _paymentIntentService = paymentIntentService;
     }
 
     public string PublishableKey => string.IsNullOrWhiteSpace(_options.PublishableKey)
@@ -98,15 +108,20 @@ public sealed class StripePaymentGateway : IPaymentGateway
             Metadata = new Dictionary<string, string> { ["order_id"] = request.OrderId.ToString() },
             ReturnUrl = request.ReturnUrl,
             ExpiresAt = DateTime.UtcNow.Add(SessionLifetime),
-            // Destination charge : Stripe transfère (total - commission) au vendeur et conserve la
-            // commission sur le compte de la plateforme. Montant exact = Order.CommissionAmount. Le
-            // tableau de bord de Collector affiche ainsi, par vente, le total, la commission et le reversement.
+            // Tout reste chez Collector jusqu'à la réception. Le groupe relie le paiement et le versement au
+            // vendeur dans le tableau de bord de Collector, les métadonnées y donnent le partage.
             PaymentIntentData = new SessionPaymentIntentDataOptions
             {
                 Description = $"{request.ArticleTitle} (commande {request.OrderId})",
-                ApplicationFeeAmount = ToCents(request.CommissionAmount),
-                TransferData = new SessionPaymentIntentDataTransferDataOptions { Destination = request.SellerAccountId },
-                Metadata = new Dictionary<string, string> { ["order_id"] = request.OrderId.ToString() },
+                TransferGroup = request.OrderId.ToString(),
+                Metadata = new Dictionary<string, string>
+                {
+                    ["order_id"] = request.OrderId.ToString(),
+                    ["montant_total"] = Euros(request.ItemPrice + request.ShippingCost),
+                    ["frais_de_port"] = Euros(request.ShippingCost),
+                    ["commission"] = Euros(request.CommissionAmount),
+                    ["part_vendeur"] = Euros(request.SellerAmount),
+                },
             },
         };
 
@@ -139,6 +154,92 @@ public sealed class StripePaymentGateway : IPaymentGateway
             };
         }
     }
+
+    public async Task<string> TransferToSellerAsync(SellerTransferRequest request, CancellationToken cancellationToken)
+    {
+        string group = request.OrderId.ToString();
+        StripeList<Transfer> existing = await CallAsync(
+            () => _transferService.ListAsync(new TransferListOptions { TransferGroup = group, Limit = 1 }, cancellationToken: cancellationToken), cancellationToken);
+        if (existing.Data.Count > 0) return existing.Data[0].Id;
+
+        PaymentIntent payment = (await GetSessionWithFeesAsync(request.CheckoutSessionId, cancellationToken)).PaymentIntent;
+
+        // Session ouverte par l'ancienne version pendant un déploiement : le vendeur a été payé avec l'achat.
+        if (payment.TransferData is not null) return Order.TransferredAtPayment;
+        if (payment.LatestCharge is { AmountRefunded: > 0 } or { Disputed: true })
+        {
+            throw new PaymentProviderException(new InvalidOperationException("Paiement remboursé ou contesté : le vendeur n'est pas payé."), refused: true);
+        }
+
+        TransferCreateOptions options = new()
+        {
+            Amount = ToCents(request.Amount),
+            Currency = Currency,
+            Destination = request.SellerAccountId,
+            Description = $"{request.ArticleTitle} (commande {request.OrderId})",
+            TransferGroup = group,
+            Metadata = new Dictionary<string, string> { ["order_id"] = group },
+        };
+        Transfer transfer;
+        try
+        {
+            // Pris sur le solde disponible de Collector : le vendeur peut virer cet argent tout de suite.
+            transfer = await CreateTransferAsync(options, $"transfer-{group}", cancellationToken);
+        }
+        catch (PaymentProviderException ex) when (ex.InnerException is StripeException { StripeError.Code: "balance_insufficient" })
+        {
+            // L'argent de l'acheteur n'est pas encore disponible chez Stripe : rattacher le versement à son
+            // paiement. Le vendeur le voit en attente, puis disponible en même temps que lui.
+            options.SourceTransaction = payment.LatestChargeId;
+            options.TransferGroup = null; // celui du paiement, identique
+            transfer = await CreateTransferAsync(options, $"transfer-{group}-source", cancellationToken);
+        }
+
+        await RecordCollectorShareAsync(payment, request, cancellationToken);
+        return transfer.Id;
+    }
+
+    public async Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        Session session = await GetSessionWithFeesAsync(sessionId, cancellationToken);
+        return session.PaymentIntent?.LatestCharge?.BalanceTransaction is { } transaction ? ToEuros(transaction.Fee) : null;
+    }
+
+    private Task<Session> GetSessionWithFeesAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        SessionGetOptions withFees = new() { Expand = ["payment_intent.latest_charge.balance_transaction"] };
+        return CallAsync(() => _sessionService.GetAsync(sessionId, withFees, cancellationToken: cancellationToken), cancellationToken);
+    }
+
+    /// <summary>Complète le détail du paiement dans le tableau de bord : frais Stripe et ce qui reste vraiment à Collector.</summary>
+    private async Task RecordCollectorShareAsync(PaymentIntent payment, SellerTransferRequest request, CancellationToken cancellationToken)
+    {
+        if (payment.LatestCharge?.BalanceTransaction is not { } transaction) return;
+
+        decimal stripeFee = ToEuros(transaction.Fee);
+        PaymentIntentUpdateOptions options = new()
+        {
+            Metadata = new Dictionary<string, string>
+            {
+                ["frais_stripe"] = Euros(stripeFee),
+                ["reste_collector"] = Euros(request.CommissionAmount - stripeFee),
+            },
+        };
+        try
+        {
+            await CallAsync(() => _paymentIntentService.UpdateAsync(payment.Id, options, cancellationToken: cancellationToken), cancellationToken);
+        }
+        catch (PaymentProviderException)
+        {
+            // Information d'affichage seulement : le vendeur est payé, ne pas signaler d'échec.
+        }
+    }
+
+    private static string Euros(decimal amount) => $"{amount.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',')} €";
+
+    /// <summary>La clé d'idempotence évite un double versement si deux demandes arrivent en même temps.</summary>
+    private Task<Transfer> CreateTransferAsync(TransferCreateOptions options, string idempotencyKey, CancellationToken cancellationToken) =>
+        CallAsync(() => _transferService.CreateAsync(options, new RequestOptions { IdempotencyKey = idempotencyKey }, cancellationToken), cancellationToken);
 
     public async Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken)
     {
@@ -348,6 +449,12 @@ public sealed class DisabledPaymentGateway : IPaymentGateway
 
     // Sans Stripe configuré, aucune session n'a pu être ouverte : rien à fermer.
     public Task<bool> CloseCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken) => Task.FromResult(true);
+
+    public Task<string> TransferToSellerAsync(SellerTransferRequest request, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
 
     public Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();

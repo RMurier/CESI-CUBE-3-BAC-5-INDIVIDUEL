@@ -22,10 +22,14 @@ parcours d'inscription Stripe Connect Express. Révision du 2026-12-31, à la de
   pour une plateforme française (DSP2).
 - **Compte vendeur sans tableau de bord Stripe** : c'est Collector qui recueille les informations
   demandées, y compris une pièce d'identité ou un justificatif de domicile si besoin.
-- **Circuit de l'argent** : Collector encaisse, garde la commission de 5 % calculée sur article et port
-  (`Order.CommissionAmount`, figée sur la commande) et Stripe verse le reste au vendeur (*destination
-  charge* avec `application_fee_amount`). Le tableau de bord Stripe de Collector montre pour chaque
-  vente le total, la commission et le montant reversé.
+- **Circuit de l'argent** : Collector encaisse tout et garde l'argent. Le vendeur confirme l'envoi, l'acheteur
+  confirme la réception, et c'est seulement là que Collector verse au vendeur le **prix de l'article moins la
+  commission** (*separate charges and transfers*). La commission reste de 5 % sur article et port
+  (`Order.CommissionAmount`, figée sur la commande). Les **frais de port restent à Collector**, qui paie le
+  transport. Une clé d'idempotence et une recherche préalable empêchent de payer deux fois ; un versement
+  raté est réessayé à l'ouverture du portefeuille.
+- **Détail dans Stripe** : chaque paiement porte en métadonnées le total, les frais de port, la commission et la
+  part du vendeur, puis, une fois le vendeur payé, les frais Stripe et ce qui reste vraiment à Collector.
 - **Portefeuille** : les virements automatiques sont désactivés. L'argent des ventes reste sur le compte du
   vendeur jusqu'à ce qu'il demande un virement de tout le solde disponible. Les soldes affichés viennent de
   Stripe, Collector ne les recalcule pas.
@@ -59,5 +63,10 @@ parcours d'inscription Stripe Connect Express. Révision du 2026-12-31, à la de
   n'est fait : limite assumée.
 - Un vendeur suspendu ne peut plus se connecter, donc plus demander de virement : son argent attend sa
   réactivation, ou un virement lancé par Collector depuis le tableau de bord Stripe.
+- Si l'acheteur ne confirme jamais la réception, l'argent reste chez Collector : pas de confirmation automatique
+  après un délai, faute de suivi du transporteur. Limite assumée.
+- Le compte Stripe de Collector doit être en virements manuels : l'argent des ventes en cours doit y rester pour
+  pouvoir payer les vendeurs.
+- Les commandes payées avant cette règle ont été versées au vendeur dès le paiement, port compris.
 - Limites assumées : vendeurs particuliers en France, pas de
   remboursement ni de litige automatisés, pas d'outbox pour `OrderPaidEvent` (section 12.1).

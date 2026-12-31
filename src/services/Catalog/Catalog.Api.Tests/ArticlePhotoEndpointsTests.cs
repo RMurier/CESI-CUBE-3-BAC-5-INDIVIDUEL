@@ -147,6 +147,23 @@ public sealed class CatalogSchemaUpgradesTests(CatalogApiFactory factory) : ICla
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
     }
 
+    [Fact]
+    public async Task Orders_paid_before_the_reception_step_are_never_transferred_again()
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        Order order = PendingOrder(Guid.NewGuid(), DateTimeOffset.UtcNow);
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Orders] DROP COLUMN [ShippedAt], [ReceivedAt], [TransferId], [PaymentFee];");
+
+        await db.EnsureCreatedAndUpToDateAsync();
+        await db.EnsureCreatedAndUpToDateAsync();
+
+        Assert.Equal(Order.TransferredAtPayment, (await db.Orders.AsNoTracking().SingleAsync(o => o.Id == order.Id)).TransferId);
+    }
+
     private static Order PendingOrder(Guid articleId, DateTimeOffset createdAt) => new()
     {
         ArticleId = articleId, ArticleTitle = "Figurine", BuyerId = Guid.NewGuid(), SellerId = Guid.NewGuid(),

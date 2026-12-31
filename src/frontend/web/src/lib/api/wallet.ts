@@ -1,10 +1,12 @@
 import { apiConfig } from "../config";
+import type { OrderStatus } from "./orders";
 
 export interface WalletSale {
   orderId: string;
   articleTitle: string;
   amount: number;
   paidAt: string;
+  status: OrderStatus;
 }
 
 export type WalletPayoutState = "InProgress" | "Paid" | "Failed";
@@ -20,9 +22,11 @@ export interface WalletPayout {
 export interface Wallet {
   /** Montant virable maintenant vers le RIB. */
   available: number;
-  /** Ventes récentes, bientôt disponibles. */
+  /** Versé, disponible sous quelques jours. */
   pending: number;
-  /** Total net gagné depuis le début, commission déduite. */
+  /** Ventes payées, gardées jusqu'à ce que l'acheteur confirme la réception. */
+  awaitingReception: number;
+  /** Total net gagné depuis le début, hors frais de port, commission déduite. */
   totalEarned: number;
   sales: WalletSale[];
   payouts: WalletPayout[];

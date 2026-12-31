@@ -5,8 +5,8 @@ import { getPayoutStatus, savePayoutAccount, type PayoutStatus, type PayoutToken
 import { useAuth } from "@/lib/auth-context";
 import { createBankAccountToken, createDocumentToken, createIdentityToken, type DocumentKind, type SellerIdentity } from "@/lib/stripe";
 
-const FIELD_CLASS = "rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]";
-const BUTTON_CLASS = "w-fit rounded-full bg-foreground px-5 py-2 text-background disabled:opacity-50";
+const FIELD_CLASS = "field";
+const BUTTON_CLASS = "btn";
 const SAVE_ERROR = "Impossible d'enregistrer vos informations de paiement.";
 
 interface FieldProps {
@@ -19,7 +19,7 @@ interface FieldProps {
 
 function Field({ label, name, type = "text", autoComplete, placeholder }: Readonly<FieldProps>) {
   return (
-    <label className="flex flex-col gap-1 text-sm">
+    <label className="label">
       {label}{" "}
       <input required name={name} type={type} autoComplete={autoComplete} placeholder={placeholder} className={FIELD_CLASS} />
     </label>
@@ -103,16 +103,16 @@ export function PayoutSetup() {
   const submitLabel: string = pending ? "Enregistrement…" : "Enregistrer";
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-      <h2 className="text-lg font-semibold">Recevoir l&apos;argent de mes ventes</h2>
+    <section className="flex flex-col gap-3 panel">
+      <h2 className="subtitle">Recevoir l&apos;argent de mes ventes</h2>
 
       {status?.state === "Ready" && (
         <>
-          <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+          <p role="status" className="success">
             Votre RIB est enregistré : vos ventes, moins 5 % de commission Collector, arrivent dans votre portefeuille.
           </p>
           {!changingBankAccount && (
-            <button type="button" onClick={() => setChangingBankAccount(true)} className="w-fit text-sm underline">
+            <button type="button" onClick={() => setChangingBankAccount(true)} className="link w-fit text-sm">
               Changer de RIB
             </button>
           )}
@@ -120,7 +120,7 @@ export function PayoutSetup() {
       )}
 
       {status?.state === "Verifying" && (
-        <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p role="status" className="text-sm text-muted">
           Vos informations sont en cours de vérification. Vos articles pourront être achetés dès qu&apos;elle sera terminée :
           rechargez cette page dans quelques minutes.
         </p>
@@ -128,7 +128,7 @@ export function PayoutSetup() {
 
       {(status?.state === "None" || status?.state === "Incomplete") && (
         <>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted">
             {status.state === "None"
               ? "Collector encaisse vos ventes, garde 5 % de commission et met le reste dans votre portefeuille. Indiquez qui vous êtes et vers quel compte le virer."
               : "Il manque une information ou l'une d'elles a été refusée. Vérifiez-les et enregistrez à nouveau."}
@@ -146,7 +146,7 @@ export function PayoutSetup() {
               <input required type="checkbox" name="terms" className="mt-1" />
               <span>
                 J&apos;accepte les{" "}
-                <a href="https://stripe.com/fr/legal/connect-account" target="_blank" rel="noreferrer" className="underline">
+                <a href="https://stripe.com/fr/legal/connect-account" target="_blank" rel="noreferrer" className="link">
                   conditions du prestataire de paiement
                 </a>
                 .
@@ -171,18 +171,18 @@ export function PayoutSetup() {
 
       {(status?.state === "DocumentRequired" || status?.state === "AddressProofRequired") && (
         <form onSubmit={submitWith(documentTokens(needsIdentity ? "identity" : "address"))} aria-label="Mon justificatif" className="flex max-w-md flex-col gap-3">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted">
             {needsIdentity
               ? "Une pièce d'identité est nécessaire pour vous verser l'argent de vos ventes."
               : "Un justificatif de domicile récent est nécessaire pour vous verser l'argent de vos ventes."}{" "}
             Formats : JPG, PNG ou PDF, 10 Mo maximum.
           </p>
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="label">
             {needsIdentity ? "Pièce d'identité (recto)" : "Justificatif de domicile"}{" "}
             <input required type="file" name="front" accept=".jpg,.jpeg,.png,.pdf" className={FIELD_CLASS} />
           </label>
           {needsIdentity && (
-            <label className="flex flex-col gap-1 text-sm">
+            <label className="label">
               Verso (inutile pour un passeport){" "}
               <input type="file" name="back" accept=".jpg,.jpeg,.png,.pdf" className={FIELD_CLASS} />
             </label>
@@ -194,12 +194,12 @@ export function PayoutSetup() {
       )}
 
       {status && status.state !== "Verifying" && (
-        <p className="text-xs text-zinc-600 dark:text-zinc-400">
+        <p className="text-xs text-muted">
           Ces informations partent chiffrées vers notre prestataire de paiement. Collector ne conserve ni votre IBAN ni vos papiers.
         </p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}

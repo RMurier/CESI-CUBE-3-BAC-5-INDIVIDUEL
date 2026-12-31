@@ -42,12 +42,12 @@ const STATUS_LABELS: Record<AdminArticleStatus, string> = {
 };
 
 const buttonClass: string =
-  "rounded-full border border-black/[.08] px-3 py-1 text-xs transition-colors hover:bg-black/[.04] disabled:opacity-50 dark:border-white/[.145] dark:hover:bg-[#1a1a1a]";
+  "btn-quiet btn-small";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section className="flex flex-col gap-4 panel">
+      <h2 className="subtitle">{title}</h2>
       {children}
     </section>
   );
@@ -90,10 +90,10 @@ export default function AdminPage() {
     }
   }, []);
 
-  if (loading || !auth) return <p className="text-sm text-zinc-500">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
   if (!isAdmin) {
     return (
-      <div role="alert" className="text-sm text-red-600 dark:text-red-400">
+      <div role="alert" className="alert">
         Accès réservé aux administrateurs.
       </div>
     );
@@ -101,7 +101,7 @@ export default function AdminPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Back-office</h1>
+      <h1 className="title">Back-office</h1>
 
       <div role="tablist" aria-label="Sections du back-office" className="flex flex-wrap gap-2">
         {(demoEnabled ? [...TABS, DEMO_TAB] : TABS).map((t) => (
@@ -112,9 +112,7 @@ export default function AdminPage() {
             aria-selected={tab === t.id}
             aria-controls={`panel-${t.id}`}
             onClick={() => setTab(t.id)}
-            className={`rounded-full px-4 py-1.5 text-sm ${
-              tab === t.id ? "bg-foreground text-background" : "border border-black/[.08] dark:border-white/[.145]"
-            }`}
+            className="chip"
           >
             {t.label}
           </button>
@@ -122,7 +120,7 @@ export default function AdminPage() {
       </div>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}
@@ -188,21 +186,21 @@ function CategoriesPanel({ run }: { run: Run }) {
   return (
     <Section title="Catégories">
       <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="label">
           Nouvelle catégorie
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
             maxLength={64}
-            className="rounded-lg border border-black/[.08] px-3 py-1.5 dark:border-white/[.145] dark:bg-transparent"
+            className="field"
           />
         </label>
         <button type="submit" className={buttonClass}>
           Créer
         </button>
       </form>
-      <ul className="flex flex-col divide-y divide-black/[.08] dark:divide-white/[.145]">
+      <ul className="flex flex-col divide-y divide-line">
         {categories.map((c) => (
           <li key={c.id} className="flex items-center justify-between py-2 text-sm">
             <span>{c.name}</span>
@@ -250,7 +248,7 @@ function ArticlesPanel({ run }: { run: Run }) {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as AdminArticleStatus | "")}
-          className="rounded-lg border border-black/[.08] px-3 py-1.5 dark:border-white/[.145] dark:bg-transparent"
+          className="field"
         >
           <option value="">Tous</option>
           {(Object.keys(STATUS_LABELS) as AdminArticleStatus[]).map((s) => (
@@ -260,9 +258,10 @@ function ArticlesPanel({ run }: { run: Run }) {
           ))}
         </select>
       </label>
-      <table className="w-full text-left text-sm">
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-xl text-left text-sm">
         <thead>
-          <tr className="text-zinc-500">
+          <tr className="text-muted">
             <th scope="col" className="py-2">Article</th>
             <th scope="col">Boutique</th>
             <th scope="col">Prix</th>
@@ -272,7 +271,7 @@ function ArticlesPanel({ run }: { run: Run }) {
         </thead>
         <tbody>
           {articles.map((a) => (
-            <tr key={a.id} className="border-t border-black/[.08] dark:border-white/[.145]">
+            <tr key={a.id} className="border-t border-line">
               <td className="py-2">{a.title}</td>
               <td>{a.shopName}</td>
               <td>{a.price.toFixed(2)} €</td>
@@ -298,6 +297,7 @@ function ArticlesPanel({ run }: { run: Run }) {
           ))}
         </tbody>
       </table>
+      </div>
     </Section>
   );
 }
@@ -324,14 +324,15 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
 
   return (
     <Section title="Utilisateurs">
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted">
         Suspendre un compte bloque sa connexion et retire définitivement ses articles en vente : une réactivation ne
         les remet pas en ligne, le vendeur doit les republier (nouvelle modération). La personne est
         déconnectée du site en moins d&apos;une minute. Les comptes admin ne peuvent pas être suspendus.
       </p>
-      <table className="w-full text-left text-sm">
+      <div className="overflow-x-auto">
+      <table className="w-full min-w-xl text-left text-sm">
         <thead>
-          <tr className="text-zinc-500">
+          <tr className="text-muted">
             <th scope="col" className="py-2">Utilisateur</th>
             <th scope="col">Rôles</th>
             <th scope="col">État</th>
@@ -340,10 +341,10 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
         </thead>
         <tbody>
           {users.map((u) => (
-            <tr key={u.id} className="border-t border-black/[.08] dark:border-white/[.145]">
+            <tr key={u.id} className="border-t border-line">
               <td className="py-2">
                 {u.displayName}
-                <span className="block text-xs text-zinc-500">{u.email}</span>
+                <span className="block text-xs text-muted">{u.email}</span>
               </td>
               <td>{u.roles.join(", ")}</td>
               <td>{u.isSuspended ? "Suspendu" : "Actif"}</td>
@@ -363,6 +364,7 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
           ))}
         </tbody>
       </table>
+      </div>
     </Section>
   );
 }
@@ -378,12 +380,12 @@ function ChatPanel({ run }: { run: Run }) {
 
   return (
     <Section title="Modération du chat">
-      <ul className="flex flex-col divide-y divide-black/[.08] dark:divide-white/[.145]">
+      <ul className="flex flex-col divide-y divide-line">
         {messages.map((m) => (
           <li key={m.id} className="flex items-start justify-between gap-4 py-2 text-sm">
             <div>
-              <p className={m.deletedAt ? "text-zinc-400 line-through" : undefined}>{m.content}</p>
-              <p className="text-xs text-zinc-500">
+              <p className={m.deletedAt ? "text-muted line-through" : undefined}>{m.content}</p>
+              <p className="text-xs text-muted">
                 {m.conversationId}, le {new Date(m.sentAt).toLocaleString("fr-FR")}
               </p>
             </div>

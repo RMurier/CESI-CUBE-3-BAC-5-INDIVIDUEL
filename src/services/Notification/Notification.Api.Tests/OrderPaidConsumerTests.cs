@@ -25,11 +25,29 @@ public sealed class OrderPaidConsumerTests(NotificationApiFactory factory) : ICl
         var consumer = new OrderPaidConsumer(
             Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<OrderPaidConsumer>.Instance);
         var paid = new OrderPaidEvent(
-            Guid.NewGuid(), Guid.NewGuid(), "Poster dédicacé", buyerId, sellerId, 110m, 5.50m, DateTimeOffset.UtcNow);
+            Guid.NewGuid(), Guid.NewGuid(), "Poster dédicacé", buyerId, sellerId, 110m, 5.50m, DateTimeOffset.UtcNow, 100m, 10m, 94.50m);
 
         await ConsumerTestHelper.HandleAsync(consumer, paid, scope.ServiceProvider);
 
         Assert.Contains("Paiement confirmé", (await db.Notifications.SingleAsync(n => n.UserId == buyerId)).Message);
-        Assert.Contains("vendu", (await db.Notifications.SingleAsync(n => n.UserId == sellerId)).Message);
+        Assert.Contains("vous recevrez 94,50 €", (await db.Notifications.SingleAsync(n => n.UserId == sellerId)).Message);
+    }
+
+    [Fact]
+    public async Task Shipping_notifies_the_buyer_and_reception_notifies_the_seller()
+    {
+        Guid buyerId = Guid.NewGuid();
+        Guid sellerId = Guid.NewGuid();
+        using IServiceScope scope = factory.Services.CreateScope();
+        NotificationDbContext db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
+        IServiceScopeFactory scopes = factory.Services.GetRequiredService<IServiceScopeFactory>();
+        OrderShippedConsumer shipped = new(Options.Create(new RabbitMqOptions()), scopes, NullLogger<OrderShippedConsumer>.Instance);
+        OrderReceivedConsumer received = new(Options.Create(new RabbitMqOptions()), scopes, NullLogger<OrderReceivedConsumer>.Instance);
+
+        await ConsumerTestHelper.HandleAsync(shipped, new OrderShippedEvent(Guid.NewGuid(), "Poster", buyerId, DateTimeOffset.UtcNow), scope.ServiceProvider);
+        await ConsumerTestHelper.HandleAsync(received, new OrderReceivedEvent(Guid.NewGuid(), "Poster", sellerId, 94.50m, DateTimeOffset.UtcNow), scope.ServiceProvider);
+
+        Assert.Contains("est parti", (await db.Notifications.SingleAsync(n => n.UserId == buyerId)).Message);
+        Assert.Contains("94,50 €", (await db.Notifications.SingleAsync(n => n.UserId == sellerId)).Message);
     }
 }

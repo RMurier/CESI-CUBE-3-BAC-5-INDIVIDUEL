@@ -229,6 +229,14 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
     }
 
     [Fact]
+    public async Task Commission_rate_is_the_one_applied_to_orders()
+    {
+        Dictionary<string, decimal>? body = await factory.CreateClient().GetFromJsonAsync<Dictionary<string, decimal>>("/commission-rate");
+
+        Assert.Equal(Order.CommissionRate, body!["rate"]);
+    }
+
+    [Fact]
     public async Task Parcel_sizes_are_public()
     {
         List<ParcelSize>? sizes = await factory.CreateClient().GetFromJsonAsync<List<ParcelSize>>("/parcel-sizes");

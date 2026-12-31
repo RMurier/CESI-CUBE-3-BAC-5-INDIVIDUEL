@@ -3,7 +3,7 @@ import OrdersPage from "../commandes/page";
 import { OrderDetailClient } from "../commandes/[id]/OrderDetailClient";
 import { BuyButton } from "@/components/BuyButton";
 import { useAuth } from "@/lib/auth-context";
-import { createOrder, getOrder, listMyOrders, type Order } from "@/lib/api/orders";
+import { confirmReception, confirmShipping, createOrder, getOrder, listMyOrders, listMySales, type Order } from "@/lib/api/orders";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -15,6 +15,9 @@ jest.mock("@/lib/api/orders", () => ({
   ...jest.requireActual("@/lib/api/orders"),
   getOrder: jest.fn(),
   listMyOrders: jest.fn(),
+  listMySales: jest.fn(),
+  confirmShipping: jest.fn(),
+  confirmReception: jest.fn(),
   createOrder: jest.fn(),
 }));
 
@@ -29,6 +32,10 @@ const order: Order = {
   status: "Paid",
   createdAt: "2026-01-01T10:00:00Z",
   paidAt: "2026-01-01T10:05:00Z",
+  sellerId: "u2",
+  sellerAmount: 94.5,
+  shippedAt: null,
+  receivedAt: null,
 };
 const signedIn = { auth: { token: "t", userId: "u1" }, loading: false, getToken: async () => "t" };
 
@@ -36,9 +43,10 @@ describe("commandes", () => {
   it("la liste affiche les commandes de l'acheteur", async () => {
     (useAuth as jest.Mock).mockReturnValue(signedIn);
     (listMyOrders as jest.Mock).mockResolvedValue([order]);
+    (listMySales as jest.Mock).mockResolvedValue([{ ...order, id: "o2", articleTitle: "Game Boy", status: "Shipped" }]);
     render(<OrdersPage />);
-    expect(await screen.findByText("Poster dédicacé")).toBeInTheDocument();
-    expect(screen.getByText(/Payée/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Poster dédicacé.*110,00.*Payée/ })).toHaveAttribute("href", "/commandes/o1");
+    expect(screen.getByRole("link", { name: /Game Boy.*94,50.*Colis envoyé/ })).toHaveAttribute("href", "/commandes/o2");
   });
 
   it("demande de se connecter sans session", () => {
@@ -61,6 +69,43 @@ describe("commandes", () => {
     fireEvent.click(await screen.findByRole("button", { name: "payer-ici" }));
     expect(screen.getByRole("status")).toHaveTextContent("confirmation du paiement en cours");
     expect(screen.queryByRole("button", { name: "payer-ici" })).not.toBeInTheDocument();
+  });
+});
+
+describe("envoi et réception", () => {
+  beforeEach(() => {
+    (useAuth as jest.Mock).mockReturnValue(signedIn);
+    jest.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  it("le vendeur confirme l'envoi et voit ce qu'il recevra, sans les frais de port", async () => {
+    (getOrder as jest.Mock).mockResolvedValue({ ...order, sellerId: "u1" });
+    (confirmShipping as jest.Mock).mockResolvedValue({ ...order, sellerId: "u1", status: "Shipped" });
+    render(<OrderDetailClient id="o1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "J'ai envoyé le colis" }));
+    expect(await screen.findByText(/En attente de la réception/)).toBeInTheDocument();
+    expect(screen.getByText("94,50 €")).toBeInTheDocument();
+    expect(screen.queryByText("Frais de port")).not.toBeInTheDocument();
+  });
+
+  it("l'acheteur confirme la réception", async () => {
+    (getOrder as jest.Mock).mockResolvedValue({ ...order, status: "Shipped" });
+    (confirmReception as jest.Mock).mockResolvedValue({ ...order, status: "Received" });
+    render(<OrderDetailClient id="o1" />);
+    fireEvent.click(await screen.findByRole("button", { name: "J'ai reçu le colis" }));
+    expect(await screen.findByText(/Commande terminée/)).toBeInTheDocument();
+  });
+
+  it("ne confirme rien sans accord, et affiche un échec", async () => {
+    (getOrder as jest.Mock).mockResolvedValue({ ...order, status: "Shipped" });
+    (confirmReception as jest.Mock).mockReset().mockRejectedValue(new Error("Coupure"));
+    (window.confirm as jest.Mock).mockReturnValueOnce(false);
+    render(<OrderDetailClient id="o1" />);
+    const button: HTMLElement = await screen.findByRole("button", { name: "J'ai reçu le colis" });
+    fireEvent.click(button);
+    expect(confirmReception).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Coupure");
   });
 });
 

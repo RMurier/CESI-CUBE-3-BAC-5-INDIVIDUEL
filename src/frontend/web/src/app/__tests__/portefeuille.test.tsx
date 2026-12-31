@@ -13,8 +13,9 @@ jest.mock("@/lib/api/wallet", () => ({ getWallet: jest.fn(), requestPayout: jest
 const wallet: Wallet = {
   available: 95,
   pending: 12.5,
+  awaitingReception: 47,
   totalEarned: 300,
-  sales: [{ orderId: "o1", articleTitle: "Game Boy", amount: 95, paidAt: "2026-12-30T10:00:00Z" }],
+  sales: [{ orderId: "o1", articleTitle: "Game Boy", amount: 95, paidAt: "2026-12-30T10:00:00Z", status: "Paid" }],
   payouts: [
     { id: "p1", amount: 40, state: "InProgress", createdAt: "2026-12-31T10:00:00Z", expectedAt: "2027-01-02T10:00:00Z" },
     { id: "p2", amount: 30, state: "Failed", createdAt: "2026-12-20T10:00:00Z", expectedAt: "2026-12-22T10:00:00Z" },
@@ -38,6 +39,8 @@ describe("portefeuille", () => {
     const { container }: RenderResult = render(<WalletPage />);
     expect(await screen.findByText("95,00 €")).toBeInTheDocument();
     expect(screen.getByText("12,50 €")).toBeInTheDocument();
+    expect(screen.getByText("47,00 €")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Vente : Game Boy" })).toHaveAttribute("href", "/commandes/o1");
     expect(screen.getByText("300,00 €")).toBeInTheDocument();
     const rows: string[] = screen.getAllByRole("listitem").map((row: HTMLElement) => row.textContent ?? "");
     expect(rows[0]).toMatch(/Virement en cours.*Arrivée prévue.*-40,00/);

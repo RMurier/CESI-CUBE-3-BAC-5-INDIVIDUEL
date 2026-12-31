@@ -41,7 +41,7 @@ export default function AccountPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSeller]);
 
-  if (loading || !auth) return <p className="text-sm text-zinc-500">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
 
   async function handleBecomeSeller() {
     setBecomeError(null);
@@ -72,25 +72,25 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Mon espace</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <h1 className="title">Mon espace</h1>
+        <p className="mt-2 text-sm text-muted">
           {auth.displayName} ({auth.email}), rôles : {auth.roles.join(", ")}
         </p>
       </div>
 
       {!isSeller && (
-        <section className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-          <h2 className="text-lg font-semibold">Devenir vendeur</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <section className="flex flex-col gap-3 panel">
+          <h2 className="subtitle">Devenir vendeur</h2>
+          <p className="text-sm text-muted">
             Créez des boutiques virtuelles et publiez des articles après inscription vendeur.
           </p>
-          {becomeError && <p className="text-sm text-red-600 dark:text-red-400">{becomeError}</p>}
+          {becomeError && <p className="alert">{becomeError}</p>}
           <button
             onClick={handleBecomeSeller}
             disabled={becoming}
-            className="w-fit rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+            className="btn"
           >
             {becoming ? "En cours…" : "Devenir vendeur"}
           </button>
@@ -99,40 +99,40 @@ export default function AccountPage() {
 
       {isSeller && (
         <section className="flex flex-col gap-6">
-          <div className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-            <h2 className="text-lg font-semibold">Mon argent</h2>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <div className="flex flex-col gap-3 panel">
+            <h2 className="subtitle">Mon argent</h2>
+            <p className="text-sm text-muted">
               Enregistrez votre RIB pour pouvoir vendre, suivez vos gains et virez-les sur votre compte.
             </p>
-            <Link href="/portefeuille" className="w-fit rounded-full bg-foreground px-5 py-2 text-background">
+            <Link href="/portefeuille" className="btn">
               Ouvrir mon portefeuille
             </Link>
           </div>
-          <div className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-            <h2 className="text-lg font-semibold">Créer une boutique</h2>
+          <div className="flex flex-col gap-3 panel">
+            <h2 className="subtitle">Créer une boutique</h2>
             <form onSubmit={handleCreateShop} className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1 text-sm">
+              <label className="label">
                 Nom{" "}
                 <input
                   required
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                  className="field"
                 />
               </label>
-              <label className="flex flex-col gap-1 text-sm">
+              <label className="label">
                 Description (optionnelle){" "}
                 <textarea
                   value={shopDescription}
                   onChange={(e) => setShopDescription(e.target.value)}
-                  className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                  className="field"
                 />
               </label>
-              {shopError && <p className="text-sm text-red-600 dark:text-red-400">{shopError}</p>}
+              {shopError && <p className="alert">{shopError}</p>}
               <button
                 type="submit"
                 disabled={creatingShop}
-                className="w-fit rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+                className="btn"
               >
                 {creatingShop ? "Création…" : "Créer la boutique"}
               </button>
@@ -140,15 +140,15 @@ export default function AccountPage() {
           </div>
 
           <div className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Mes boutiques</h2>
+            <h2 className="subtitle">Mes boutiques</h2>
             {shopsError && (
-              <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+              <p role="alert" className="alert">
                 {shopsError}
               </p>
             )}
-            {!shops && !shopsError && <p className="text-sm text-zinc-500">Chargement…</p>}
+            {!shops && !shopsError && <p className="text-sm text-muted">Chargement…</p>}
             {shops?.length === 0 && (
-              <p className="text-sm text-zinc-500">Aucune boutique créée pour l&apos;instant.</p>
+              <p className="text-sm text-muted">Aucune boutique créée pour l&apos;instant.</p>
             )}
             {shops && shops.length > 0 && (
               <ul className="flex flex-col gap-2">
@@ -156,10 +156,10 @@ export default function AccountPage() {
                   <li key={shop.id}>
                     <Link
                       href={`/boutiques/${shop.id}`}
-                      className="rounded-lg border border-black/[.08] px-4 py-3 block hover:border-black/[.2] dark:border-white/[.145] dark:hover:border-white/[.3]"
+                      className="row block font-semibold"
                     >
                       {shop.name}{" "}
-                      <span className="text-sm text-zinc-600 dark:text-zinc-400">
+                      <span className="text-sm text-muted">
                         ({shop.articleCount} {shop.articleCount > 1 ? "articles" : "article"})
                       </span>
                     </Link>

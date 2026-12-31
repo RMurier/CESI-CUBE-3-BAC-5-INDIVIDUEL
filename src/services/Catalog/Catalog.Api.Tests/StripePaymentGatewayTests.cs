@@ -1,4 +1,5 @@
 using System.Net;
+using Catalog.Api.Domain;
 using Catalog.Api.Payments;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -22,6 +23,8 @@ public sealed class StripePaymentGatewayTests
     private readonly Mock<BalanceService> _balanceService = new();
     private readonly Mock<BalanceSettingsService> _balanceSettingsService = new();
     private readonly Mock<PayoutService> _payoutService = new();
+    private readonly Mock<TransferService> _transferService = new();
+    private readonly Mock<PaymentIntentService> _paymentIntentService = new();
     private readonly StripePaymentGateway _gateway;
 
     public StripePaymentGatewayTests()
@@ -32,14 +35,16 @@ public sealed class StripePaymentGatewayTests
             _accountService.Object,
             _balanceService.Object,
             _balanceSettingsService.Object,
-            _payoutService.Object);
+            _payoutService.Object,
+            _transferService.Object,
+            _paymentIntentService.Object);
     }
 
     private static CheckoutRequest SampleRequest(decimal itemPrice = 100m, decimal shippingCost = 0m, decimal commission = 5m) =>
-        new(Guid.NewGuid(), "Vélo vintage", itemPrice, shippingCost, "acct_seller_1", commission, "buyer@test.fr", "https://shop/commandes/1");
+        new(Guid.NewGuid(), "Vélo vintage", itemPrice, shippingCost, commission, itemPrice - commission, "buyer@test.fr", "https://shop/commandes/1");
 
     [Fact]
-    public async Task CreateCheckoutSessionAsync_sends_the_commission_as_an_application_fee_in_cents()
+    public async Task CreateCheckoutSessionAsync_keeps_all_the_money_and_records_how_it_will_be_shared()
     {
         SessionCreateOptions? captured = null;
         _sessionService
@@ -52,8 +57,12 @@ public sealed class StripePaymentGatewayTests
 
         Assert.Equal("cs_test_1", sessionId);
         Assert.NotNull(captured);
-        Assert.Equal(122, captured!.PaymentIntentData!.ApplicationFeeAmount);
-        Assert.Equal("acct_seller_1", captured.PaymentIntentData.TransferData!.Destination);
+        Assert.Null(captured!.PaymentIntentData!.TransferData);
+        Assert.Equal(request.OrderId.ToString(), captured.PaymentIntentData.TransferGroup);
+        Assert.Equal(
+            ("24,49 €", "4,50 €", "1,22 €", "18,77 €"),
+            (captured.PaymentIntentData.Metadata["montant_total"], captured.PaymentIntentData.Metadata["frais_de_port"],
+                captured.PaymentIntentData.Metadata["commission"], captured.PaymentIntentData.Metadata["part_vendeur"]));
         Assert.Equal(request.OrderId.ToString(), captured.ClientReferenceId);
         Assert.Contains(request.ArticleTitle, captured.PaymentIntentData.Description);
         Assert.Contains(request.OrderId.ToString(), captured.PaymentIntentData.Description);
@@ -90,6 +99,107 @@ public sealed class StripePaymentGatewayTests
             .ReturnsAsync(new Session { Id = "cs_test_3" });
 
         await _gateway.CreateCheckoutSessionAsync(SampleRequest(shippingCost: 0m), default);
+    }
+
+    private readonly SellerTransferRequest _transfer = new(Guid.NewGuid(), "Vélo vintage", "acct_seller_1", 18.77m, 1.22m, "cs_1");
+
+    private void SetupExistingTransfers(params Transfer[] transfers) =>
+        _transferService
+            .Setup(s => s.ListAsync(It.Is<TransferListOptions>(o => o.TransferGroup == _transfer.OrderId.ToString()), null, default))
+            .ReturnsAsync(new StripeList<Transfer> { Data = [.. transfers] });
+
+    private void SetupPayment(PaymentIntent? payment = null) =>
+        _sessionService
+            .Setup(s => s.GetAsync("cs_1", It.Is<SessionGetOptions>(o => o.Expand.Contains("payment_intent.latest_charge.balance_transaction")), null, default))
+            .ReturnsAsync(new Session
+            {
+                PaymentIntent = payment ?? new PaymentIntent
+                {
+                    Id = "pi_1",
+                    LatestCharge = new Charge { Id = "ch_1", BalanceTransaction = new BalanceTransaction { Fee = 60 } },
+                },
+            });
+
+    [Fact]
+    public async Task TransferToSellerAsync_pays_the_seller_from_the_available_balance()
+    {
+        SetupExistingTransfers();
+        SetupPayment();
+        _transferService
+            .Setup(s => s.CreateAsync(
+                It.Is<TransferCreateOptions>(o => o.Amount == 1877 && o.Destination == "acct_seller_1" && o.SourceTransaction == null),
+                It.Is<RequestOptions>(o => o.IdempotencyKey == $"transfer-{_transfer.OrderId}"),
+                default))
+            .ReturnsAsync(new Transfer { Id = "tr_1" });
+
+        Assert.Equal("tr_1", await _gateway.TransferToSellerAsync(_transfer, default));
+        // 1,22 de commission moins 0,60 de frais Stripe.
+        _paymentIntentService.Verify(s => s.UpdateAsync(
+            "pi_1",
+            It.Is<PaymentIntentUpdateOptions>(o => o.Metadata["frais_stripe"] == "0,60 €" && o.Metadata["reste_collector"] == "0,62 €"),
+            null, default));
+    }
+
+    [Fact]
+    public async Task TransferToSellerAsync_waits_for_the_buyers_payment_when_the_balance_is_too_low()
+    {
+        SetupExistingTransfers();
+        SetupPayment();
+        _transferService
+            .Setup(s => s.CreateAsync(It.Is<TransferCreateOptions>(o => o.SourceTransaction == null), It.IsAny<RequestOptions>(), default))
+            .ThrowsAsync(new StripeException(HttpStatusCode.BadRequest, new StripeError { Code = "balance_insufficient" }, "solde insuffisant"));
+        _transferService
+            .Setup(s => s.CreateAsync(
+                It.Is<TransferCreateOptions>(o => o.Amount == 1877 && o.SourceTransaction == "ch_1"),
+                It.Is<RequestOptions>(o => o.IdempotencyKey == $"transfer-{_transfer.OrderId}-source"),
+                default))
+            .ReturnsAsync(new Transfer { Id = "tr_2" });
+
+        Assert.Equal("tr_2", await _gateway.TransferToSellerAsync(_transfer, default));
+    }
+
+    [Fact]
+    public async Task TransferToSellerAsync_recognises_a_payment_already_shared_with_the_seller()
+    {
+        SetupExistingTransfers();
+        SetupPayment(new PaymentIntent { TransferData = new PaymentIntentTransferData() });
+
+        Assert.Equal(Order.TransferredAtPayment, await _gateway.TransferToSellerAsync(_transfer, default));
+        VerifyNoTransfer();
+    }
+
+    [Theory]
+    [InlineData(500, false)]
+    [InlineData(0, true)]
+    public async Task TransferToSellerAsync_refuses_a_refunded_or_disputed_payment(long refunded, bool disputed)
+    {
+        SetupExistingTransfers();
+        SetupPayment(new PaymentIntent { LatestCharge = new Charge { AmountRefunded = refunded, Disputed = disputed } });
+
+        await Assert.ThrowsAsync<PaymentProviderException>(() => _gateway.TransferToSellerAsync(_transfer, default));
+        VerifyNoTransfer();
+    }
+
+    [Fact]
+    public async Task GetPaymentFeeAsync_reads_the_real_fee_and_accepts_that_it_is_not_known_yet()
+    {
+        SetupPayment(new PaymentIntent { LatestCharge = new Charge { BalanceTransaction = new BalanceTransaction { Fee = 352 } } });
+        Assert.Equal(3.52m, await _gateway.GetPaymentFeeAsync(_transfer.CheckoutSessionId, default));
+
+        SetupPayment(new PaymentIntent { LatestCharge = new Charge() });
+        Assert.Null(await _gateway.GetPaymentFeeAsync(_transfer.CheckoutSessionId, default));
+    }
+
+    private void VerifyNoTransfer() =>
+        _transferService.Verify(s => s.CreateAsync(It.IsAny<TransferCreateOptions>(), It.IsAny<RequestOptions>(), default), Times.Never);
+
+    [Fact]
+    public async Task TransferToSellerAsync_never_pays_the_same_order_twice()
+    {
+        SetupExistingTransfers(new Transfer { Id = "tr_done" });
+
+        Assert.Equal("tr_done", await _gateway.TransferToSellerAsync(_transfer, default));
+        VerifyNoTransfer();
     }
 
     private void SetupBalance(long available, long pending = 0) =>
@@ -330,7 +440,9 @@ public sealed class DisabledPaymentGatewayTests
         SellerAccountTokens tokens = new("ct", "btok");
         Assert.Throws<PaymentsNotConfiguredException>(() => _gateway.PublishableKey);
         await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() =>
-            _gateway.CreateCheckoutSessionAsync(new CheckoutRequest(Guid.NewGuid(), "x", 1m, 0m, "acct", 0m, null, "ok"), default));
+            _gateway.CreateCheckoutSessionAsync(new CheckoutRequest(Guid.NewGuid(), "x", 1m, 0m, 0m, 1m, null, "ok"), default));
+        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() =>
+            _gateway.TransferToSellerAsync(new SellerTransferRequest(Guid.NewGuid(), "x", "acct", 1m, 0m, "cs"), default));
         await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.GetCheckoutSessionAsync("cs", default));
         await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.CreateSellerAccountAsync(Guid.NewGuid(), tokens, default));
         await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.UpdateSellerAccountAsync("acct", tokens, default));

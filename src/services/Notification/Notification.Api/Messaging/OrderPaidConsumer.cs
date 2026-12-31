@@ -21,14 +21,49 @@ public sealed class OrderPaidConsumer(
         var db = scopedServices.GetRequiredService<NotificationDbContext>();
         var emailSender = scopedServices.GetRequiredService<IEmailSender>();
 
-        var buyerMessage = $"Paiement confirmé : {order.ArticleTitle} ({order.TotalAmount:0.00} €). Le vendeur va préparer l'envoi.";
-        var sellerMessage = $"Votre article « {order.ArticleTitle} » est vendu ({order.TotalAmount:0.00} €, dont {order.CommissionAmount:0.00} € de commission Collector).";
+        string orderUrl = scopedServices.GetRequiredService<IConfiguration>().SiteUrl($"/commandes/{order.OrderId}");
+        string total = EmailContent.Euros(order.TotalAmount);
+        string sellerAmount = EmailContent.Euros(order.SellerAmount);
 
-        db.Notifications.Add(new UserNotification { UserId = order.BuyerId, Message = buyerMessage });
-        db.Notifications.Add(new UserNotification { UserId = order.SellerId, Message = sellerMessage });
+        db.Notifications.Add(new UserNotification
+        {
+            UserId = order.BuyerId,
+            Message = $"Paiement confirmé : {order.ArticleTitle} ({total}). Le vendeur va préparer l'envoi.",
+        });
+        db.Notifications.Add(new UserNotification
+        {
+            UserId = order.SellerId,
+            Message = $"Votre article « {order.ArticleTitle} » est vendu. Envoyez le colis puis confirmez l'envoi : vous recevrez {sellerAmount}.",
+        });
         await db.SaveChangesAsync(cancellationToken);
 
-        await emailSender.SendAsync(order.BuyerId, "Commande confirmée - Collector.shop", buyerMessage, cancellationToken);
-        await emailSender.SendAsync(order.SellerId, "Article vendu - Collector.shop", sellerMessage, cancellationToken);
+        EmailContent buyerEmail = new(
+            $"Commande confirmée : {order.ArticleTitle}",
+            "Merci pour votre achat !",
+            $"Votre paiement pour « {order.ArticleTitle} » est confirmé. Le vendeur prépare l'envoi et vous serez prévenu dès que le colis part.",
+            "Suivre ma commande",
+            orderUrl)
+        {
+            Summary = [("Article", EmailContent.Euros(order.ItemPrice)), ("Frais de port", EmailContent.Euros(order.ShippingCost)), ("Total payé", total)],
+            Note = "Votre argent est gardé par Collector.shop et n'est versé au vendeur que lorsque vous confirmez la réception.",
+        };
+        await emailSender.SendAsync(order.BuyerId, buyerEmail, cancellationToken);
+
+        EmailContent sellerEmail = new(
+            $"Vendu : {order.ArticleTitle}",
+            "Votre article est vendu !",
+            $"« {order.ArticleTitle} » a trouvé preneur. Envoyez le colis, puis confirmez l'envoi sur le site.",
+            "Confirmer l'envoi",
+            orderUrl)
+        {
+            Summary =
+            [
+                ("Prix de l'article", EmailContent.Euros(order.ItemPrice)),
+                ("Commission Collector", $"-{EmailContent.Euros(order.CommissionAmount)}"),
+                ("Vous recevrez", sellerAmount),
+            ],
+            Note = "L'argent arrive dans votre portefeuille quand l'acheteur confirme la réception du colis.",
+        };
+        await emailSender.SendAsync(order.SellerId, sellerEmail, cancellationToken);
     }
 }

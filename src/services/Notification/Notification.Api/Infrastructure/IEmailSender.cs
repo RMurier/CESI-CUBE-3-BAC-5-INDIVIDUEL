@@ -8,14 +8,14 @@ namespace Notification.Api.Infrastructure;
 /// </summary>
 public interface IEmailSender
 {
-    Task SendAsync(Guid userId, string subject, string body, CancellationToken cancellationToken = default);
+    Task SendAsync(Guid userId, EmailContent content, CancellationToken cancellationToken = default);
 }
 
 public sealed class LoggingEmailSender(ILogger<LoggingEmailSender> logger) : IEmailSender
 {
-    public Task SendAsync(Guid userId, string subject, string body, CancellationToken cancellationToken = default)
+    public Task SendAsync(Guid userId, EmailContent content, CancellationToken cancellationToken = default)
     {
-        logger.LogInformation("[EMAIL STUB] À user {UserId}, {Subject}: {Body}", userId, subject, body);
+        logger.LogInformation("[EMAIL STUB] À user {UserId}, {Subject}: {Body}", userId, content.Subject, content.ToPlainText());
         return Task.CompletedTask;
     }
 }

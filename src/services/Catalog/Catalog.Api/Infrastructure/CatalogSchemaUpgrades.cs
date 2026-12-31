@@ -53,6 +53,22 @@ public static class CatalogSchemaUpgrades
                     CREATE UNIQUE INDEX [UX_Orders_ArticleId_Active] ON [Orders] ([ArticleId]) WHERE [Status] <> N'Cancelled';
             END
 
+            IF COL_LENGTH(N'Orders', N'TransferId') IS NULL
+            BEGIN
+                SET XACT_ABORT ON;
+                BEGIN TRANSACTION;
+                ALTER TABLE [Orders] ADD [ShippedAt] datetimeoffset NULL, [ReceivedAt] datetimeoffset NULL, [TransferId] nvarchar(64) NULL;
+                -- Ces commandes sont versées au vendeur dès le paiement : ne pas les verser une seconde fois à la réception.
+                -- EXEC : la colonne n'existe pas encore quand SQL Server compile ce lot.
+                EXEC(N'UPDATE [Orders] SET [TransferId] = N''at_payment'' WHERE [Status] <> N''Cancelled''');
+                COMMIT;
+            END
+
+            IF COL_LENGTH(N'Orders', N'PaymentFee') IS NULL
+            BEGIN
+                ALTER TABLE [Orders] ADD [PaymentFee] decimal(10,2) NULL;
+            END
+
             IF OBJECT_ID(N'[SellerPayoutAccounts]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [SellerPayoutAccounts] (

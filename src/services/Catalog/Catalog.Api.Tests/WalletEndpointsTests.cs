@@ -51,9 +51,10 @@ public sealed class WalletEndpointsTests(CatalogApiFactory factory) : IClassFixt
 
         WalletResponse wallet = (await seller.GetFromJsonAsync<WalletResponse>("/seller/wallet"))!;
 
-        Assert.Equal((95m, 5m, 95m), (wallet.Available, wallet.Pending, wallet.TotalEarned));
+        // 90 d'article moins 5 de commission : les 10 de port ne vont pas au vendeur.
+        Assert.Equal((95m, 5m, 85m, 85m), (wallet.Available, wallet.Pending, wallet.AwaitingReception, wallet.TotalEarned));
         WalletSale sale = Assert.Single(wallet.Sales);
-        Assert.Equal(("Game Boy", 95m), (sale.ArticleTitle, sale.Amount));
+        Assert.Equal(("Game Boy", 85m, "Paid"), (sale.ArticleTitle, sale.Amount, sale.Status));
         Assert.Empty(wallet.Payouts);
     }
 

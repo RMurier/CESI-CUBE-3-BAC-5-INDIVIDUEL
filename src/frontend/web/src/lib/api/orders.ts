@@ -1,6 +1,6 @@
 import { apiConfig } from "../config";
 
-export type OrderStatus = "Pending" | "Paid" | "Cancelled";
+export type OrderStatus = "Pending" | "Paid" | "Shipped" | "Received" | "Cancelled";
 
 export interface Order {
   id: string;
@@ -13,11 +13,18 @@ export interface Order {
   status: OrderStatus;
   createdAt: string;
   paidAt: string | null;
+  sellerId: string;
+  /** Prix de l'article moins la commission : les frais de port ne vont pas au vendeur. */
+  sellerAmount: number;
+  shippedAt: string | null;
+  receivedAt: string | null;
 }
 
 export const orderStatusLabel: Record<OrderStatus, string> = {
   Pending: "Paiement en attente",
-  Paid: "Payée",
+  Paid: "Payée, en attente d'envoi",
+  Shipped: "Colis envoyé",
+  Received: "Colis reçu",
   Cancelled: "Annulée",
 };
 
@@ -64,6 +71,28 @@ export function listMyOrders(token: string): Promise<Order[]> {
   return fetch(`${apiConfig.catalog}/orders/mine`, { headers: authHeaders(token), cache: "no-store" }).then((res) =>
     parseOrThrow(res, "Impossible de charger vos commandes."),
   );
+}
+
+export function listMySales(token: string): Promise<Order[]> {
+  return fetch(`${apiConfig.catalog}/orders/sales`, { headers: authHeaders(token), cache: "no-store" }).then((res: Response) =>
+    parseOrThrow<Order[]>(res, "Impossible de charger vos ventes."),
+  );
+}
+
+function confirmStep(token: string, id: string, step: "shipped" | "received"): Promise<Order> {
+  return fetch(`${apiConfig.catalog}/orders/${id}/${step}`, { method: "POST", headers: authHeaders(token) }).then((res: Response) =>
+    parseOrThrow<Order>(res, "La confirmation n'a pas été enregistrée. Réessayez."),
+  );
+}
+
+/** Le vendeur a envoyé le colis. */
+export function confirmShipping(token: string, id: string): Promise<Order> {
+  return confirmStep(token, id, "shipped");
+}
+
+/** L'acheteur a reçu le colis : le vendeur est payé. */
+export function confirmReception(token: string, id: string): Promise<Order> {
+  return confirmStep(token, id, "received");
 }
 
 export type PayoutState = "None" | "Incomplete" | "DocumentRequired" | "AddressProofRequired" | "Verifying" | "Ready";

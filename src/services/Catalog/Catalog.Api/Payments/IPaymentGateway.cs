@@ -5,10 +5,13 @@ public sealed record CheckoutRequest(
     string ArticleTitle,
     decimal ItemPrice,
     decimal ShippingCost,
-    string SellerAccountId,
     decimal CommissionAmount,
+    decimal SellerAmount,
     string? BuyerEmail,
     string ReturnUrl);
+
+/// <param name="CheckoutSessionId">Paiement de l'acheteur d'où vient l'argent.</param>
+public sealed record SellerTransferRequest(Guid OrderId, string ArticleTitle, string SellerAccountId, decimal Amount, decimal CommissionAmount, string CheckoutSessionId);
 
 /// <summary>
 /// Jetons créés par Stripe.js dans le navigateur du vendeur : ils remplacent son identité et son IBAN,
@@ -75,8 +78,8 @@ public interface IPaymentGateway
     string PublishableKey { get; }
 
     /// <summary>
-    /// Ouvre une session de paiement et renvoie son identifiant. Le net (total - commission) est transféré
-    /// au compte Connect du vendeur ; la commission reste sur le compte de la plateforme.
+    /// Ouvre une session de paiement et renvoie son identifiant. Collector encaisse tout ; le vendeur est
+    /// payé plus tard, par <see cref="TransferToSellerAsync"/>.
     /// </summary>
     Task<string> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken);
 
@@ -87,6 +90,12 @@ public interface IPaymentGateway
     /// elle a déjà été réglée : la commande ne doit alors pas être annulée.
     /// </summary>
     Task<bool> CloseCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken);
+
+    /// <summary>Verse au vendeur sa part d'une commande et renvoie l'identifiant du versement. Sans risque si on l'appelle deux fois.</summary>
+    Task<string> TransferToSellerAsync(SellerTransferRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Frais pris par le prestataire sur un paiement réglé, ou null s'il ne les connaît pas encore.</summary>
+    Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken);
 
     /// <summary>Crée le compte Connect du vendeur (sans accès à Stripe) et renvoie son identifiant.</summary>
     Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken);
