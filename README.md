@@ -249,7 +249,8 @@ flowchart TB
 
 1. **Identity** (`src/services/Identity/Identity.Api`) : comptes acheteur/vendeur/admin, rôles,
    `POST /auth/register`, `POST /auth/login` (JWT d'accès 15 min + refresh token), `POST /auth/refresh`
-   (rotation, détection de rejeu), `POST /auth/logout` (révocation), `POST /auth/become-seller`. Rate limiting
+   (rotation, détection de rejeu), `POST /auth/logout` (révocation), `POST /auth/session` (403 si le compte est suspendu : le site déconnecte
+   alors la personne et affiche pourquoi), `POST /auth/become-seller`. Rate limiting
    sur `/auth/*`. Tout compte est acheteur par défaut, le switch de rôle acheteur ↔ vendeur se fait via
    `become-seller`. `POST /internal/maintenance/purge-refresh-tokens` (clé de maintenance, appelé par Airflow).
 2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : boutiques virtuelles (1 vendeur → N
@@ -735,7 +736,7 @@ Impact, priorité et piste de chaque limite : [docs/plan-remediation.md](docs/pl
 - **CSP avec `'unsafe-inline'`** sur `script-src` (hydratation Next.js) : passer à des nonces par requête.
 - **`EnsureCreated`** : les tables `Orders` (Catalog) et `RefreshTokens` (Identity) sont ajoutées aux bases existantes par un SQL idempotent (`CatalogSchemaUpgrades`, `IdentitySchemaUpgrades`), à remplacer par de vraies migrations EF Core.
 - **Prometheus sans persistance** (`emptyDir`, rétention 2 j) et alerting limité à une règle Grafana (redémarrages de pods) : choix assumé vu la RAM disponible.
-- **JWT d'accès non révocable** avant expiration (15 min) ; seul le refresh token est révocable (`/auth/logout`, détection de rejeu). Conséquence pour le back-office : un compte suspendu peut encore agir jusqu'à 15 min (publier un article, écrire dans le chat ; une connexion SignalR déjà ouverte reste active). Piste : Catalog et Chat tiennent la liste des comptes suspendus via `UserSuspendedEvent` et refusent ces actions.
+- **JWT d'accès non révocable** avant expiration (15 min) ; seul le refresh token est révocable (`/auth/logout`, détection de rejeu). Le site déconnecte un compte suspendu en 30 s environ (`POST /auth/session`), mais son jeton reste accepté par les API : hors du site, il peut encore agir jusqu'à 15 min (publier un article, écrire dans le chat ; une connexion SignalR déjà ouverte reste active). Piste : Catalog et Chat tiennent la liste des comptes suspendus via `UserSuspendedEvent` et refusent ces actions.
 - **Jetons dans `localStorage`** : un script injecté peut les lire. Piste : jeton de rafraîchissement en cookie `HttpOnly`.
 - **Clé JWT symétrique partagée** par les quatre services qui vérifient les jetons : l'un d'eux compromis peut en fabriquer. Piste : signature asymétrique, clé privée dans Identity seul.
 - **SQL Server unique par environnement** : sa panne arrête tous les services de l'environnement. Choix assumé pour un seul serveur (ADR 0032).

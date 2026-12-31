@@ -307,8 +307,8 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
     <Section title="Utilisateurs">
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
         Suspendre un compte bloque sa connexion et retire définitivement ses articles en vente : une réactivation ne
-        les remet pas en ligne, le vendeur doit les republier (nouvelle modération). Le compte reste actif jusqu&apos;à
-        15 minutes (durée du jeton d&apos;accès). Les comptes admin ne peuvent pas être suspendus.
+        les remet pas en ligne, le vendeur doit les republier (nouvelle modération). La personne est
+        déconnectée du site en moins d&apos;une minute. Les comptes admin ne peuvent pas être suspendus.
       </p>
       <table className="w-full text-left text-sm">
         <thead>

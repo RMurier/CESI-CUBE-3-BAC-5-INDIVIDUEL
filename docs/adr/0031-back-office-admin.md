@@ -25,5 +25,7 @@ liste d'admins pilotée par la configuration plutôt que par un endpoint d'élé
 - Aucun déploiement supplémentaire : le back-office suit le cycle du frontend.
 - Aucun endpoint ne permet de devenir admin ; changer la liste passe par Infisical.
 - Les commandes et leur historique restent cohérents après une suspension.
-- Limite : le JWT d'accès d'un compte suspendu reste valable jusqu'à 15 min (voir
-  [0004](0004-authentification-jwt-maison.md)).
+- Le site interroge `POST /auth/session` toutes les 30 s et au retour sur l'onglet : un compte suspendu est
+  déconnecté et voit un message avec l'adresse de contact, le même qu'à la connexion.
+- Limite : le JWT d'accès d'un compte suspendu reste accepté par les API jusqu'à 15 min, pour qui appelle
+  hors du site (voir [0004](0004-authentification-jwt-maison.md)).

@@ -49,6 +49,17 @@ public sealed class RefreshTokenService(IdentityDbContext db, IOptions<JwtOption
         return await db.Users.FindAsync(token.UserId);
     }
 
+    /// <summary>
+    /// Vrai si ce jeton, même révoqué ou expiré, appartient à un compte suspendu : la suspension révoque
+    /// les jetons, il faut pourtant pouvoir dire à la personne pourquoi elle est déconnectée.
+    /// </summary>
+    public async Task<bool> BelongsToSuspendedAccountAsync(string raw, CancellationToken cancellationToken)
+    {
+        string hash = Hash(raw);
+        return await db.RefreshTokens.AnyAsync(
+            t => t.TokenHash == hash && db.Users.Any(u => u.Id == t.UserId && u.IsSuspended), cancellationToken);
+    }
+
     public async Task RevokeAsync(string raw)
     {
         var hash = Hash(raw);
