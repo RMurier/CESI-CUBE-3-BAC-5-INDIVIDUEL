@@ -6,6 +6,7 @@ namespace Chat.Api.Infrastructure;
 public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbContext(options)
 {
     public DbSet<ChatMessage> Messages => Set<ChatMessage>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -13,7 +14,15 @@ public sealed class ChatDbContext(DbContextOptions<ChatDbContext> options) : DbC
         {
             entity.HasKey(m => m.Id);
             entity.HasIndex(m => m.ConversationId);
-            entity.Property(m => m.Content).HasMaxLength(2000).IsRequired();
+            entity.Property(m => m.Content).HasMaxLength(4000).IsRequired();
+        });
+
+        modelBuilder.Entity<Conversation>(entity =>
+        {
+            entity.HasKey(c => c.Id);
+            entity.HasIndex(c => new { c.ArticleId, c.BuyerId }).IsUnique();
+            entity.HasIndex(c => c.BuyerId);
+            entity.HasIndex(c => c.SellerId);
         });
     }
 }

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { MessagesLink } from "@/components/MessagesLink";
 import { useAuth } from "@/lib/auth-context";
 
 export function NavBar() {
@@ -29,6 +30,7 @@ export function NavBar() {
               Mes commandes
             </Link>
           )}
+          {auth && <MessagesLink />}
           {auth && (
             <Link href="/notifications" className="text-zinc-600 hover:text-foreground dark:text-zinc-400">
               Notifications

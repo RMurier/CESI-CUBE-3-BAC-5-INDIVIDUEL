@@ -205,6 +205,14 @@ app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
     await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id)
         is { Status: not ArticleStatus.Removed } article ? Results.Ok(article) : Results.NotFound());
 
+// Appelé par Chat pour savoir à qui adresser un message (données déjà publiques par la page de la boutique).
+app.MapGet("/articles/{id:guid}/seller", async (Guid id, CatalogDbContext db) =>
+    await db.Articles
+        .Where(a => a.Id == id && (a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold))
+        .Join(db.Shops, a => a.ShopId, s => s.Id, (a, s) => new ArticleSellerResponse(a.Title, s.SellerId, s.Name))
+        .SingleOrDefaultAsync()
+        is { } seller ? Results.Ok(seller) : Results.NotFound());
+
 app.MapPut("/articles/{id:guid}/price", async (
     Guid id,
     UpdatePriceRequest request,

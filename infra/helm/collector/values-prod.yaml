@@ -32,8 +32,10 @@ services:
     resources:
       requests: { cpu: 50m, memory: 384Mi }
       limits: { cpu: "1", memory: 768Mi }
+  # Un seul pod : SignalR n'a pas de bus entre pods, deux participants sur deux pods différents ne recevraient
+  # leurs messages en direct qu'au prochain rafraîchissement.
   chat:
-    replicas: 2
+    replicas: 1
     resources:
       requests: { cpu: 50m, memory: 384Mi }
       limits: { cpu: "1", memory: 768Mi }

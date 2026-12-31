@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ArticleStatus, getArticle, type Article } from "@/lib/api/catalog";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
+import { ContactSellerButton } from "@/components/ContactSellerButton";
 import { StatusBadge } from "@/components/StatusBadge";
 
 const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -69,6 +70,9 @@ export function ArticleDetailClient({ id }: { id: string }) {
       </div>
 
       {article.status === ArticleStatus.Published && <BuyButton articleId={article.id} />}
+      {(article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold) && (
+        <ContactSellerButton articleId={article.id} />
+      )}
 
       {article.rejectionReason && (
         <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">

@@ -35,6 +35,15 @@ async function suspensionMessage(res: Response): Promise<string> {
   return body?.message ?? "Votre compte est suspendu.";
 }
 
+function isFresh(token: string): boolean {
+  return (decodeJwt(token)?.exp ?? 0) * 1000 - Date.now() > 30_000;
+}
+
+/** Un seul onglet à la fois : un jeton de renouvellement rejoué ferait révoquer toutes les sessions du compte. */
+async function withRefreshLock(action: () => Promise<string>): Promise<string> {
+  return navigator.locks ? await navigator.locks.request(STORAGE_KEY, action) : await action();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,6 +69,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     }
   }, []);
+
+  // Connexion, déconnexion ou renouvellement dans un autre onglet : cet onglet suit.
+  useEffect(() => {
+    function handleStorage(event: StorageEvent): void {
+      if (event.key !== STORAGE_KEY) return;
+      try {
+        const next: AuthState | null = event.newValue ? (JSON.parse(event.newValue) as AuthState) : null;
+        authRef.current = next;
+        setAuth(next);
+      } catch {
+        // Contenu illisible : on garde la session de cet onglet.
+      }
+    }
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
+
+  /** Session enregistrée, éventuellement renouvelée par un autre onglet ; à défaut de stockage, celle de cet onglet. */
+  function readStored(fallback: AuthState): AuthState | null {
+    try {
+      const raw: string | null = localStorage.getItem(STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as AuthState) : null;
+    } catch {
+      return fallback;
+    }
+  }
 
   function persist(next: AuthState | null) {
     authRef.current = next;
@@ -153,13 +188,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function getToken(): Promise<string> {
-    const current = authRef.current;
-    if (!current) throw new Error("Connexion requise.");
-    const expiresInMs = (decodeJwt(current.token)?.exp ?? 0) * 1000 - Date.now();
-    if (expiresInMs > 30_000 || !current.refreshToken) return current.token;
+    const known: AuthState | null = authRef.current;
+    if (!known) throw new Error("Connexion requise.");
+    if (isFresh(known.token) || !known.refreshToken) return known.token;
 
     // Une seule requête de refresh à la fois : le jeton est à usage unique (rotation côté serveur).
-    refreshing.current ??= (async () => {
+    refreshing.current ??= withRefreshLock(async (): Promise<string> => {
+      const current: AuthState | null = readStored(known);
+      if (current?.userId !== known.userId) {
+        persist(current);
+        throw new Error("Votre session a changé dans un autre onglet.");
+      }
+      if (isFresh(current.token)) {
+        persist(current);
+        return current.token;
+      }
       const res = await fetch(`${apiConfig.identity}/auth/refresh`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -180,7 +223,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await res.json();
       persist({ ...current, token: data.accessToken, refreshToken: data.refreshToken, roles: data.roles ?? current.roles });
       return data.accessToken as string;
-    })().finally(() => {
+    }).finally(() => {
       refreshing.current = null;
     });
     return refreshing.current;

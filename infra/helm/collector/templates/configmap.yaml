@@ -20,6 +20,8 @@ data:
   Jwt__Audience: "collector-api"
   # Notification.Api résout les emails via l'endpoint interne d'Identity (SmtpEmailSender).
   Identity__InternalBaseUrl: "http://collector-identity"
+  # Chat demande à Catalog qui vend un article.
+  Catalog__InternalBaseUrl: "http://collector-catalog"
   # Lien de confirmation d'email (cliquable depuis la boîte mail de l'utilisateur, donc domaine public
   # via Traefik), distinct d'Identity__InternalBaseUrl (DNS interne au cluster).
   Identity__PublicBaseUrl: "https://{{ .Values.global.domain }}/api/identity"

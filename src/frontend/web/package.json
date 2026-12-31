@@ -10,6 +10,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@microsoft/signalr": "^10.0.11",
     "@stripe/stripe-js": "^10.5.1",
     "next": "16.4.6",
     "react": "19.3.1",

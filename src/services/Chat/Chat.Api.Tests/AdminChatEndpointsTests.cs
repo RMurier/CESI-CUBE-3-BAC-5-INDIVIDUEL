@@ -15,8 +15,6 @@ namespace Chat.Api.Tests;
 [Trait("Category", "Integration")]
 public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixture<ChatApiFactory>
 {
-    private sealed record MessageView(Guid Id, string Content, bool IsDeleted);
-
     private HttpClient ClientWithRoles(params string[] roles)
     {
         HttpClient client = factory.CreateClient();
@@ -25,11 +23,18 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
         return client;
     }
 
-    private async Task<ChatMessage> SeedMessageAsync(string conversationId, string content)
+    private readonly Guid _buyerId = Guid.NewGuid();
+
+    private async Task<ChatMessage> SeedMessageAsync(string content)
     {
         using IServiceScope scope = factory.Services.CreateScope();
         ChatDbContext db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
-        ChatMessage message = new() { ConversationId = conversationId, SenderId = Guid.NewGuid(), Content = content };
+        Conversation conversation = new()
+        {
+            ArticleId = Guid.NewGuid(), BuyerId = _buyerId, SellerId = Guid.NewGuid(), ArticleTitle = "x", BuyerName = "x", ShopName = "x",
+        };
+        db.Conversations.Add(conversation);
+        ChatMessage message = new() { ConversationId = conversation.Id.ToString(), SenderId = _buyerId, Content = content };
         db.Messages.Add(message);
         await db.SaveChangesAsync();
         return message;
@@ -38,18 +43,19 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
     [Fact]
     public async Task Admin_deletes_a_message_which_participants_then_see_as_moderated()
     {
-        string conversationId = $"article-{Guid.NewGuid()}:buyer";
-        ChatMessage message = await SeedMessageAsync(conversationId, "Message insultant");
+        ChatMessage message = await SeedMessageAsync("Message insultant");
         HttpClient admin = ClientWithRoles("Admin");
 
-        List<ChatMessage>? recent = await admin.GetFromJsonAsync<List<ChatMessage>>($"/admin/messages?conversationId={conversationId}");
+        List<ChatMessage>? recent = await admin.GetFromJsonAsync<List<ChatMessage>>($"/admin/messages?conversationId={message.ConversationId}");
         Assert.Contains(recent!, m => m.Id == message.Id);
 
         HttpResponseMessage delete = await admin.DeleteAsync($"/admin/messages/{message.Id}");
         Assert.Equal(HttpStatusCode.NoContent, delete.StatusCode);
 
-        List<MessageView>? history = await ClientWithRoles("Buyer").GetFromJsonAsync<List<MessageView>>($"/conversations/{conversationId}/messages");
-        MessageView moderated = Assert.Single(history!);
+        HttpClient buyer = factory.CreateClient();
+        buyer.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestJwtTokenFactory.IssueToken(_buyerId, "Buyer"));
+        ConversationResponse? thread = await buyer.GetFromJsonAsync<ConversationResponse>($"/conversations/{message.ConversationId}");
+        MessageResponse moderated = Assert.Single(thread!.Messages);
         Assert.True(moderated.IsDeleted);
         Assert.Equal(ChatMessage.DeletedPlaceholder, moderated.Content);
     }
@@ -57,7 +63,7 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
     [Fact]
     public async Task A_non_admin_cannot_delete_a_message()
     {
-        ChatMessage message = await SeedMessageAsync($"article-{Guid.NewGuid()}:buyer", "Bonjour");
+        ChatMessage message = await SeedMessageAsync("Bonjour");
 
         HttpResponseMessage delete = await ClientWithRoles("Buyer", "Seller").DeleteAsync($"/admin/messages/{message.Id}");
 
@@ -75,7 +81,7 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
     [Fact]
     public async Task Deleting_a_message_twice_is_idempotent()
     {
-        ChatMessage message = await SeedMessageAsync($"article-{Guid.NewGuid()}:buyer", "Doublon");
+        ChatMessage message = await SeedMessageAsync("Doublon");
         HttpClient admin = ClientWithRoles("Admin");
 
         Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/admin/messages/{message.Id}")).StatusCode);
@@ -85,10 +91,9 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
     [Fact]
     public async Task Connected_participants_receive_the_deletion_live()
     {
-        string conversationId = $"article-{Guid.NewGuid()}:buyer";
-        ChatMessage message = await SeedMessageAsync(conversationId, "À modérer");
+        ChatMessage message = await SeedMessageAsync("À modérer");
         TaskCompletionSource<JsonElement> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        string participantToken = TestJwtTokenFactory.IssueToken(Guid.NewGuid(), "Buyer");
+        string participantToken = TestJwtTokenFactory.IssueToken(_buyerId, "Buyer");
         await using HubConnection connection = new HubConnectionBuilder()
             .WithUrl(new Uri(factory.Server.BaseAddress, "hubs/chat"), options =>
             {
@@ -99,7 +104,6 @@ public sealed class AdminChatEndpointsTests(ChatApiFactory factory) : IClassFixt
             .Build();
         connection.On<JsonElement>("MessageDeleted", payload => received.TrySetResult(payload));
         await connection.StartAsync();
-        await connection.InvokeAsync("JoinConversation", conversationId);
 
         await ClientWithRoles("Admin").DeleteAsync($"/admin/messages/{message.Id}");
 

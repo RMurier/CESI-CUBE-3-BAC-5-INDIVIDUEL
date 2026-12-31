@@ -1,41 +1,19 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using Chat.Api.Domain;
-using Chat.Api.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 
 namespace Chat.Api.Hubs;
 
+/// <summary>
+/// Canal en direct, du serveur vers le navigateur seulement. Chaque message est adressé aux deux participants
+/// d'après leur jeton : aucun client ne choisit ce qu'il écoute. L'envoi passe par l'API (ConversationEndpoints).
+/// </summary>
 [Authorize]
-public sealed class ChatHub(ChatDbContext db) : Hub
+public sealed class ChatHub : Hub;
+
+/// <summary>Le "sub" du jeton n'est pas remappé (MapInboundClaims = false) : SignalR ne le trouverait pas seul.</summary>
+public sealed class SubjectUserIdProvider : IUserIdProvider
 {
-    public async Task JoinConversation(string conversationId)
-    {
-        await Groups.AddToGroupAsync(Context.ConnectionId, conversationId);
-    }
-
-    public async Task SendMessage(string conversationId, string content)
-    {
-        var senderId = Guid.Parse(Context.User!.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)!);
-        var sanitized = PersonalDataFilter.Sanitize(content);
-
-        var message = new ChatMessage
-        {
-            ConversationId = conversationId,
-            SenderId = senderId,
-            Content = sanitized,
-        };
-
-        db.Messages.Add(message);
-        await db.SaveChangesAsync();
-
-        await Clients.Group(conversationId).SendAsync("MessageReceived", new
-        {
-            message.Id,
-            message.ConversationId,
-            message.SenderId,
-            message.Content,
-            message.SentAt,
-        });
-    }
+    public string? GetUserId(HubConnectionContext connection) => connection.User.FindFirstValue(JwtRegisteredClaimNames.Sub);
 }
