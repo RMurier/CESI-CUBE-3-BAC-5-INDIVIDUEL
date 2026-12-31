@@ -5,6 +5,7 @@ import ArticleDetailPage from "../articles/[id]/page";
 import ShopDetailPage from "../boutiques/[shopId]/page";
 import { getArticle, listCategories, listPublishedArticles, type Article } from "@/lib/api/catalog";
 
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/api/catalog", () => ({
   ...jest.requireActual("@/lib/api/catalog"),
   listPublishedArticles: jest.fn(),

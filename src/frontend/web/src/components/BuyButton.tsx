@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createOrder } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 
 export function BuyButton({ articleId }: { articleId: string }) {
   const { auth, getToken } = useAuth();
+  const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,8 +27,8 @@ export function BuyButton({ articleId }: { articleId: string }) {
     setError(null);
     setPending(true);
     try {
-      const { checkoutUrl } = await createOrder(await getToken(), articleId);
-      window.location.assign(checkoutUrl);
+      const { orderId }: { orderId: string } = await createOrder(await getToken(), articleId);
+      router.push(`/commandes/${orderId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Impossible de lancer le paiement.");
       setPending(false);
@@ -41,7 +43,7 @@ export function BuyButton({ articleId }: { articleId: string }) {
         disabled={pending}
         className="w-fit rounded-full bg-foreground px-6 py-2.5 text-sm font-medium text-background disabled:opacity-60"
       >
-        {pending ? "Redirection vers le paiement…" : "Acheter"}
+        {pending ? "Un instant…" : "Acheter"}
       </button>
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     </div>

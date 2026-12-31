@@ -1,3 +1,4 @@
+using System.Net;
 using Catalog.Api.Payments;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -10,28 +11,26 @@ namespace Catalog.Api.Tests;
 /// <summary>
 /// Vérifie le code qui appelle réellement le SDK Stripe (jamais exercé par les tests d'intégration,
 /// qui remplacent IPaymentGateway par FakePaymentGateway) : construction des requêtes, arrondi des
-/// montants en centimes, mapping des réponses. Les services Stripe (SessionService, AccountService,
-/// AccountLinkService) sont mockables car leurs méthodes Create/GetAsync sont virtuelles.
+/// montants en centimes, mapping des réponses. Les services Stripe (SessionService, AccountService)
+/// sont mockables car leurs méthodes Create/GetAsync sont virtuelles.
 /// </summary>
 [Trait("Category", "Unit")]
 public sealed class StripePaymentGatewayTests
 {
     private readonly Mock<SessionService> _sessionService = new();
     private readonly Mock<AccountService> _accountService = new();
-    private readonly Mock<AccountLinkService> _accountLinkService = new();
     private readonly StripePaymentGateway _gateway;
 
     public StripePaymentGatewayTests()
     {
         _gateway = new StripePaymentGateway(
-            Options.Create(new StripeOptions { SecretKey = "sk_test_dummy", WebhookSecret = "whsec_dummy" }),
+            Options.Create(new StripeOptions { SecretKey = "sk_test_dummy", PublishableKey = "pk_test_dummy", WebhookSecret = "whsec_dummy" }),
             _sessionService.Object,
-            _accountService.Object,
-            _accountLinkService.Object);
+            _accountService.Object);
     }
 
     private static CheckoutRequest SampleRequest(decimal itemPrice = 100m, decimal shippingCost = 0m, decimal commission = 5m) =>
-        new(Guid.NewGuid(), "Vélo vintage", itemPrice, shippingCost, "acct_seller_1", commission, "https://shop/ok", "https://shop/ko");
+        new(Guid.NewGuid(), "Vélo vintage", itemPrice, shippingCost, "acct_seller_1", commission, "buyer@test.fr", "https://shop/commandes/1");
 
     [Fact]
     public async Task CreateCheckoutSessionAsync_sends_the_commission_as_an_application_fee_in_cents()
@@ -40,19 +39,23 @@ public sealed class StripePaymentGatewayTests
         _sessionService
             .Setup(s => s.CreateAsync(It.IsAny<SessionCreateOptions>(), null, default))
             .Callback<SessionCreateOptions, RequestOptions?, CancellationToken>((o, _, _) => captured = o)
-            .ReturnsAsync(new Session { Id = "cs_test_1", Url = "https://checkout.stripe.com/cs_test_1" });
+            .ReturnsAsync(new Session { Id = "cs_test_1" });
 
         var request = SampleRequest(itemPrice: 19.99m, shippingCost: 4.5m, commission: 1.22m);
-        var result = await _gateway.CreateCheckoutSessionAsync(request, default);
+        string sessionId = await _gateway.CreateCheckoutSessionAsync(request, default);
 
-        Assert.Equal("cs_test_1", result.SessionId);
-        Assert.Equal("https://checkout.stripe.com/cs_test_1", result.Url);
+        Assert.Equal("cs_test_1", sessionId);
         Assert.NotNull(captured);
         Assert.Equal(122, captured!.PaymentIntentData!.ApplicationFeeAmount);
         Assert.Equal("acct_seller_1", captured.PaymentIntentData.TransferData!.Destination);
         Assert.Equal(request.OrderId.ToString(), captured.ClientReferenceId);
-        Assert.Equal(request.SuccessUrl, captured.SuccessUrl);
-        Assert.Equal(request.CancelUrl, captured.CancelUrl);
+        Assert.Contains(request.ArticleTitle, captured.PaymentIntentData.Description);
+        Assert.Contains(request.OrderId.ToString(), captured.PaymentIntentData.Description);
+        // Champs affichés dans notre page, carte seule : aucune redirection possible.
+        Assert.Equal("elements", captured.UiMode);
+        Assert.Equal(["card"], captured.AllowedPaymentMethodTypes);
+        Assert.Equal(request.ReturnUrl, captured.ReturnUrl);
+        Assert.Equal(request.BuyerEmail, captured.CustomerEmail);
     }
 
     [Fact]
@@ -62,7 +65,7 @@ public sealed class StripePaymentGatewayTests
         _sessionService
             .Setup(s => s.CreateAsync(It.IsAny<SessionCreateOptions>(), null, default))
             .Callback<SessionCreateOptions, RequestOptions?, CancellationToken>((o, _, _) => captured = o)
-            .ReturnsAsync(new Session { Id = "cs_test_2", Url = "https://checkout.stripe.com/cs_test_2" });
+            .ReturnsAsync(new Session { Id = "cs_test_2" });
 
         // 19.995 -> 2000 centimes (arrondi au plus proche, demi tranche vers le haut).
         await _gateway.CreateCheckoutSessionAsync(SampleRequest(itemPrice: 19.995m, shippingCost: 2.005m), default);
@@ -78,89 +81,169 @@ public sealed class StripePaymentGatewayTests
         _sessionService
             .Setup(s => s.CreateAsync(It.IsAny<SessionCreateOptions>(), null, default))
             .Callback<SessionCreateOptions, RequestOptions?, CancellationToken>((o, _, _) => Assert.Single(o.LineItems!))
-            .ReturnsAsync(new Session { Id = "cs_test_3", Url = "https://checkout.stripe.com/cs_test_3" });
+            .ReturnsAsync(new Session { Id = "cs_test_3" });
 
         await _gateway.CreateCheckoutSessionAsync(SampleRequest(shippingCost: 0m), default);
     }
 
-    [Fact]
-    public async Task CreateSellerAccountAsync_requests_an_express_account_in_France_with_the_seller_id_in_metadata()
+    public static TheoryData<Exception, bool> ProviderFailures => new()
     {
-        var sellerId = Guid.NewGuid();
+        { new StripeException("refus") { HttpStatusCode = HttpStatusCode.BadRequest }, true },
+        { new StripeException("panne") { HttpStatusCode = HttpStatusCode.InternalServerError }, false },
+        { new HttpRequestException("réseau"), false },
+        { new TaskCanceledException("délai dépassé"), false },
+    };
+
+    [Theory]
+    [MemberData(nameof(ProviderFailures))]
+    public async Task Provider_failures_tell_a_refusal_from_an_outage(Exception failure, bool refused)
+    {
+        _sessionService.Setup(s => s.CreateAsync(It.IsAny<SessionCreateOptions>(), null, default)).ThrowsAsync(failure);
+
+        PaymentProviderException error = await Assert.ThrowsAsync<PaymentProviderException>(
+            () => _gateway.CreateCheckoutSessionAsync(SampleRequest(), default));
+
+        Assert.Equal(refused, error.Refused);
+    }
+
+    [Fact]
+    public async Task GetSellerAccountStatusAsync_returns_null_for_an_account_managed_by_Stripe()
+    {
+        _accountService
+            .Setup(s => s.GetAsync("acct_1", It.IsAny<AccountGetOptions>(), null, default))
+            .ReturnsAsync(new Account { Controller = new AccountController { RequirementCollection = "stripe" } });
+
+        Assert.Null(await _gateway.GetSellerAccountStatusAsync("acct_1", default));
+    }
+
+    [Theory]
+    [InlineData("open", "secret", false)]
+    [InlineData("complete", null, true)]
+    [InlineData("expired", null, false)]
+    public async Task GetCheckoutSessionAsync_returns_the_secret_only_while_the_session_is_open(string status, string? secret, bool paid)
+    {
+        SetupSession(status);
+
+        Assert.Equal(new CheckoutSessionView(secret, paid), await _gateway.GetCheckoutSessionAsync("cs_1", default));
+    }
+
+    [Fact]
+    public async Task CloseCheckoutSessionAsync_expires_an_open_session()
+    {
+        _sessionService.Setup(s => s.ExpireAsync("cs_1", It.IsAny<SessionExpireOptions>(), null, default)).ReturnsAsync(new Session());
+
+        Assert.True(await _gateway.CloseCheckoutSessionAsync("cs_1", default));
+    }
+
+    [Theory]
+    [InlineData("expired", true)]
+    [InlineData("complete", false)]
+    public async Task CloseCheckoutSessionAsync_tells_a_paid_session_from_an_expired_one(string status, bool expected)
+    {
+        _sessionService.Setup(s => s.ExpireAsync("cs_1", It.IsAny<SessionExpireOptions>(), null, default)).ThrowsAsync(new StripeException("not open"));
+        SetupSession(status);
+
+        Assert.Equal(expected, await _gateway.CloseCheckoutSessionAsync("cs_1", default));
+    }
+
+    [Fact]
+    public async Task CloseCheckoutSessionAsync_fails_when_the_session_stays_open()
+    {
+        _sessionService.Setup(s => s.ExpireAsync("cs_1", It.IsAny<SessionExpireOptions>(), null, default)).ThrowsAsync(new StripeException("panne"));
+        SetupSession("open");
+
+        await Assert.ThrowsAsync<PaymentProviderException>(() => _gateway.CloseCheckoutSessionAsync("cs_1", default));
+    }
+
+    private void SetupSession(string status) =>
+        _sessionService
+            .Setup(s => s.GetAsync("cs_1", It.IsAny<SessionGetOptions>(), null, default))
+            .ReturnsAsync(new Session { Status = status, ClientSecret = "secret" });
+
+    [Fact]
+    public async Task CreateSellerAccountAsync_creates_an_account_without_any_Stripe_page_from_tokens_only()
+    {
+        Guid sellerId = Guid.NewGuid();
         AccountCreateOptions? captured = null;
         _accountService
             .Setup(s => s.CreateAsync(It.IsAny<AccountCreateOptions>(), null, default))
             .Callback<AccountCreateOptions, RequestOptions?, CancellationToken>((o, _, _) => captured = o)
             .ReturnsAsync(new Account { Id = "acct_new" });
 
-        var accountId = await _gateway.CreateSellerAccountAsync(sellerId, default);
+        string accountId = await _gateway.CreateSellerAccountAsync(sellerId, new SellerAccountTokens("ct_1", "btok_1"), default);
 
         Assert.Equal("acct_new", accountId);
-        Assert.Equal("express", captured!.Type);
+        Assert.Null(captured!.Type);
+        Assert.Equal("none", captured.Controller!.StripeDashboard!.Type);
+        Assert.Equal("application", captured.Controller.RequirementCollection);
+        Assert.Equal("ct_1", captured.AccountToken);
+        Assert.Null(captured.Individual);
         Assert.Equal("FR", captured.Country);
         Assert.Equal(sellerId.ToString(), captured.Metadata!["seller_id"]);
     }
 
     [Fact]
-    public async Task CreateOnboardingLinkAsync_returns_the_hosted_link_url()
+    public async Task UpdateSellerAccountAsync_leaves_the_identity_alone_when_only_the_bank_account_changes()
     {
-        _accountLinkService
-            .Setup(s => s.CreateAsync(It.IsAny<AccountLinkCreateOptions>(), null, default))
-            .ReturnsAsync(new AccountLink { Url = "https://connect.stripe.com/setup/abc" });
+        AccountUpdateOptions? captured = null;
+        _accountService
+            .Setup(s => s.UpdateAsync("acct_1", It.IsAny<AccountUpdateOptions>(), null, default))
+            .Callback<string, AccountUpdateOptions, RequestOptions?, CancellationToken>((_, o, _, _) => captured = o)
+            .ReturnsAsync(new Account());
 
-        var url = await _gateway.CreateOnboardingLinkAsync("acct_1", "https://shop/return", "https://shop/refresh", default);
+        await _gateway.UpdateSellerAccountAsync("acct_1", new SellerAccountTokens(null, "btok_2"), default);
 
-        Assert.Equal("https://connect.stripe.com/setup/abc", url);
+        Assert.Null(captured!.AccountToken);
+        Assert.NotNull(captured.ExternalAccount);
     }
 
     [Theory]
-    [InlineData("active", true)]
-    [InlineData("inactive", false)]
-    [InlineData(null, false)]
-    public async Task IsSellerAccountReadyAsync_reflects_the_transfers_capability(string? transfersStatus, bool expected)
+    [InlineData("active", null, SellerAccountState.Ready, true)]
+    [InlineData("inactive", null, SellerAccountState.Verifying, false)]
+    [InlineData(null, "individual.phone", SellerAccountState.Incomplete, false)]
+    [InlineData("inactive", "individual.verification.document", SellerAccountState.DocumentRequired, false)]
+    [InlineData("active", "individual.verification.document", SellerAccountState.DocumentRequired, true)]
+    [InlineData("active", "individual.verification.additional_document", SellerAccountState.AddressProofRequired, true)]
+    [InlineData("active", "external_account", SellerAccountState.Incomplete, true)]
+    public async Task GetSellerAccountStatusAsync_reflects_what_Stripe_still_expects(
+        string? transfers, string? due, SellerAccountState expected, bool canReceiveFunds)
     {
         _accountService
             .Setup(s => s.GetAsync("acct_1", It.IsAny<AccountGetOptions>(), null, default))
-            .ReturnsAsync(new Account { Capabilities = new AccountCapabilities { Transfers = transfersStatus } });
+            .ReturnsAsync(new Account
+            {
+                Controller = new AccountController { RequirementCollection = "application" },
+                Capabilities = new AccountCapabilities { Transfers = transfers },
+                Requirements = new AccountRequirements { CurrentlyDue = due is null ? [] : [due] },
+            });
 
-        Assert.Equal(expected, await _gateway.IsSellerAccountReadyAsync("acct_1", default));
+        Assert.Equal(new SellerAccountStatus(expected, canReceiveFunds), await _gateway.GetSellerAccountStatusAsync("acct_1", default));
     }
 }
 
-/// <summary>DisabledPaymentGateway (Stripe:SecretKey absente) : toute opération échoue plutôt que de planter le démarrage.</summary>
+/// <summary>DisabledPaymentGateway (une clé Stripe absente) : toute opération échoue plutôt que de planter le démarrage.</summary>
 [Trait("Category", "Unit")]
 public sealed class DisabledPaymentGatewayTests
 {
     private readonly DisabledPaymentGateway _gateway = new();
 
     [Fact]
-    public async Task CreateCheckoutSessionAsync_throws_PaymentsNotConfigured()
+    public async Task Every_payment_operation_throws_PaymentsNotConfigured()
     {
+        SellerAccountTokens tokens = new("ct", "btok");
+        Assert.Throws<PaymentsNotConfiguredException>(() => _gateway.PublishableKey);
         await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() =>
-            _gateway.CreateCheckoutSessionAsync(new CheckoutRequest(Guid.NewGuid(), "x", 1m, 0m, "acct", 0m, "ok", "ko"), default));
+            _gateway.CreateCheckoutSessionAsync(new CheckoutRequest(Guid.NewGuid(), "x", 1m, 0m, "acct", 0m, null, "ok"), default));
+        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.GetCheckoutSessionAsync("cs", default));
+        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.CreateSellerAccountAsync(Guid.NewGuid(), tokens, default));
+        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.UpdateSellerAccountAsync("acct", tokens, default));
+        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.GetSellerAccountStatusAsync("acct", default));
     }
 
     [Fact]
-    public async Task CreateSellerAccountAsync_throws_PaymentsNotConfigured()
+    public async Task There_is_nothing_to_close_nor_to_receive()
     {
-        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.CreateSellerAccountAsync(Guid.NewGuid(), default));
-    }
-
-    [Fact]
-    public async Task CreateOnboardingLinkAsync_throws_PaymentsNotConfigured()
-    {
-        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.CreateOnboardingLinkAsync("acct", "ok", "ko", default));
-    }
-
-    [Fact]
-    public async Task IsSellerAccountReadyAsync_throws_PaymentsNotConfigured()
-    {
-        await Assert.ThrowsAsync<PaymentsNotConfiguredException>(() => _gateway.IsSellerAccountReadyAsync("acct", default));
-    }
-
-    [Fact]
-    public void ParseWebhook_always_returns_null()
-    {
+        Assert.True(await _gateway.CloseCheckoutSessionAsync("cs", default));
         Assert.Null(_gateway.ParseWebhook("{}", "sig"));
     }
 }

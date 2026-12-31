@@ -5,9 +5,15 @@ using System.Text;
 using System.Text.Json;
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
+using Catalog.Api.Payments;
 using Collector.Contracts.Events;
 using Collector.Testing;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace Catalog.Api.Tests;
@@ -39,7 +45,7 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
     {
         var sellerId = Guid.NewGuid();
         var seller = ClientFor(factory, sellerId);
-        if (onboarded) await seller.PostAsync("/seller/payout-account/onboarding", content: null);
+        if (onboarded) await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1", BankAccountToken = "btok_1" });
         var shop = (await (await seller.PostAsJsonAsync("/shops", new { Name = "Boutique" })).Content.ReadFromJsonAsync<Shop>())!;
         var article = (await (await seller.PostAsJsonAsync($"/shops/{shop.Id}/articles", new
         {
@@ -69,11 +75,12 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         return await anonymous.SendAsync(request);
     }
 
-    private sealed record CreatedOrder(Guid OrderId, string CheckoutUrl);
+    private sealed record CreatedOrder(Guid OrderId);
+    private sealed record PaymentView(string PublishableKey, string? ClientSecret, bool Paid);
     private sealed record OrderView(Guid Id, decimal TotalAmount, decimal CommissionAmount, string Status);
 
     [Fact]
-    public async Task Buyer_creates_an_order_and_gets_a_checkout_url_with_the_5_percent_commission()
+    public async Task Buyer_creates_an_order_and_can_pay_it_on_the_site_with_the_5_percent_commission()
     {
         var (_, article) = await PublishedArticleAsync(price: 100m, shipping: 10m);
         var buyerId = Guid.NewGuid();
@@ -82,7 +89,9 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         var response = await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id });
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var created = (await response.Content.ReadFromJsonAsync<CreatedOrder>())!;
-        Assert.StartsWith("https://checkout.test/", created.CheckoutUrl);
+        PaymentView payment = (await buyer.GetFromJsonAsync<PaymentView>($"/orders/{created.OrderId}/payment"))!;
+        Assert.Equal("pk_test_fake", payment.PublishableKey);
+        Assert.Equal($"cs_test_{created.OrderId:N}_secret", payment.ClientSecret);
 
         var order = (await buyer.GetFromJsonAsync<OrderView>($"/orders/{created.OrderId}"))!;
         Assert.Equal("Pending", order.Status);
@@ -116,16 +125,16 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
     [Fact]
     public async Task An_article_whose_seller_onboarding_is_unfinished_cannot_be_bought()
     {
-        var (_, article) = await PublishedArticleAsync();
-        factory.Payments.SellerAccountsReady = false;
+        factory.Payments.SellerStatus = new SellerAccountStatus(SellerAccountState.Verifying, CanReceiveFunds: false);
         try
         {
+            (_, Article article) = await PublishedArticleAsync();
             var response = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });
             Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         }
         finally
         {
-            factory.Payments.SellerAccountsReady = true;
+            factory.Payments.SellerStatus = new SellerAccountStatus(SellerAccountState.Ready, CanReceiveFunds: true);
         }
     }
 
@@ -210,6 +219,137 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         var second = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });
 
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_simultaneous_buyers_never_both_reserve_the_same_article()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        HttpClient[] buyers = [.. Enumerable.Range(0, 6).Select(_ => ClientFor(factory, Guid.NewGuid()))];
+
+        HttpResponseMessage[] responses = await Task.WhenAll(
+            buyers.Select(b => b.PostAsJsonAsync("/orders", new { ArticleId = article.Id })));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+        Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+    }
+
+    [Fact]
+    public async Task The_same_buyer_coming_back_finds_the_order_already_started()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        HttpClient buyer = ClientFor(factory, Guid.NewGuid());
+        CreatedOrder first = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
+
+        HttpResponseMessage again = await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id });
+
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(first.OrderId, (await again.Content.ReadFromJsonAsync<CreatedOrder>())!.OrderId);
+    }
+
+    [Fact]
+    public async Task A_payment_provider_failure_frees_the_article_immediately()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        factory.Payments.Failing = true;
+        try
+        {
+            HttpResponseMessage failed = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });
+            Assert.Equal(HttpStatusCode.BadGateway, failed.StatusCode);
+        }
+        finally
+        {
+            factory.Payments.Failing = false;
+        }
+
+        HttpResponseMessage retry = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });
+        Assert.Equal(HttpStatusCode.Created, retry.StatusCode);
+    }
+
+    private async Task<Order> SeedAbandonedOrderAsync(Article article)
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        Order order = new()
+        {
+            ArticleId = article.Id, ArticleTitle = article.Title, BuyerId = Guid.NewGuid(), SellerId = Guid.NewGuid(),
+            ItemPrice = 100m, ShippingCost = 10m, CommissionAmount = 5.50m, SellerAccountId = "acct_x",
+            CheckoutSessionId = $"cs_test_{Guid.NewGuid():N}", CreatedAt = DateTimeOffset.UtcNow.AddMinutes(-40),
+        };
+        db.Orders.Add(order);
+        await db.SaveChangesAsync();
+        return order;
+    }
+
+    [Fact]
+    public async Task An_abandoned_payment_is_closed_and_the_article_can_be_bought_by_someone_else()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        Order abandoned = await SeedAbandonedOrderAsync(article);
+
+        HttpResponseMessage response = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Contains(abandoned.CheckoutSessionId!, factory.Payments.ExpiredSessions);
+    }
+
+    [Fact]
+    public async Task An_old_order_that_was_actually_paid_is_not_replaced()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        Order paid = await SeedAbandonedOrderAsync(article);
+        factory.Payments.PaidSessions.Add(paid.CheckoutSessionId!);
+
+        HttpResponseMessage response = await ClientFor(factory, Guid.NewGuid()).PostAsJsonAsync("/orders", new { ArticleId = article.Id });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_payment_received_on_a_cancelled_order_does_not_sell_the_article()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        HttpClient buyer = ClientFor(factory, Guid.NewGuid());
+        CreatedOrder created = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
+        await PostWebhookAsync("Expired", created.OrderId);
+
+        HttpResponseMessage late = await PostWebhookAsync("Completed", created.OrderId);
+
+        Assert.Equal(HttpStatusCode.OK, late.StatusCode);
+        Assert.Equal("Cancelled", (await buyer.GetFromJsonAsync<OrderView>($"/orders/{created.OrderId}"))!.Status);
+        Assert.DoesNotContain(factory.EventBus.PublishedOf<OrderPaidEvent>(), e => e.OrderId == created.OrderId);
+    }
+
+    [Fact]
+    public async Task Only_the_buyer_gets_the_payment_secret_and_only_while_payment_is_expected()
+    {
+        (Guid sellerId, Article article) = await PublishedArticleAsync();
+        HttpClient buyer = ClientFor(factory, Guid.NewGuid());
+        CreatedOrder created = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
+        string url = $"/orders/{created.OrderId}/payment";
+
+        Assert.Equal(HttpStatusCode.NotFound, (await ClientFor(factory, sellerId).GetAsync(url)).StatusCode);
+
+        await PostWebhookAsync("Completed", created.OrderId);
+        Assert.Equal(new PaymentView("pk_test_fake", null, Paid: true), await buyer.GetFromJsonAsync<PaymentView>(url));
+    }
+
+    [Fact]
+    public async Task Payments_answer_503_when_a_Stripe_key_is_missing()
+    {
+        (_, Article article) = await PublishedArticleAsync();
+        using WebApplicationFactory<Program> withoutKey = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPaymentGateway>();
+            services.AddSingleton<IPaymentGateway>(new StripePaymentGateway(
+                Options.Create(new StripeOptions { SecretKey = "sk_test_dummy" }), new ConfigurationBuilder().Build()));
+        }));
+        HttpClient buyer = withoutKey.CreateClient();
+        buyer.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", TestJwtTokenFactory.IssueToken(Guid.NewGuid(), "Buyer", "Seller"));
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).StatusCode);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await buyer.GetAsync("/seller/payout-account")).StatusCode);
     }
 
     [Fact]

@@ -27,7 +27,7 @@ contexte et les conséquences, tirés du README (sections 5 à 13) et du code.
 | [0018](0018-nom-de-domaine.md) | [Nom de domaine romainmurier.com](0018-nom-de-domaine.md) | 2026-10-14 | Accepté |
 | [0019](0019-separation-des-secrets.md) | [Séparation des secrets entre GitHub et Infisical](0019-separation-des-secrets.md) | 2026-10-15 | Accepté |
 | [0020](0020-mot-de-passe-sa-par-service.md) | [Un mot de passe SQL Server « sa » distinct par service](0020-mot-de-passe-sa-par-service.md) | 2026-10-16 | Remplacé par [0032](0032-sql-server-unique-par-environnement.md) |
-| [0021](0021-paiement-stripe-connect.md) | [Paiement par Stripe Checkout et Stripe Connect Express](0021-paiement-stripe-connect.md) | 2026-10-20 | Accepté |
+| [0021](0021-paiement-stripe-connect.md) | [Paiement sur le site avec Stripe Connect](0021-paiement-stripe-connect.md) | 2026-10-20 | Accepté |
 | [0022](0022-traitements-recurrents-airflow.md) | [Traitements récurrents par l'Airflow existant](0022-traitements-recurrents-airflow.md) | 2026-10-20 | Accepté |
 | [0023](0023-stack-de-monitoring.md) | [Stack de monitoring minimale dans un namespace partagé](0023-stack-de-monitoring.md) | 2026-10-20 | Accepté |
 | [0024](0024-deploiements-annexes.md) | [Déploiements annexes en parallèle de l'application](0024-deploiements-annexes.md) | 2026-10-20 | Accepté |

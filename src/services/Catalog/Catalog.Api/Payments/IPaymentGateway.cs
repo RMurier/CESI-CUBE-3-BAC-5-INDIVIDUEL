@@ -7,10 +7,39 @@ public sealed record CheckoutRequest(
     decimal ShippingCost,
     string SellerAccountId,
     decimal CommissionAmount,
-    string SuccessUrl,
-    string CancelUrl);
+    string? BuyerEmail,
+    string ReturnUrl);
 
-public sealed record CheckoutSessionResult(string SessionId, string Url);
+/// <summary>
+/// Jetons créés par Stripe.js dans le navigateur du vendeur : ils remplacent son identité et son IBAN,
+/// que nos serveurs ne voient donc jamais.
+/// </summary>
+public sealed record SellerAccountTokens(string? AccountToken, string? BankAccountToken);
+
+public enum SellerAccountState
+{
+    /// <summary>Il manque une information (ou elle a été refusée).</summary>
+    Incomplete,
+
+    /// <summary>Une pièce d'identité est demandée.</summary>
+    DocumentRequired,
+
+    /// <summary>Un justificatif de domicile est demandé.</summary>
+    AddressProofRequired,
+
+    /// <summary>Tout est fourni, la vérification est en cours.</summary>
+    Verifying,
+
+    /// <summary>Le compte peut recevoir l'argent des ventes.</summary>
+    Ready,
+}
+
+/// <param name="CanReceiveFunds">Vrai si l'argent d'une vente peut lui être transféré : condition pour vendre.</param>
+public sealed record SellerAccountStatus(SellerAccountState State, bool CanReceiveFunds);
+
+/// <param name="ClientSecret">Permet au navigateur de l'acheteur de régler, tant que la session est ouverte.</param>
+/// <param name="Paid">Vrai si la session a été réglée.</param>
+public sealed record CheckoutSessionView(string? ClientSecret, bool Paid);
 
 public enum PaymentWebhookKind
 {
@@ -26,30 +55,45 @@ public sealed record PaymentWebhookEvent(PaymentWebhookKind Kind, Guid OrderId, 
 /// </summary>
 public interface IPaymentGateway
 {
-    /// <summary>
-    /// Ouvre une session de paiement. Le net (total - commission) est transféré au compte Connect du
-    /// vendeur ; la commission reste sur le compte de la plateforme (destination charge + application fee).
-    /// </summary>
-    Task<CheckoutSessionResult> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken);
-
-    /// <summary>Crée le compte Connect Express du vendeur et renvoie son identifiant.</summary>
-    Task<string> CreateSellerAccountAsync(Guid sellerId, CancellationToken cancellationToken);
-
-    /// <summary>Lien d'onboarding hébergé par Stripe (identité, IBAN) : usage unique, expire vite.</summary>
-    Task<string> CreateOnboardingLinkAsync(string accountId, string returnUrl, string refreshUrl, CancellationToken cancellationToken);
+    /// <summary>Clé publique donnée au navigateur pour créer les jetons et afficher les champs carte.</summary>
+    string PublishableKey { get; }
 
     /// <summary>
-    /// Ferme une session de paiement encore ouverte (l'acheteur ne peut plus payer). Utilisé quand
-    /// l'article est retiré de la vente pendant que la commande est en attente.
+    /// Ouvre une session de paiement et renvoie son identifiant. Le net (total - commission) est transféré
+    /// au compte Connect du vendeur ; la commission reste sur le compte de la plateforme.
     /// </summary>
-    Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken);
+    Task<string> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken);
 
-    /// <summary>Vrai si le compte peut recevoir des transferts (onboarding terminé côté Stripe).</summary>
-    Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken);
+    Task<CheckoutSessionView> GetCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ferme une session de paiement encore ouverte (l'acheteur ne peut plus payer). Renvoie false si
+    /// elle a déjà été réglée : la commande ne doit alors pas être annulée.
+    /// </summary>
+    Task<bool> CloseCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken);
+
+    /// <summary>Crée le compte Connect du vendeur (sans accès à Stripe) et renvoie son identifiant.</summary>
+    Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken);
+
+    /// <summary>Complète ou remplace les informations du vendeur ; un jeton absent laisse la valeur actuelle.</summary>
+    Task UpdateSellerAccountAsync(string accountId, SellerAccountTokens tokens, CancellationToken cancellationToken);
+
+    /// <summary>État du compte, ou null si ce n'est pas un compte géré par Collector (ancien format Express).</summary>
+    Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Vérifie la signature du webhook puis le traduit. Renvoie null si la signature est invalide
     /// (requête non émise par le PSP) ou si l'évènement ne concerne pas une commande Collector.
     /// </summary>
     PaymentWebhookEvent? ParseWebhook(string payload, string? signatureHeader);
+}
+
+public sealed class PaymentsNotConfiguredException() : InvalidOperationException("Paiement non configuré (Stripe:SecretKey ou Stripe:PublishableKey manquante).");
+
+/// <summary>Le prestataire a refusé l'opération ou n'a pas répondu. Le détail est dans l'exception interne.</summary>
+/// <param name="refused">Vrai si les informations envoyées sont en cause, faux pour une panne.</param>
+public sealed class PaymentProviderException(Exception inner, bool refused = false)
+    : Exception($"Échec chez le prestataire de paiement : {inner.Message}", inner)
+{
+    public bool Refused { get; } = refused;
 }

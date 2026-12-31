@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CardPayment } from "@/components/CardPayment";
 import { getOrder, orderStatusLabel, type Order } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 
@@ -12,10 +13,11 @@ export function OrderDetailClient({ id }: { id: string }) {
   const { auth, loading, getToken } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [paymentSent, setPaymentSent] = useState<boolean>(false);
   const loggedIn = !!auth;
 
-  // Au retour de Stripe, la confirmation arrive par webhook (asynchrone) : on interroge la commande
-  // tant qu'elle est "Pending" plutôt que de faire confiance à l'URL de retour du navigateur.
+  // Après le paiement, la confirmation arrive par webhook (asynchrone) : on interroge la commande
+  // tant qu'elle est "Pending" plutôt que de faire confiance au navigateur.
   const pending = order?.status === "Pending";
   const done = order !== null && !pending;
   useEffect(() => {
@@ -24,7 +26,11 @@ export function OrderDetailClient({ id }: { id: string }) {
     const load = () =>
       getToken()
         .then((token) => getOrder(token, id))
-        .then((o) => !cancelled && setOrder(o))
+        .then((o) => {
+          if (cancelled) return;
+          setOrder(o);
+          setError(null);
+        })
         .catch((err: Error) => !cancelled && setError(err.message));
     load();
     if (done) {
@@ -52,7 +58,8 @@ export function OrderDetailClient({ id }: { id: string }) {
       </p>
     );
   }
-  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
+  // Une actualisation ratée ne doit pas effacer la page : l'acheteur est peut-être en train de payer.
+  if (error && !order) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
   if (!order) return <p className="text-sm text-zinc-500">Chargement de la commande…</p>;
 
   return (
@@ -61,7 +68,7 @@ export function OrderDetailClient({ id }: { id: string }) {
       <p className="text-lg">{order.articleTitle}</p>
       <p role="status" className="text-sm font-medium">
         {orderStatusLabel[order.status]}
-        {pending && ", confirmation du paiement en cours…"}
+        {pending && paymentSent && ", confirmation du paiement en cours…"}
       </p>
       <dl className="grid w-fit grid-cols-2 gap-x-8 gap-y-1 text-sm">
         <dt className="text-zinc-500">Article</dt>
@@ -71,6 +78,7 @@ export function OrderDetailClient({ id }: { id: string }) {
         <dt className="font-medium">Total</dt>
         <dd className="font-medium">{currency.format(order.totalAmount)}</dd>
       </dl>
+      {pending && !paymentSent && <CardPayment orderId={id} onPaid={() => setPaymentSent(true)} />}
       <Link href="/" className="text-sm underline">
         Retour au catalogue
       </Link>

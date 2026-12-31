@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
+using Catalog.Api.Payments;
 using Collector.Testing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -34,29 +35,93 @@ public sealed class PayoutAndMaintenanceTests(CatalogApiFactory factory) : IClas
         return client;
     }
 
-    private sealed record OnboardingResponse(string Url);
-    private sealed record PayoutStatus(bool Configured, bool Ready);
+    private sealed record PayoutStatus(string State, string PublishableKey);
 
     [Fact]
-    public async Task A_seller_gets_a_Stripe_onboarding_link_and_then_a_ready_status()
+    public async Task A_seller_sends_only_tokens_and_becomes_ready()
     {
-        var seller = ClientFor(factory, Guid.NewGuid(), "Buyer", "Seller");
+        Guid sellerId = Guid.NewGuid();
+        HttpClient seller = ClientFor(factory, sellerId, "Buyer", "Seller");
+        Assert.Equal("None", (await seller.GetFromJsonAsync<PayoutStatus>("/seller/payout-account"))!.State);
 
-        var onboarding = await seller.PostAsync("/seller/payout-account/onboarding", content: null);
-        Assert.Equal(HttpStatusCode.OK, onboarding.StatusCode);
-        Assert.StartsWith("https://connect.test/", (await onboarding.Content.ReadFromJsonAsync<OnboardingResponse>())!.Url);
+        HttpResponseMessage saved = await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1", BankAccountToken = "btok_1" });
 
-        var status = (await seller.GetFromJsonAsync<PayoutStatus>("/seller/payout-account"))!;
-        Assert.True(status.Configured);
-        Assert.True(status.Ready);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        PayoutStatus status = (await seller.GetFromJsonAsync<PayoutStatus>("/seller/payout-account"))!;
+        Assert.Equal(new PayoutStatus("Ready", "pk_test_fake"), status);
+        Assert.Contains(($"acct_test_{sellerId:N}", new SellerAccountTokens("ct_1", "btok_1")), factory.Payments.SellerTokens);
     }
 
     [Fact]
-    public async Task A_buyer_who_is_not_a_seller_cannot_start_payout_onboarding()
+    public async Task A_ready_seller_can_replace_only_the_bank_account()
     {
-        var buyerOnly = ClientFor(factory, Guid.NewGuid(), "Buyer");
+        Guid sellerId = Guid.NewGuid();
+        HttpClient seller = ClientFor(factory, sellerId, "Buyer", "Seller");
+        await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1", BankAccountToken = "btok_1" });
 
-        var response = await buyerOnly.PostAsync("/seller/payout-account/onboarding", content: null);
+        HttpResponseMessage changed = await seller.PutAsJsonAsync("/seller/payout-account", new { BankAccountToken = "btok_2" });
+
+        Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+        Assert.Contains(($"acct_test_{sellerId:N}", new SellerAccountTokens(null, "btok_2")), factory.Payments.SellerTokens);
+    }
+
+    [Fact]
+    public async Task A_first_setup_without_a_bank_account_is_refused()
+    {
+        HttpClient seller = ClientFor(factory, Guid.NewGuid(), "Buyer", "Seller");
+
+        HttpResponseMessage response = await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_old_Express_account_is_dropped_so_the_seller_can_start_again()
+    {
+        HttpClient seller = ClientFor(factory, Guid.NewGuid(), "Buyer", "Seller");
+        await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1", BankAccountToken = "btok_1" });
+        SellerAccountStatus? current = factory.Payments.SellerStatus;
+        factory.Payments.SellerStatus = null;
+        try
+        {
+            Assert.Equal("None", (await seller.GetFromJsonAsync<PayoutStatus>("/seller/payout-account"))!.State);
+        }
+        finally
+        {
+            factory.Payments.SellerStatus = current;
+        }
+
+        HttpResponseMessage again = await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_2", BankAccountToken = "btok_2" });
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.UnprocessableEntity)]
+    [InlineData(false, HttpStatusCode.BadGateway)]
+    public async Task A_refusal_or_an_outage_saves_nothing_and_says_which(bool refusing, HttpStatusCode expected)
+    {
+        factory.Payments.Refusing = refusing;
+        HttpClient seller = ClientFor(factory, Guid.NewGuid(), "Buyer", "Seller");
+        factory.Payments.Failing = true;
+        try
+        {
+            HttpResponseMessage response = await seller.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1", BankAccountToken = "btok_1" });
+            Assert.Equal(expected, response.StatusCode);
+        }
+        finally
+        {
+            factory.Payments.Failing = false;
+        }
+
+        Assert.Equal("None", (await seller.GetFromJsonAsync<PayoutStatus>("/seller/payout-account"))!.State);
+    }
+
+    [Fact]
+    public async Task A_buyer_who_is_not_a_seller_cannot_set_up_payouts()
+    {
+        HttpClient buyerOnly = ClientFor(factory, Guid.NewGuid(), "Buyer");
+
+        HttpResponseMessage response = await buyerOnly.PutAsJsonAsync("/seller/payout-account", new { AccountToken = "ct_1", BankAccountToken = "btok_1" });
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
@@ -105,6 +170,35 @@ public sealed class PayoutAndMaintenanceTests(CatalogApiFactory factory) : IClas
         var verifyDb = verify.ServiceProvider.GetRequiredService<CatalogDbContext>();
         Assert.Equal(OrderStatus.Cancelled, (await verifyDb.Orders.FindAsync(staleId))!.Status);
         Assert.Equal(OrderStatus.Pending, (await verifyDb.Orders.FindAsync(freshId))!.Status);
+    }
+
+    [Fact]
+    public async Task Stale_orders_already_paid_or_out_of_reach_are_not_cancelled()
+    {
+        Order New() => new()
+        {
+            ArticleId = Guid.NewGuid(), ArticleTitle = "x", BuyerId = Guid.NewGuid(), SellerId = Guid.NewGuid(),
+            ItemPrice = 10m, ShippingCost = 0m, CommissionAmount = 0.50m, SellerAccountId = "acct_x",
+            CheckoutSessionId = $"cs_{Guid.NewGuid():N}", CreatedAt = DateTimeOffset.UtcNow.AddHours(-2),
+        };
+        Order abandoned = New();
+        Order paid = New();
+        Order unreachable = New();
+        factory.Payments.PaidSessions.Add(paid.CheckoutSessionId!);
+        factory.Payments.UnreachableSessions.Add(unreachable.CheckoutSessionId!);
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        db.Orders.AddRange(abandoned, paid, unreachable);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        HttpResponseMessage response = await MaintenanceClient(MaintenanceKey).PostAsync("/internal/maintenance/expire-pending-orders", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(abandoned.CheckoutSessionId!, factory.Payments.ExpiredSessions);
+        Assert.Equal(OrderStatus.Cancelled, (await db.Orders.FindAsync(abandoned.Id))!.Status);
+        Assert.Equal(OrderStatus.Pending, (await db.Orders.FindAsync(paid.Id))!.Status);
+        Assert.Equal(OrderStatus.Pending, (await db.Orders.FindAsync(unreachable.Id))!.Status);
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Options;
 using Stripe;
 using Stripe.Checkout;
@@ -11,108 +12,192 @@ public sealed class StripeOptions
     /// <summary>Clé secrète (sk_test_... en dev/uat). Arrive via Infisical, jamais en dur.</summary>
     public string? SecretKey { get; set; }
 
+    /// <summary>Clé publiable (pk_test_... en dev/uat) : envoyée au navigateur, elle ne permet aucune opération sensible.</summary>
+    public string? PublishableKey { get; set; }
+
     /// <summary>Secret de signature du endpoint webhook (whsec_...).</summary>
     public string? WebhookSecret { get; set; }
 }
 
 /// <summary>
-/// Stripe Checkout hébergé : la saisie de carte se fait sur la page Stripe, aucune donnée de carte ne
-/// transite ni n'est stockée chez Collector (périmètre PCI DSS minimal, SAQ A).
+/// Tout se passe sur le site : les champs carte (Stripe Elements) sont affichés dans notre page et
+/// l'identité du vendeur part en jetons depuis son navigateur. Aucune donnée de carte ni bancaire ne
+/// transite ni n'est stockée chez Collector (périmètre PCI DSS minimal).
 /// </summary>
 public sealed class StripePaymentGateway : IPaymentGateway
 {
     private const string Currency = "eur";
+
+    // Stripe refuse une expiration à moins de 30 min de la réception : une minute de marge pour le trajet.
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(31);
+
     private readonly StripeOptions _options;
+    private readonly string? _siteUrl;
     private readonly SessionService _sessionService;
     private readonly AccountService _accountService;
-    private readonly AccountLinkService _accountLinkService;
 
-    public StripePaymentGateway(IOptions<StripeOptions> options)
+    public StripePaymentGateway(IOptions<StripeOptions> options, IConfiguration config)
     {
         _options = options.Value;
-        var client = new StripeClient(_options.SecretKey);
+        _siteUrl = config["Cors:FrontendOrigin"];
+        StripeClient client = new(_options.SecretKey);
         _sessionService = new SessionService(client);
         _accountService = new AccountService(client);
-        _accountLinkService = new AccountLinkService(client);
     }
 
     /// <summary>Seam de test : substitue les services Stripe (voir StripePaymentGatewayTests).</summary>
     internal StripePaymentGateway(
         IOptions<StripeOptions> options,
         SessionService sessionService,
-        AccountService accountService,
-        AccountLinkService accountLinkService)
+        AccountService accountService)
     {
         _options = options.Value;
+        _siteUrl = "https://collector.test";
         _sessionService = sessionService;
         _accountService = accountService;
-        _accountLinkService = accountLinkService;
     }
 
-    public async Task<CheckoutSessionResult> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken)
+    public string PublishableKey => string.IsNullOrWhiteSpace(_options.PublishableKey)
+        ? throw new PaymentsNotConfiguredException()
+        : _options.PublishableKey;
+
+    public async Task<string> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken)
     {
-        var lineItems = new List<SessionLineItemOptions> { LineItem(request.ArticleTitle, request.ItemPrice) };
+        List<SessionLineItemOptions> lineItems = [LineItem(request.ArticleTitle, request.ItemPrice)];
         if (request.ShippingCost > 0) lineItems.Add(LineItem("Frais de port", request.ShippingCost));
 
-        var session = await _sessionService.CreateAsync(new SessionCreateOptions
+        _ = PublishableKey; // sans elle, l'acheteur ne pourrait pas payer : échouer avant d'ouvrir une session
+        SessionCreateOptions options = new()
         {
             Mode = "payment",
+            // "elements" : les champs carte sont affichés dans notre page, sans redirection.
+            UiMode = "elements",
+            // Carte seule : confirmation immédiate et aucun moyen de paiement qui sortirait du site.
+            AllowedPaymentMethodTypes = ["card"],
+            WalletOptions = new SessionWalletOptionsOptions { Link = new SessionWalletOptionsLinkOptions { Display = "never" } },
             LineItems = lineItems,
+            CustomerEmail = request.BuyerEmail,
             ClientReferenceId = request.OrderId.ToString(),
             Metadata = new Dictionary<string, string> { ["order_id"] = request.OrderId.ToString() },
-            SuccessUrl = request.SuccessUrl,
-            CancelUrl = request.CancelUrl,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(30),
+            ReturnUrl = request.ReturnUrl,
+            ExpiresAt = DateTime.UtcNow.Add(SessionLifetime),
             // Destination charge : Stripe transfère (total - commission) au vendeur et conserve la
-            // commission sur le compte de la plateforme. Montant exact = Order.CommissionAmount.
+            // commission sur le compte de la plateforme. Montant exact = Order.CommissionAmount. Le
+            // tableau de bord de Collector affiche ainsi, par vente, le total, la commission et le reversement.
             PaymentIntentData = new SessionPaymentIntentDataOptions
             {
+                Description = $"{request.ArticleTitle} (commande {request.OrderId})",
                 ApplicationFeeAmount = ToCents(request.CommissionAmount),
                 TransferData = new SessionPaymentIntentDataTransferDataOptions { Destination = request.SellerAccountId },
                 Metadata = new Dictionary<string, string> { ["order_id"] = request.OrderId.ToString() },
             },
-        }, cancellationToken: cancellationToken);
+        };
 
-        return new CheckoutSessionResult(session.Id, session.Url);
+        Session session = await CallAsync(() => _sessionService.CreateAsync(options, cancellationToken: cancellationToken), cancellationToken);
+        return session.Id;
     }
 
-    public async Task<string> CreateSellerAccountAsync(Guid sellerId, CancellationToken cancellationToken)
+    public async Task<CheckoutSessionView> GetCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken)
     {
-        var account = await _accountService.CreateAsync(new AccountCreateOptions
+        Session session = await CallAsync(() => _sessionService.GetAsync(sessionId, cancellationToken: cancellationToken), cancellationToken);
+        return new CheckoutSessionView(session.Status == "open" ? session.ClientSecret : null, Paid: session.Status == "complete");
+    }
+
+    public async Task<bool> CloseCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        try
         {
-            Type = "express",
+            await CallAsync(() => _sessionService.ExpireAsync(sessionId, cancellationToken: cancellationToken), cancellationToken);
+            return true;
+        }
+        catch (PaymentProviderException)
+        {
+            // Refus attendu quand la session n'est plus ouverte : reste à savoir si elle a expiré ou été réglée.
+            Session session = await CallAsync(() => _sessionService.GetAsync(sessionId, cancellationToken: cancellationToken), cancellationToken);
+            return session.Status switch
+            {
+                "expired" => true,
+                "complete" => false,
+                _ => throw new PaymentProviderException(new InvalidOperationException("Session de paiement encore ouverte.")),
+            };
+        }
+    }
+
+    public async Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken)
+    {
+        AccountCreateOptions options = new()
+        {
             Country = "FR",
+            // Compte sans tableau de bord ni page Stripe : c'est Collector qui recueille les informations
+            // demandées, et qui assume les frais et les éventuels soldes négatifs.
+            Controller = new AccountControllerOptions
+            {
+                StripeDashboard = new AccountControllerStripeDashboardOptions { Type = "none" },
+                RequirementCollection = "application",
+                Fees = new AccountControllerFeesOptions { Payer = "application" },
+                Losses = new AccountControllerLossesOptions { Payments = "application" },
+            },
             Capabilities = new AccountCapabilitiesOptions
             {
-                CardPayments = new AccountCapabilitiesCardPaymentsOptions { Requested = true },
+                // Recevoir des transferts suffit : c'est Collector qui encaisse les cartes.
                 Transfers = new AccountCapabilitiesTransfersOptions { Requested = true },
             },
+            BusinessProfile = new AccountBusinessProfileOptions
+            {
+                Mcc = "5931", // objets d'occasion
+                Url = _siteUrl,
+                ProductDescription = "Vente d'objets de collection entre particuliers sur Collector.shop",
+            },
+            AccountToken = tokens.AccountToken,
+            ExternalAccount = tokens.BankAccountToken,
             Metadata = new Dictionary<string, string> { ["seller_id"] = sellerId.ToString() },
-        }, cancellationToken: cancellationToken);
+        };
+
+        Account account = await CallAsync(() => _accountService.CreateAsync(options, cancellationToken: cancellationToken), cancellationToken);
         return account.Id;
     }
 
-    public async Task<string> CreateOnboardingLinkAsync(string accountId, string returnUrl, string refreshUrl, CancellationToken cancellationToken)
+    public async Task UpdateSellerAccountAsync(string accountId, SellerAccountTokens tokens, CancellationToken cancellationToken)
     {
-        var link = await _accountLinkService.CreateAsync(new AccountLinkCreateOptions
+        AccountUpdateOptions options = new();
+        if (tokens.AccountToken is not null) options.AccountToken = tokens.AccountToken;
+        if (tokens.BankAccountToken is not null) options.ExternalAccount = tokens.BankAccountToken;
+        await CallAsync(() => _accountService.UpdateAsync(accountId, options, cancellationToken: cancellationToken), cancellationToken);
+    }
+
+    public async Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken)
+    {
+        Account account = await CallAsync(() => _accountService.GetAsync(accountId, cancellationToken: cancellationToken), cancellationToken);
+        // Compte Express d'avant le paiement sur le site : Stripe y gère lui-même les informations, on ne peut pas le compléter.
+        if (account.Controller?.RequirementCollection != "application") return null;
+
+        List<string> due = [.. account.Requirements?.CurrentlyDue ?? [], .. account.Requirements?.PastDue ?? []];
+        bool canReceiveFunds = account.Capabilities?.Transfers == "active";
+
+        // Toute demande prime sur "prêt" (pièce, RIB refusé) : sans réponse, les versements seraient suspendus.
+        SellerAccountState state = due.Any(field => field.Contains("verification.document", StringComparison.Ordinal)) ? SellerAccountState.DocumentRequired
+            : due.Any(field => field.Contains("verification.additional_document", StringComparison.Ordinal)) ? SellerAccountState.AddressProofRequired
+            : due.Count > 0 ? SellerAccountState.Incomplete
+            : canReceiveFunds ? SellerAccountState.Ready
+            : SellerAccountState.Verifying;
+        return new SellerAccountStatus(state, canReceiveFunds);
+    }
+
+    private static async Task<T> CallAsync<T>(Func<Task<T>> call, CancellationToken cancellationToken)
+    {
+        try
         {
-            Account = accountId,
-            Type = "account_onboarding",
-            ReturnUrl = returnUrl,
-            RefreshUrl = refreshUrl,
-        }, cancellationToken: cancellationToken);
-        return link.Url;
-    }
-
-    public async Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken)
-    {
-        await _sessionService.ExpireAsync(sessionId, cancellationToken: cancellationToken);
-    }
-
-    public async Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken)
-    {
-        var account = await _accountService.GetAsync(accountId, cancellationToken: cancellationToken);
-        return account.Capabilities?.Transfers == "active";
+            return await call();
+        }
+        catch (StripeException ex)
+        {
+            throw new PaymentProviderException(ex, refused: ex.HttpStatusCode is HttpStatusCode.BadRequest or HttpStatusCode.PaymentRequired);
+        }
+        catch (Exception ex) when (ex is HttpRequestException
+            || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)) // délai dépassé
+        {
+            throw new PaymentProviderException(ex);
+        }
     }
 
     public PaymentWebhookEvent? ParseWebhook(string payload, string? signatureHeader)
@@ -156,25 +241,28 @@ public sealed class StripePaymentGateway : IPaymentGateway
     };
 }
 
-/// <summary>Utilisé quand Stripe:SecretKey n'est pas configurée : les commandes répondent 503 au lieu de planter au démarrage.</summary>
+/// <summary>Utilisé quand Stripe:SecretKey manque : les paiements répondent 503 au lieu de planter au démarrage.</summary>
 public sealed class DisabledPaymentGateway : IPaymentGateway
 {
-    public Task<CheckoutSessionResult> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken) =>
+    public string PublishableKey => throw new PaymentsNotConfiguredException();
+
+    public Task<string> CreateCheckoutSessionAsync(CheckoutRequest request, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();
 
-    public Task<string> CreateSellerAccountAsync(Guid sellerId, CancellationToken cancellationToken) =>
-        throw new PaymentsNotConfiguredException();
-
-    public Task<string> CreateOnboardingLinkAsync(string accountId, string returnUrl, string refreshUrl, CancellationToken cancellationToken) =>
-        throw new PaymentsNotConfiguredException();
-
-    public Task<bool> IsSellerAccountReadyAsync(string accountId, CancellationToken cancellationToken) =>
+    public Task<CheckoutSessionView> GetCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();
 
     // Sans Stripe configuré, aucune session n'a pu être ouverte : rien à fermer.
-    public Task ExpireCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken) => Task.CompletedTask;
+    public Task<bool> CloseCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken) => Task.FromResult(true);
+
+    public Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task UpdateSellerAccountAsync(string accountId, SellerAccountTokens tokens, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
 
     public PaymentWebhookEvent? ParseWebhook(string payload, string? signatureHeader) => null;
 }
-
-public sealed class PaymentsNotConfiguredException() : InvalidOperationException("Paiement non configuré (Stripe:SecretKey manquante).");

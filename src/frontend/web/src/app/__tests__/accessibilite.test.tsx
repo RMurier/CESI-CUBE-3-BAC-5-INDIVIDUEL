@@ -34,7 +34,7 @@ jest.mock("@/lib/api/orders", () => ({
   ...jest.requireActual("@/lib/api/orders"),
   listMyOrders: jest.fn(),
   getPayoutStatus: jest.fn(),
-  startPayoutOnboarding: jest.fn(),
+  savePayoutAccount: jest.fn(),
   createOrder: jest.fn(),
 }));
 jest.mock("@/lib/api/admin", () => ({
@@ -137,7 +137,7 @@ beforeEach(() => {
   (listPublishedArticles as jest.Mock).mockResolvedValue([article]);
   (getArticle as jest.Mock).mockResolvedValue(article);
   (listMyOrders as jest.Mock).mockResolvedValue([order]);
-  (getPayoutStatus as jest.Mock).mockResolvedValue({ configured: false, ready: false });
+  (getPayoutStatus as jest.Mock).mockResolvedValue({ state: "None", publishableKey: "pk_test" });
   (listAdminArticles as jest.Mock).mockResolvedValue([adminArticle]);
   (listUsers as jest.Mock).mockResolvedValue([adminUser]);
   (listRecentMessages as jest.Mock).mockResolvedValue([chatMessage]);
@@ -174,7 +174,7 @@ describe("accessibilité (axe-core, impacts serious et critical)", () => {
     (useAuth as jest.Mock).mockReturnValue(authAs(["Buyer", "Seller"]));
     addKnownShop("u1", { id: "s1", name: "Ma boutique" });
     const { container }: RenderResult = render(<AccountPage />);
-    await screen.findByRole("button", { name: "Configurer mes paiements" });
+    await screen.findByRole("button", { name: "Enregistrer" });
     expect(screen.getByRole("link", { name: "Ma boutique" })).toBeInTheDocument();
     await expectNoSeriousViolations(container);
   });

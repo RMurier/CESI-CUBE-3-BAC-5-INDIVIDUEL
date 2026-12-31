@@ -57,6 +57,7 @@ services:
       - RabbitMq__Password
       - Maintenance__ApiKey
       - Stripe__SecretKey
+      - Stripe__PublishableKey
       - Stripe__WebhookSecret
       - Omnia__ProjectId
       - Omnia__Version

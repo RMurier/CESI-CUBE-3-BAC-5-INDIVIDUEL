@@ -5,14 +5,15 @@ using Microsoft.EntityFrameworkCore;
 namespace Catalog.Api.Payments;
 
 /// <summary>
-/// Quand un article quitte la vente (retrait admin, suspension du vendeur), ses commandes en attente
-/// sont annulées et leur session Stripe fermée : sinon l'acheteur pourrait encore payer un article
-/// retiré. Best-effort côté Stripe : une session déjà payée ou expirée fait échouer l'appel, le
-/// webhook garde alors l'article retiré (voir OrderEndpoints).
+/// Annule des commandes en attente en fermant d'abord leur session Stripe : sinon l'acheteur pourrait
+/// encore payer. Une commande déjà réglée n'est jamais annulée, le webhook la passera à "Paid".
 /// </summary>
 public sealed class PendingOrderCanceller(CatalogDbContext db, IPaymentGateway payments, ILogger<PendingOrderCanceller> logger)
 {
-    /// <summary>Annule les commandes Pending des articles donnés. N'appelle pas SaveChanges : l'appelant le fait.</summary>
+    /// <summary>
+    /// Annule les commandes Pending d'articles qui quittent la vente (retrait admin, suspension du vendeur),
+    /// même si Stripe est injoignable. N'appelle pas SaveChanges : l'appelant le fait.
+    /// </summary>
     public async Task CancelForArticlesAsync(IReadOnlyCollection<Guid> articleIds, CancellationToken cancellationToken)
     {
         if (articleIds.Count == 0) return;
@@ -23,18 +24,28 @@ public sealed class PendingOrderCanceller(CatalogDbContext db, IPaymentGateway p
 
         foreach (Order order in pending)
         {
-            if (order.CheckoutSessionId is not null)
+            try
             {
-                try
-                {
-                    await payments.ExpireCheckoutSessionAsync(order.CheckoutSessionId, cancellationToken);
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    logger.LogWarning(ex, "Impossible de fermer la session de paiement {SessionId} de la commande {OrderId}", order.CheckoutSessionId, order.Id);
-                }
+                await TryCancelAsync(order, cancellationToken);
             }
-            order.Status = OrderStatus.Cancelled;
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogWarning(ex, "Impossible de fermer la session de paiement {SessionId} de la commande {OrderId}", order.CheckoutSessionId, order.Id);
+                order.Status = OrderStatus.Cancelled;
+            }
         }
+    }
+
+    /// <summary>Annule la commande, sauf si elle vient d'être réglée (renvoie alors false). N'appelle pas SaveChanges.</summary>
+    public async Task<bool> TryCancelAsync(Order order, CancellationToken cancellationToken)
+    {
+        if (order.CheckoutSessionId is not null
+            && !await payments.CloseCheckoutSessionAsync(order.CheckoutSessionId, cancellationToken))
+        {
+            return false;
+        }
+
+        order.Status = OrderStatus.Cancelled;
+        return true;
     }
 }

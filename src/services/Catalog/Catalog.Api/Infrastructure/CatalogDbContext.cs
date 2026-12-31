@@ -5,6 +5,8 @@ namespace Catalog.Api.Infrastructure;
 
 public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
 {
+    public const string ActiveOrderIndex = "UX_Orders_ArticleId_Active";
+
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<ArticlePhotoContent> ArticlePhotoContents => Set<ArticlePhotoContent>();
@@ -57,6 +59,9 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.HasKey(o => o.Id);
             entity.HasIndex(o => o.BuyerId);
             entity.HasIndex(o => o.ArticleId);
+            // Un article est unique : une seule commande en attente ou payée à la fois, garanti par la base
+            // même si deux acheteurs cliquent au même instant.
+            entity.HasIndex(o => o.ArticleId, ActiveOrderIndex).IsUnique().HasFilter("[Status] <> N'Cancelled'");
             entity.HasIndex(o => o.CheckoutSessionId);
             entity.Property(o => o.ArticleTitle).HasMaxLength(200).IsRequired();
             entity.Property(o => o.ItemPrice).HasColumnType("decimal(10,2)");

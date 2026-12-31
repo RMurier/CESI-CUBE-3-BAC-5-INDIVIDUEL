@@ -124,4 +124,32 @@ public sealed class CatalogSchemaUpgradesTests(CatalogApiFactory factory) : ICla
         await db.SaveChangesAsync();
         Assert.Equal(TestPhotos.Png, (await db.ArticlePhotoContents.AsNoTracking().SingleAsync(c => c.PhotoId == photo.Id)).Data);
     }
+
+    [Fact]
+    public async Task Upgrade_keeps_a_single_active_order_per_article_before_enforcing_it()
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        await db.Database.ExecuteSqlRawAsync("DROP INDEX [UX_Orders_ArticleId_Active] ON [Orders];");
+        Guid articleId = Guid.NewGuid();
+        Order older = PendingOrder(articleId, DateTimeOffset.UtcNow.AddHours(-1));
+        Order newer = PendingOrder(articleId, DateTimeOffset.UtcNow);
+        db.Orders.AddRange(older, newer);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        await db.EnsureCreatedAndUpToDateAsync();
+        await db.EnsureCreatedAndUpToDateAsync();
+
+        Assert.Equal(OrderStatus.Cancelled, (await db.Orders.AsNoTracking().SingleAsync(o => o.Id == older.Id)).Status);
+        Assert.Equal(OrderStatus.Pending, (await db.Orders.AsNoTracking().SingleAsync(o => o.Id == newer.Id)).Status);
+        db.Orders.Add(PendingOrder(articleId, DateTimeOffset.UtcNow));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+
+    private static Order PendingOrder(Guid articleId, DateTimeOffset createdAt) => new()
+    {
+        ArticleId = articleId, ArticleTitle = "Figurine", BuyerId = Guid.NewGuid(), SellerId = Guid.NewGuid(),
+        ItemPrice = 10m, ShippingCost = 0m, CommissionAmount = 0.50m, SellerAccountId = "acct_x", CreatedAt = createdAt,
+    };
 }

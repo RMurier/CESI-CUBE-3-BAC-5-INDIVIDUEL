@@ -6,15 +6,17 @@ using Catalog.Api.Infrastructure;
 using Catalog.Api.Payments;
 using Collector.Contracts.Events;
 using Collector.Messaging;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Catalog.Api.Endpoints;
 
 public static class OrderEndpoints
 {
-    // Une session Stripe Checkout vit 30 min : tant qu'une commande en attente plus récente existe
-    // pour l'article, on refuse d'en ouvrir une autre (évite deux acheteurs payant le même objet unique).
+    // Durée pendant laquelle l'article est réservé à l'acheteur qui a lancé le paiement.
     private static readonly TimeSpan CheckoutLifetime = TimeSpan.FromMinutes(30);
+
+    private const string AlreadyInProgress = "Un paiement est déjà en cours pour cet article.";
 
     public static void MapOrderEndpoints(this IEndpointRouteBuilder app)
     {
@@ -35,6 +37,8 @@ public static class OrderEndpoints
                 : Results.NotFound();
         }).RequireAuthorization();
 
+        app.MapGet("/orders/{id:guid}/payment", GetPayment).RequireAuthorization();
+
         app.MapPost("/webhooks/stripe", HandleStripeWebhook).AllowAnonymous();
     }
 
@@ -43,10 +47,12 @@ public static class OrderEndpoints
         ClaimsPrincipal principal,
         CatalogDbContext db,
         IPaymentGateway payments,
+        PendingOrderCanceller canceller,
         IConfiguration config,
+        ILogger<Order> logger,
         CancellationToken cancellationToken)
     {
-        var buyerId = UserId(principal);
+        Guid buyerId = UserId(principal);
 
         var article = await db.Articles.FindAsync([request.ArticleId], cancellationToken);
         if (article is null) return Results.NotFound();
@@ -62,50 +68,107 @@ public static class OrderEndpoints
             return Results.BadRequest(new { message = "Vous ne pouvez pas acheter votre propre article." });
         }
 
-        // Sans compte Connect actif, on ne pourrait pas reverser le net au vendeur : on refuse AVANT d'encaisser.
-        var payoutAccount = await PayoutEndpoints.GetReadyAccountAsync(db, payments, shop.SellerId, cancellationToken);
-        if (payoutAccount is null)
-        {
-            return Results.Conflict(new { message = "Le vendeur n'a pas encore configuré ses paiements." });
-        }
-
-        var since = DateTimeOffset.UtcNow - CheckoutLifetime;
-        if (await db.Orders.AnyAsync(o => o.ArticleId == article.Id && o.Status == OrderStatus.Pending && o.CreatedAt > since, cancellationToken))
-        {
-            return Results.Conflict(new { message = "Un paiement est déjà en cours pour cet article." });
-        }
-
-        var order = new Order
-        {
-            ArticleId = article.Id,
-            ArticleTitle = article.Title,
-            BuyerId = buyerId,
-            SellerId = shop.SellerId,
-            ItemPrice = article.Price,
-            ShippingCost = article.ShippingCost,
-            CommissionAmount = Order.ComputeCommission(article.Price + article.ShippingCost),
-            SellerAccountId = payoutAccount.StripeAccountId,
-        };
-
-        var frontendOrigin = config["Cors:FrontendOrigin"]!.TrimEnd('/');
-        CheckoutSessionResult session;
         try
         {
-            session = await payments.CreateCheckoutSessionAsync(new CheckoutRequest(
-                order.Id, order.ArticleTitle, order.ItemPrice, order.ShippingCost, order.SellerAccountId, order.CommissionAmount,
-                SuccessUrl: $"{frontendOrigin}/commandes/{order.Id}?paiement=ok",
-                CancelUrl: $"{frontendOrigin}/commandes/{order.Id}?paiement=annule"), cancellationToken);
+            // Sans compte Connect actif, on ne pourrait pas reverser le net au vendeur : on refuse AVANT d'encaisser.
+            SellerPayoutAccount? payoutAccount = await PayoutEndpoints.GetReadyAccountAsync(db, payments, shop.SellerId, cancellationToken);
+            if (payoutAccount is null)
+            {
+                return Results.Conflict(new { message = "Le vendeur n'a pas encore configuré ses paiements." });
+            }
+
+            Order? pending = await db.Orders
+                .Where(o => o.ArticleId == article.Id && o.Status == OrderStatus.Pending)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (pending is not null)
+            {
+                if (pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
+                {
+                    // L'acheteur revient sur l'article : il retrouve sa commande au lieu d'être bloqué par elle.
+                    return pending.BuyerId == buyerId && pending.CheckoutSessionId is not null
+                        ? Results.Ok(new { orderId = pending.Id })
+                        : Results.Conflict(new { message = AlreadyInProgress });
+                }
+
+                if (!await canceller.TryCancelAsync(pending, cancellationToken))
+                {
+                    return Results.Conflict(new { message = "Cet article vient d'être acheté." });
+                }
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            Order order = new()
+            {
+                ArticleId = article.Id,
+                ArticleTitle = article.Title,
+                BuyerId = buyerId,
+                SellerId = shop.SellerId,
+                ItemPrice = article.Price,
+                ShippingCost = article.ShippingCost,
+                CommissionAmount = Order.ComputeCommission(article.Price + article.ShippingCost),
+                SellerAccountId = payoutAccount.StripeAccountId,
+            };
+
+            // Réserver AVANT d'appeler Stripe : l'index unique départage deux acheteurs simultanés.
+            db.Orders.Add(order);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+            {
+                return Results.Conflict(new { message = AlreadyInProgress });
+            }
+
+            string siteUrl = config["Cors:FrontendOrigin"]!.TrimEnd('/');
+            try
+            {
+                order.CheckoutSessionId = await payments.CreateCheckoutSessionAsync(new CheckoutRequest(
+                    order.Id, order.ArticleTitle, order.ItemPrice, order.ShippingCost, order.SellerAccountId, order.CommissionAmount,
+                    BuyerEmail: principal.FindFirstValue(JwtRegisteredClaimNames.Email),
+                    ReturnUrl: $"{siteUrl}/commandes/{order.Id}"), cancellationToken);
+            }
+            catch
+            {
+                // Pas de session, donc pas de paiement possible : l'article redevient libre tout de suite.
+                order.Status = OrderStatus.Cancelled;
+                await db.SaveChangesAsync(CancellationToken.None);
+                throw;
+            }
+
+            await db.SaveChangesAsync(CancellationToken.None);
+            return Results.Created($"/orders/{order.Id}", new { orderId = order.Id });
         }
-        catch (PaymentsNotConfiguredException)
+        catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
         {
-            return Results.Problem("Le paiement n'est pas disponible pour le moment.", statusCode: StatusCodes.Status503ServiceUnavailable);
+            return PayoutEndpoints.PaymentFailure(ex, logger);
         }
+    }
 
-        order.CheckoutSessionId = session.SessionId;
-        db.Orders.Add(order);
-        await db.SaveChangesAsync(cancellationToken);
+    /// <summary>Ce dont la page de commande a besoin pour afficher les champs carte. Réservé à l'acheteur.</summary>
+    private static async Task<IResult> GetPayment(
+        Guid id,
+        ClaimsPrincipal principal,
+        CatalogDbContext db,
+        IPaymentGateway payments,
+        ILogger<Order> logger,
+        CancellationToken cancellationToken)
+    {
+        Order? order = await db.Orders.FindAsync([id], cancellationToken);
+        if (order is null || order.BuyerId != UserId(principal)) return Results.NotFound();
 
-        return Results.Created($"/orders/{order.Id}", new { orderId = order.Id, checkoutUrl = session.Url });
+        try
+        {
+            CheckoutSessionView session = order is { Status: OrderStatus.Pending, CheckoutSessionId: not null }
+                ? await payments.GetCheckoutSessionAsync(order.CheckoutSessionId, cancellationToken)
+                : new CheckoutSessionView(ClientSecret: null, Paid: order.Status == OrderStatus.Paid);
+            return Results.Ok(new { publishableKey = payments.PublishableKey, session.ClientSecret, session.Paid });
+        }
+        catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
+        {
+            return PayoutEndpoints.PaymentFailure(ex, logger);
+        }
     }
 
     private static async Task<IResult> HandleStripeWebhook(
@@ -161,6 +224,10 @@ public static class OrderEndpoints
             case PaymentWebhookKind.Expired when order.Status == OrderStatus.Pending:
                 order.Status = OrderStatus.Cancelled;
                 await db.SaveChangesAsync(cancellationToken);
+                break;
+
+            case PaymentWebhookKind.Completed when order.Status == OrderStatus.Cancelled:
+                logger.LogWarning("Paiement reçu pour la commande annulée {OrderId} : remboursement manuel requis", order.Id);
                 break;
 
             // Évènement rejoué (le PSP retente tant qu'il n'a pas eu de 2xx) : sans effet, c'est l'idempotence.

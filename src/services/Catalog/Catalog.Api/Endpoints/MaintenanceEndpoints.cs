@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
+using Catalog.Api.Payments;
 using Microsoft.EntityFrameworkCore;
 
 namespace Catalog.Api.Endpoints;
@@ -12,7 +13,7 @@ namespace Catalog.Api.Endpoints;
 /// </summary>
 public static class MaintenanceEndpoints
 {
-    // Une session Stripe Checkout expire après 30 min : au-delà, une commande encore "Pending" est abandonnée.
+    // Une session de paiement expire après 31 min : au-delà, une commande encore "Pending" est abandonnée.
     private static readonly TimeSpan StalePendingAfter = TimeSpan.FromMinutes(35);
 
     public static void MapMaintenanceEndpoints(this IEndpointRouteBuilder app)
@@ -20,13 +21,29 @@ public static class MaintenanceEndpoints
         var group = app.MapGroup("/internal").AddEndpointFilter(RequireMaintenanceKey);
 
         // Filet de sécurité si le webhook checkout.session.expired n'est jamais arrivé : libère l'article.
-        group.MapPost("/maintenance/expire-pending-orders", async (CatalogDbContext db, CancellationToken cancellationToken) =>
+        group.MapPost("/maintenance/expire-pending-orders", async (
+            CatalogDbContext db,
+            PendingOrderCanceller canceller,
+            ILogger<PendingOrderCanceller> logger,
+            CancellationToken cancellationToken) =>
         {
-            var cutoff = DateTimeOffset.UtcNow - StalePendingAfter;
-            var stale = await db.Orders.Where(o => o.Status == OrderStatus.Pending && o.CreatedAt < cutoff).ToListAsync(cancellationToken);
-            foreach (var order in stale) order.Status = OrderStatus.Cancelled;
+            DateTimeOffset cutoff = DateTimeOffset.UtcNow - StalePendingAfter;
+            List<Order> stale = await db.Orders.Where(o => o.Status == OrderStatus.Pending && o.CreatedAt < cutoff).ToListAsync(cancellationToken);
+            int cancelled = 0;
+            foreach (Order order in stale)
+            {
+                try
+                {
+                    if (await canceller.TryCancelAsync(order, cancellationToken)) cancelled++;
+                }
+                catch (PaymentProviderException ex)
+                {
+                    // Stripe injoignable : la commande reste en attente, le prochain passage réessaiera.
+                    logger.LogWarning(ex, "Commande {OrderId} non annulée", order.Id);
+                }
+            }
             await db.SaveChangesAsync(cancellationToken);
-            return Results.Ok(new { cancelled = stale.Count });
+            return Results.Ok(new { cancelled });
         });
 
         // Rapprochement : commissions encaissées sur une période (contrôle comptable quotidien).

@@ -152,7 +152,7 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Nom de domaine | **romainmurier.com** : `dev.collector.romainmurier.com` (dev), `uat.collector.romainmurier.com` (uat), `collector.romainmurier.com` (prod) | 2026-10-14 | Domaine personnel de l'utilisateur, déjà configurable (DNS + cert-manager/Let's Encrypt) |
 | Séparation des secrets | **GitHub** (secrets de **repo**, une seule valeur de chaque) = secrets d'infra CI/CD : `KUBE_CONFIG_B64`, `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, `SONAR_HOST_URL`/`SONAR_TOKEN`. **Infisical** = secrets applicatifs uniquement, jamais lus par la CI, synchronisés en continu vers K8s par l'Infisical Secrets Operator (`resyncInterval: 60`), dont le Secret d'auth (`infisical-machine-identity`) est lui-même reprovisionné à chaque déploiement via `--set` depuis les GitHub Secrets ci-dessus | 2026-10-15 | Les 3 environnements tournent sur le **même cluster OVH physique** : ce sont des valeurs identiques pour dev/uat/prod, donc secret de repo (pas de secret d'environnement : le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production`, dupliquer la valeur n'ajoutait aucune barrière réelle en plus). Objectif annexe : changer de serveur (nouveau `KUBE_CONFIG_B64`) ne doit demander aucune étape manuelle côté Infisical, satisfait en faisant provisionner `infisical-machine-identity` par le chart lui-même |
 | Mot de passe SQL Server par service | `MSSQL_PASSWORD__<service>` : un utilisateur `collector_<service>` par service ; `MSSQL_SA_PASSWORD` réservé à l'initialisation. Chaque pod ne reçoit que ses propres secrets | 2026-12-27 | Remplace « un `sa` par service » (2026-10-16) : plus aucun service n'est administrateur de SQL Server |
-| Paiement | **Stripe Checkout hébergé** en mode test + **Stripe Connect Express** : *destination charge* avec `application_fee_amount`. La commission de 5 % (calculée sur article + port) est **figée et persistée** sur la commande (`Order.CommissionAmount`) et réellement retenue par la plateforme ; le net part sur le compte Connect du vendeur. Un vendeur sans compte Connect actif ne peut pas vendre. Code derrière `IPaymentGateway` (testable sans réseau) | 2026-10-20 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo (exigence utilisateur) |
+| Paiement | **Tout se passe sur le site** (Stripe en mode test, invisible) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Mon compte » et envoyés à Stripe sous forme de jetons. Collector encaisse, garde **5 %** (sur article + port, montant **figé et persisté** dans `Order.CommissionAmount`) et le reste est versé au vendeur (*destination charge*). Le vendeur n'a aucun accès à Stripe ; un vendeur dont le compte n'est pas prêt ne peut pas vendre. Code derrière `IPaymentGateway` (ADR 0021) | 2026-10-20, révisé le 2026-12-31 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo, personne ne quitte le site (exigences utilisateur) |
 | Traitements récurrents | **Airflow existant** de l'utilisateur (aucune nouvelle instance) : endpoints `/internal/*` protégés par `X-Maintenance-Key` (404 si clé absente) appelés par 3 DAGs (`collector_expire_pending_orders`, `collector_purge_refresh_tokens`, `collector_commission_report`), pas de scheduler dans les services. Convention des dépôts `{app}-airflow` : fichiers à plat préfixés `collector_`, un fichier par DAG. dev **et** uat partagent l'instance dev (`/opt/airflow-dev`), une tâche par environnement (`expand`), prod sur `/opt/airflow-prod` | 2026-10-20 | Un seul fichier par DAG pour 2 environnements, aucune collision avec omnia/porty (préfixe), l'instance dev ne peut pas atteindre la prod |
 | Stack de monitoring | **Prometheus + kube-state-metrics + Grafana + Headlamp**, un chart par dossier (`infra/prometheus`, `infra/kube-state-metrics`, `infra/grafana`, `infra/headlamp`), un seul namespace `collector-monitoring` pour les 3 environnements. **Pas d'ArgoCD** (le pipeline fait déjà `helm upgrade`), pas de Loki (logs = Omnia), pas d'Alertmanager. Mot de passe admin Grafana dans Infisical (`/monitoring`). Headlamp en lecture seule (jeton `view`) | 2026-10-20 | RAM limitée sur un serveur unique ; voir les pods se créer pendant les tests de charge sans outil GitOps |
 | Déploiements annexes | Monitoring (`deploy-prometheus`, `deploy-kube-state-metrics`, `deploy-headlamp`, `deploy-grafana` : un job par chart) et DAGs Airflow (`deploy-airflow`) se déploient **en parallèle** de `deploy-dev/uat/prod` et entre eux, avec les mêmes conditions : `needs: build-and-push`, mêmes branches, mêmes environnements GitHub (approbation « production » sur master) | 2026-10-20 | « Mis à jour à chaque push comme l'application » (exigence utilisateur) ; scindé en 4 jobs (un seul job monitoring jugé trop gros) |
@@ -177,7 +177,7 @@ SQL Server commune à l'environnement ([ADR 0032](docs/adr/0032-sql-server-uniqu
 ```mermaid
 flowchart TB
     U["Navigateur<br/>visiteur, acheteur, vendeur, admin"]
-    ST["Stripe<br/>Checkout + Connect"]
+    ST["Stripe<br/>Paiements + Connect"]
     SMTP["SMTP OVH"]
     OM["Omnia<br/>logs centralisés"]
     INF["Infisical<br/>secrets applicatifs"]
@@ -258,9 +258,9 @@ flowchart TB
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
    publication des événements `ArticleSubmittedEvent` / `ArticlePublishedEvent` / `PriceChangedEvent` /
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
-   **Commandes et paiement** : `POST /orders` (Stripe Checkout, commission 5 % retenue), `GET /orders/mine`,
-   `GET /orders/{id}`, `POST /webhooks/stripe` (signature vérifiée, idempotent). **Onboarding vendeur** Stripe
-   Connect : `POST /seller/payout-account/onboarding`, `GET /seller/payout-account`. **Maintenance** (Airflow) :
+   **Commandes et paiement** : `POST /orders` (réserve l'article, commission 5 % retenue), `GET /orders/mine`,
+   `GET /orders/{id}`, `GET /orders/{id}/payment` (champs carte), `POST /webhooks/stripe` (signature vérifiée, idempotent). **RIB du vendeur** :
+   `PUT` et `GET /seller/payout-account` (jetons Stripe uniquement). **Maintenance** (Airflow) :
    `POST /internal/maintenance/expire-pending-orders`, `GET /internal/reports/commissions`.
 3. **Chat** (`src/services/Chat/Chat.Api`) : `ChatHub` SignalR (`/hubs/chat`, JWT via query string
    `access_token`), historique persistant, **filtrage automatique email/téléphone** dans les messages
@@ -277,7 +277,7 @@ flowchart TB
    sans toucher aux consumers (build/buy non tranché par la direction).
 6. **Frontend** (`src/frontend/web`) : Next.js (App Router), `output: "standalone"` pour l'image Docker.
    Headers de sécurité (HSTS, CSP en production), renouvellement automatique du jeton d'accès, achat via
-   Stripe Checkout, pages `/commandes`, onboarding des paiements vendeur sur `/compte`.
+   carte sur la page de la commande, pages `/commandes`, RIB du vendeur sur `/compte`.
 
 **Expérimentation** (critère 1) : RabbitMQ sur Kubernetes, protocole et résultats dans
 [docs/experimentation.md](docs/experimentation.md), scripts dans `infra/lab`.
@@ -449,7 +449,7 @@ voir `infra/helm/collector/README.md`.
   sur les autres routes `/auth/*`, ou avec un corps illisible ou de plus de 4 Ko, sont tracés avec la route, sans hash.
 - **Autorisation** : un vendeur ne publie que dans ses boutiques et ne modifie que ses prix (403 sinon, testé) ;
   une commande n'est lisible que par son acheteur et son vendeur (404 pour un tiers).
-- **Paiement** : Stripe Checkout hébergé (aucune donnée de carte ni bancaire chez Collector), webhook à
+- **Paiement** : carte et RIB envoyés directement du navigateur à Stripe (aucune donnée de carte ni bancaire chez Collector), webhook à
   **signature HMAC vérifiée** (rejeu et falsification testés), traitement idempotent.
 - **Réseau** : NetworkPolicies Helm (refus par défaut ; SQL Server et AMQP réservés aux services, donc fermés au
   frontend ; `/metrics` sur un port dédié jamais routé par Traefik).
@@ -567,7 +567,7 @@ Docker : ils tournent en CI.
 - `/boutiques/[shopId]` : détail boutique + formulaire de publication d'article
   (`POST /shops/{id}/articles`), **polling 3 s** sur `GET /shops/{id}` pour visualiser en direct la
   transition `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
-- `/commandes`, `/commandes/[id]` : commandes de l'acheteur et retour de Stripe Checkout ; l'achat part de
+- `/commandes`, `/commandes/[id]` : commandes de l'acheteur et paiement par carte ; l'achat part de
   `/articles/[id]`.
 - `/admin` : back-office (rôle Admin) : catégories, articles, utilisateurs, messages du chat.
 - `/notifications` : abonnement à un centre d'intérêt (`POST /subscriptions`) + liste des
@@ -703,12 +703,12 @@ qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline f
 ### Étape 4 : Paiement Stripe (fonctionnalité métier, critère #3)
 Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait avant).
 - [x] Entité `Order` (`Pending → Paid | Cancelled` ; l'expédition `Shipped` n'est pas modélisée) + `POST /orders`, `GET /orders/mine`, `GET /orders/{id}`
-- [x] **Stripe Checkout hébergé**, mode test (aucune donnée de carte ne transite chez nous) ; commission 5 %
+- [x] **Paiement par carte sur le site**, mode test (aucune donnée de carte ne transite chez nous) ; commission 5 %
 - [x] Webhook `/webhooks/stripe` avec **vérification de signature**, passe la commande à `Paid` et publie `OrderPaidEvent`
 - [x] Notification consomme `OrderPaidEvent` (acheteur + vendeur)
-- [x] Frontend : bouton « Acheter », page de retour succès/annulation
-- [x] **Stripe Connect Express** : onboarding vendeur (`/seller/payout-account`), commission 5 % réellement prélevée (destination charge), vendeur sans compte actif refusé
-- [x] Secrets Infisical : `Stripe__SecretKey`, `Stripe__WebhookSecret`
+- [x] Frontend : bouton « Acheter », paiement dans la page de la commande
+- [x] **Stripe Connect** : RIB du vendeur saisi sur le site (`/seller/payout-account`), commission 5 % réellement prélevée (destination charge), vendeur sans compte actif refusé
+- [x] Clés Infisical : `Stripe__SecretKey`, `Stripe__PublishableKey`, `Stripe__WebhookSecret`
 
 ### Étape 4 bis : Traitements récurrents (Airflow)
 - [x] Endpoints `/internal/*` protégés par clé `X-Maintenance-Key` (404 si `Maintenance__ApiKey` absente) : expiration des commandes `Pending`, purge des refresh tokens, rapport de commissions
@@ -729,9 +729,9 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 ### Limites connues / dette assumée (à citer dans le plan de remédiation, phase 3)
 Impact, priorité et piste de chaque limite : [docs/plan-remediation.md](docs/plan-remediation.md).
 
-- **Commission 5 % réellement prélevée** (Stripe Connect, mode test) : destination charge avec `application_fee_amount` = `Order.CommissionAmount` (figée et persistée à la commande) ; le net part sur le compte Express du vendeur, la commission reste sur le compte plateforme. Un vendeur sans compte Connect actif ne peut pas vendre (`POST /orders` → 409). Limite : pas de remboursement/litige géré (voir ci-dessous).
+- **Commission 5 % réellement prélevée** (Stripe Connect, mode test) : destination charge avec `application_fee_amount` = `Order.CommissionAmount` (figée et persistée à la commande) ; le net part sur le compte Connect du vendeur, la commission reste sur le compte plateforme. Un vendeur sans compte Connect actif ne peut pas vendre (`POST /orders` → 409). Limite : pas de remboursement/litige géré (voir ci-dessous).
 - **Pas d'outbox transactionnelle** : si RabbitMQ est absent, tout évènement publié après le commit est perdu. Commande payée : pas de notification (le webhook rejoué est idempotent et ne le republie pas) ; article soumis : il reste en attente de contrôle ; inscription : pas d'email de confirmation. Solution : table outbox + publisher en tâche de fond.
-- **Pas de remboursement** : deux paiements simultanés du même objet sont évités par le refus d'une 2ᵉ commande `Pending` (< 30 min), pas par un remboursement automatique.
+- **Pas de remboursement automatique** : deux paiements du même objet sont empêchés par la base (un index unique n'autorise qu'une commande en attente ou payée par article) ; un paiement arrivé sur une commande annulée se rembourse à la main (alerte dans Omnia).
 - **CSP avec `'unsafe-inline'`** sur `script-src` (hydratation Next.js) : passer à des nonces par requête.
 - **`EnsureCreated`** : les tables `Orders` (Catalog) et `RefreshTokens` (Identity) sont ajoutées aux bases existantes par un SQL idempotent (`CatalogSchemaUpgrades`, `IdentitySchemaUpgrades`), à remplacer par de vraies migrations EF Core.
 - **Prometheus sans persistance** (`emptyDir`, rétention 2 j) et alerting limité à une règle Grafana (redémarrages de pods) : choix assumé vu la RAM disponible.
@@ -756,9 +756,9 @@ Impact, priorité et piste de chaque limite : [docs/plan-remediation.md](docs/pl
 Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas `collector.romainmurier.com` lui-même.
 
 **Secrets**
-1. **Stripe** (mode test, **Connect activé**, onboarding vendeur avec « données de test ») : un endpoint webhook **par environnement**
+1. **Stripe** (mode test, **Connect activé**) : un endpoint webhook **par environnement**
    (`https://<domaine>/api/catalog/webhooks/stripe`, évènements `checkout.session.completed` et `checkout.session.expired`) donne
-   chacun son propre `whsec_...` ; renseigner `Stripe__SecretKey` et `Stripe__WebhookSecret` dans le scope Infisical de l'environnement.
+   chacun son propre `whsec_...` ; renseigner `Stripe__SecretKey`, `Stripe__PublishableKey` et `Stripe__WebhookSecret` dans le scope Infisical de l'environnement.
    Carte de test : `4242 4242 4242 4242`.
 2. **Grafana** : `GRAFANA_ADMIN_PASSWORD` dans Infisical (environnement `prod`, dossier `/monitoring`) avant le premier déploiement,
    sinon le pod attend son Secret et le job échoue au bout de 5 min. Headlamp : jeton en lecture seule via
@@ -804,6 +804,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 ---
 | 2026-12-04 | BMAD Method v7 installé (agents dans `.claude/skills`, config `_bmad/`, orchestrateur bmad-loop) ; `AGENTS.md` créé et importé par `CLAUDE.md`. Fins de ligne LF imposées par `.gitattributes` (dépôt renormalisé). Dependabot : seules les montées patch/mineures retenues (#33), majeures écartées (Stripe.net 53, .NET 11, Node 26, TypeScript 7, ESLint 10, Jest 30). Sonar exclut l'outillage BMAD ; image frontend durcie par `apk upgrade` (Trivy). Soutenance fixée en janvier 2027. |
 | 2026-12-27 | **SQL Server** : l'utilisateur juge quinze instances démesurées ; une instance par environnement, une base et un utilisateur par service (ADR 0032). **Secrets** : chaque pod ne reçoit plus que les siens. **Photos d'article** : 1 à 5 par article, stockées en base par Catalog. **Expérimentation RabbitMQ** menée sur un K3s local (`docs/experimentation.md`). |
+| 2026-12-31 | **Paiements entièrement sur le site** (exigence utilisateur, révise l'ADR 0021) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Mon compte », vendeur sans accès à Stripe. **Double vente corrigée** : réservation en base avant l'appel à Stripe, avec un index unique. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*
