@@ -284,7 +284,7 @@ flowchart TB
 **Expérimentation** (critère 1) : RabbitMQ sur Kubernetes, protocole et résultats dans
 [docs/experimentation.md](docs/experimentation.md), scripts dans `infra/lab`.
 
-**Hors services** (dossier `infra/`) : `helm/collector` (l'application), `prometheus`, `kube-state-metrics`, `grafana`,
+**Hors services** (dossier `infra/`) : `helm/collector` (l'application), `seed` (données de démonstration), `prometheus`, `kube-state-metrics`, `grafana`,
 `headlamp` (monitoring) et `airflow` (DAGs de maintenance + déploiement vers l'Airflow existant).
 
 **Traefik** n'est pas un service applicatif du repo : c'est l'ingress déjà présent sur le cluster k3s

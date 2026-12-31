@@ -1,0 +1,397 @@
+{
+  "categories": [
+    "Consoles de salon",
+    "Consoles portables",
+    "Accessoires de jeux vidéo",
+    "Cassettes audio et vidéo",
+    "Vinyles",
+    "Platines et gramophones",
+    "Affiches de cinéma",
+    "Figurines",
+    "Baskets"
+  ],
+  "buyer": "Alex Martin",
+  "sellers": [
+    {
+      "name": "Camille Durand",
+      "shops": [
+        {
+          "name": "Pixel & Nostalgie",
+          "description": "Consoles et accessoires Nintendo, testés un par un.",
+          "articles": [
+            {
+              "title": "Nintendo NES en très bon état",
+              "description": "Console NES testée et fonctionnelle, plastique peu jauni, trappe et ressorts en parfait état. Vendue sans jeu.",
+              "price": 89,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "nes-4.jpg",
+                "nes-1.jpg"
+              ]
+            },
+            {
+              "title": "Super Nintendo version américaine",
+              "description": "Super NES américaine avec ses boutons violets. Nettoyée et testée, alimentation américaine à prévoir.",
+              "price": 119,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "snes-3.jpg",
+                "snes-5.jpg"
+              ]
+            },
+            {
+              "title": "Super Famicom avec manette",
+              "description": "Super Famicom japonaise complète avec sa manette d'origine. Très peu de traces d'usage.",
+              "price": 139,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "snes-1.jpg"
+              ]
+            },
+            {
+              "title": "Nintendo 64 grise et sa manette",
+              "description": "Nintendo 64 avec manette grise, joystick encore ferme. Sortie vidéo et ports manettes testés.",
+              "price": 79.9,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "n64-1.jpg",
+                "n64-4.jpg"
+              ]
+            },
+            {
+              "title": "Game Boy originale de 1989",
+              "description": "La toute première Game Boy. Écran sans ligne morte, compartiment à piles propre.",
+              "price": 75,
+              "parcelSize": "small",
+              "category": "Consoles portables",
+              "photos": [
+                "gameboy-0.jpg",
+                "gameboy-3.jpg"
+              ]
+            },
+            {
+              "title": "Game Boy Color transparente violette",
+              "description": "Coque violette transparente, écran sans rayure, son clair. Cache-piles d'origine présent.",
+              "price": 69.9,
+              "parcelSize": "small",
+              "category": "Consoles portables",
+              "photos": [
+                "gameboy-7.jpg"
+              ]
+            },
+            {
+              "title": "Game Boy Advance violette",
+              "description": "Coloris violet de lancement. Boutons et gâchettes réactifs, quelques micro-rayures au dos.",
+              "price": 49.9,
+              "parcelSize": "small",
+              "category": "Consoles portables",
+              "photos": [
+                "gameboy-4.jpg"
+              ]
+            },
+            {
+              "title": "Game Boy Advance transparente",
+              "description": "Édition translucide, vitre d'écran remplacée à neuf. Livrée avec son cache-piles.",
+              "price": 54.9,
+              "parcelSize": "small",
+              "category": "Consoles portables",
+              "photos": [
+                "gameboy-1.jpg"
+              ]
+            },
+            {
+              "title": "Pistolet Zapper orange pour NES",
+              "description": "Pistolet optique orange pour NES, à utiliser avec une télévision à tube cathodique. Gâchette parfaite.",
+              "price": 29.9,
+              "parcelSize": "medium",
+              "category": "Accessoires de jeux vidéo",
+              "photos": [
+                "nes-5.jpg"
+              ]
+            },
+            {
+              "title": "Pistolet Zapper gris pour NES",
+              "description": "Première version grise du Zapper, plus rare que l'orange. Câble en bon état.",
+              "price": 39.9,
+              "parcelSize": "medium",
+              "category": "Accessoires de jeux vidéo",
+              "photos": [
+                "nes-7.jpg"
+              ]
+            },
+            {
+              "title": "Super Game Boy 2 japonais",
+              "description": "Adaptateur pour jouer aux cartouches Game Boy sur Super Famicom. Coque bleue translucide.",
+              "price": 59,
+              "parcelSize": "small",
+              "category": "Accessoires de jeux vidéo",
+              "photos": [
+                "gameboy-2.jpg"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Génération 16 bits",
+          "description": "Sega, Atari et la grande époque des salles d'arcade.",
+          "articles": [
+            {
+              "title": "Mega Drive japonaise et sa manette",
+              "description": "Mega Drive premier modèle, inscription 16-BIT dorée bien nette. Testée avec plusieurs cartouches.",
+              "price": 99,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "megadrive-0.jpg"
+              ]
+            },
+            {
+              "title": "Mega Drive et Mega-CD",
+              "description": "Ensemble Mega Drive et lecteur Mega-CD. Lentille nettoyée, tiroir révisé. Lourd et encombrant.",
+              "price": 249,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "megadrive-7.jpg"
+              ]
+            },
+            {
+              "title": "Manette Mega Drive six boutons",
+              "description": "Manette six boutons, idéale pour les jeux de combat. Croix directionnelle précise.",
+              "price": 24.9,
+              "parcelSize": "small",
+              "category": "Accessoires de jeux vidéo",
+              "photos": [
+                "megadrive-1.jpg"
+              ]
+            },
+            {
+              "title": "Atari 2600 façade bois",
+              "description": "Le modèle à façade bois et quatre interrupteurs, avec son joystick. Un classique de 1980.",
+              "price": 129,
+              "parcelSize": "large",
+              "category": "Consoles de salon",
+              "photos": [
+                "atari-0.jpg"
+              ]
+            },
+            {
+              "title": "Atari 2600 Junior",
+              "description": "Version compacte de 1986, bande arc-en-ciel intacte. Fonctionne parfaitement.",
+              "price": 64.9,
+              "parcelSize": "medium",
+              "category": "Consoles de salon",
+              "photos": [
+                "atari-4.jpg",
+                "atari-2.jpg"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Sacha Lefèvre",
+      "shops": [
+        {
+          "name": "Le Sillon d'or",
+          "description": "Vinyles, platines et gramophones révisés à la main.",
+          "articles": [
+            {
+              "title": "Vinyle 33 tours, étiquette jaune",
+              "description": "Pressage 33 tours, étiquette jaune sans inscription. Surface propre, écouté une seule fois.",
+              "price": 18,
+              "parcelSize": "medium",
+              "category": "Vinyles",
+              "photos": [
+                "vinyle-0.jpg"
+              ]
+            },
+            {
+              "title": "45 tours Sonny James, Empty Arms",
+              "description": "45 tours Capitol original de 1971, étiquette rouge et orange. Léger bruit de fond en début de face.",
+              "price": 12.5,
+              "parcelSize": "medium",
+              "category": "Vinyles",
+              "photos": [
+                "vinyle-2.jpg"
+              ]
+            },
+            {
+              "title": "Lot de six 45 tours du monde",
+              "description": "Six 45 tours aux pochettes illustrées, difficiles à trouver en France. État d'usage correct.",
+              "price": 45,
+              "parcelSize": "medium",
+              "category": "Vinyles",
+              "photos": [
+                "vinyle-5.jpg"
+              ]
+            },
+            {
+              "title": "Platine valise portable",
+              "description": "Platine valise blanche avec haut-parleurs intégrés, trois vitesses. Tête de lecture récente.",
+              "price": 59,
+              "parcelSize": "large",
+              "category": "Platines et gramophones",
+              "photos": [
+                "vinyle-4.jpg"
+              ]
+            },
+            {
+              "title": "Électrophone Philips portable",
+              "description": "Électrophone Philips dans sa mallette marron. Courroie changée, volume et tonalité sans craquement.",
+              "price": 85,
+              "parcelSize": "large",
+              "category": "Platines et gramophones",
+              "photos": [
+                "tourne-4.jpg"
+              ]
+            },
+            {
+              "title": "Tourne-disque HMV en coffret bois",
+              "description": "Tourne-disque HMV portable, coffret bois d'origine. Révisé, livré avec une pointe de rechange.",
+              "price": 145,
+              "parcelSize": "large",
+              "category": "Platines et gramophones",
+              "photos": [
+                "tourne-1.jpg"
+              ]
+            },
+            {
+              "title": "Chaîne HMV Stereo 1010 et enceintes",
+              "description": "Platine HMV Stereo 1010 avec ses deux enceintes assorties. Son chaud, bois bien conservé.",
+              "price": 220,
+              "parcelSize": "extra-large",
+              "category": "Platines et gramophones",
+              "photos": [
+                "tourne-5.jpg"
+              ]
+            },
+            {
+              "title": "Gramophone HMV à pavillon",
+              "description": "Gramophone ancien à grand pavillon vert, mécanisme à manivelle fonctionnel. Pièce de décoration rare.",
+              "price": 490,
+              "parcelSize": "extra-large",
+              "category": "Platines et gramophones",
+              "photos": [
+                "tourne-2.jpg"
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Bandes magnétiques",
+          "description": "Cassettes audio et vidéo d'avant le numérique.",
+          "articles": [
+            {
+              "title": "Lot de quatre cassettes VHS",
+              "description": "Quatre cassettes VHS et leurs mécanismes, parfaites pour un collectionneur ou un bricoleur.",
+              "price": 15,
+              "parcelSize": "medium",
+              "category": "Cassettes audio et vidéo",
+              "photos": [
+                "vhs-2.jpg"
+              ]
+            },
+            {
+              "title": "Cassette VHS avec étiquette vierge",
+              "description": "Cassette VHS de marque, étiquette d'origine jamais remplie. Bande rembobinée.",
+              "price": 6.5,
+              "parcelSize": "small",
+              "category": "Cassettes audio et vidéo",
+              "photos": [
+                "vhs-4.jpg",
+                "vhs-6.jpg"
+              ]
+            },
+            {
+              "title": "Cassettes audio transparentes",
+              "description": "Deux cassettes audio à coque transparente, bande visible. Son testé des deux côtés.",
+              "price": 9.9,
+              "parcelSize": "small",
+              "category": "Cassettes audio et vidéo",
+              "photos": [
+                "k7-3.jpg"
+              ]
+            },
+            {
+              "title": "Cassette DAT Sony et cassette audio",
+              "description": "Une cassette DAT Sony de 60 minutes et une cassette audio, pour comparer les deux formats.",
+              "price": 14.9,
+              "parcelSize": "small",
+              "category": "Cassettes audio et vidéo",
+              "photos": [
+                "k7-5.jpg"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Noa Garnier",
+      "shops": [
+        {
+          "name": "L'Affiche rétro",
+          "description": "Affiches de cinéma muet, de 1910 à 1930.",
+          "articles": [
+            {
+              "title": "Affiche The Eagle's Claw",
+              "description": "Affiche américaine de western muet des années 1920. Couleurs vives, plis d'époque visibles.",
+              "price": 180,
+              "parcelSize": "large",
+              "category": "Affiches de cinéma",
+              "photos": [
+                "film-0.jpg"
+              ]
+            },
+            {
+              "title": "Affiche Paulchens Millionenkuss",
+              "description": "Affiche allemande illustrée des années 1920, dessin au trait remarquable. Entoilée.",
+              "price": 240,
+              "parcelSize": "large",
+              "category": "Affiches de cinéma",
+              "photos": [
+                "film-2.jpg"
+              ]
+            },
+            {
+              "title": "Affiche A Broadway Scandal, 1918",
+              "description": "Affiche du film muet avec Carmel Myers. Bords légèrement usés, image intacte.",
+              "price": 210,
+              "parcelSize": "large",
+              "category": "Affiches de cinéma",
+              "photos": [
+                "film-15.jpg"
+              ]
+            },
+            {
+              "title": "Affiche Rin-Tin-Tin, A Race for Life",
+              "description": "Affiche Warner Bros. de 1928 avec le célèbre chien Rin-Tin-Tin. Très belle conservation.",
+              "price": 320,
+              "parcelSize": "large",
+              "category": "Affiches de cinéma",
+              "photos": [
+                "film-16.jpg"
+              ]
+            },
+            {
+              "title": "Affiche La Clémence d'Abraham Lincoln",
+              "description": "Affiche française d'un film muet de 1910, avec l'aigle American Kinema. Pièce de collection.",
+              "price": 380,
+              "parcelSize": "large",
+              "category": "Affiches de cinéma",
+              "photos": [
+                "film-22.jpg"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
