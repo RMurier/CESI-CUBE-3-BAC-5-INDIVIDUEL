@@ -27,7 +27,7 @@ public sealed class OfferAndSellerTests(CatalogApiFactory factory) : IClassFixtu
     private HttpClient ClientFor(Guid userId)
     {
         HttpClient client = factory.CreateClient();
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestJwtTokenFactory.IssueToken(userId, "Buyer"));
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", TestJwtTokenFactory.IssueToken(userId, "Buyer", "Seller"));
         return client;
     }
 
