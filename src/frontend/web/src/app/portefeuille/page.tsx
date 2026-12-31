@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PayoutSetup } from "@/components/PayoutSetup";
 import { getWallet, requestPayout, type Wallet, type WalletPayout, type WalletPayoutState, type WalletSale } from "@/lib/api/wallet";
+import { orderStatusLabel } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 
 const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -18,6 +19,8 @@ interface Movement {
   date: string;
   label: string;
   detail: string | null;
+  /** Page de la commande, pour une vente. */
+  href: string | null;
   /** Positif pour une vente, négatif pour un virement, null si l'argent est revenu dans le solde. */
   amount: number | null;
 }
@@ -38,7 +41,8 @@ function movementsOf(wallet: Wallet): Movement[] {
     id: sale.orderId,
     date: sale.paidAt,
     label: `Vente : ${sale.articleTitle}`,
-    detail: null,
+    detail: orderStatusLabel[sale.status],
+    href: `/commandes/${sale.orderId}`,
     amount: sale.amount,
   }));
   const payouts: Movement[] = wallet.payouts.map((payout: WalletPayout) => ({
@@ -46,6 +50,7 @@ function movementsOf(wallet: Wallet): Movement[] {
     date: payout.createdAt,
     label: PAYOUT_LABELS[payout.state],
     detail: payoutDetail(payout),
+    href: null,
     amount: payout.state === "Failed" ? null : -payout.amount,
   }));
   return [...sales, ...payouts].sort((a: Movement, b: Movement) => Date.parse(b.date) - Date.parse(a.date));
@@ -58,7 +63,13 @@ function MovementList({ movements }: Readonly<{ movements: Movement[] }>) {
       {movements.map((movement: Movement) => (
         <li key={movement.id} className="flex items-center justify-between gap-4 py-3">
           <div>
-            <p>{movement.label}</p>
+            {movement.href ? (
+              <Link href={movement.href} className="underline">
+                {movement.label}
+              </Link>
+            ) : (
+              <p>{movement.label}</p>
+            )}
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               {dateFormat.format(new Date(movement.date))}
               {movement.detail && `. ${movement.detail}`}
@@ -162,16 +173,20 @@ export default function WalletPage() {
             </button>
             <dl className="flex flex-wrap gap-x-10 gap-y-2 text-sm">
               <div>
-                <dt className="text-zinc-600 dark:text-zinc-400">En attente (ventes récentes)</dt>
+                <dt className="text-zinc-600 dark:text-zinc-400">Gardé par Collector jusqu&apos;à la réception</dt>
+                <dd className="font-medium">{currency.format(wallet.awaitingReception)}</dd>
+              </div>
+              <div>
+                <dt className="text-zinc-600 dark:text-zinc-400">Versé, bientôt disponible</dt>
                 <dd className="font-medium">{currency.format(wallet.pending)}</dd>
               </div>
               <div>
-                <dt className="text-zinc-600 dark:text-zinc-400">Total gagné, commission déduite</dt>
+                <dt className="text-zinc-600 dark:text-zinc-400">Total gagné, hors frais de port et commission déduite</dt>
                 <dd className="font-medium">{currency.format(wallet.totalEarned)}</dd>
               </div>
             </dl>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
-              L&apos;argent d&apos;une vente devient disponible après quelques jours. Le virement est possible à partir de 1 €. Pensez à le faire dans les 90 jours.
+              L&apos;argent d&apos;une vente arrive ici quand l&apos;acheteur confirme la réception. Selon sa carte, il peut rester quelques jours en attente. Le virement est possible à partir de 1 €. Pensez à le faire dans les 90 jours.
             </p>
           </section>
 

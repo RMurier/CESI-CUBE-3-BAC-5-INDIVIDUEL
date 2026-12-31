@@ -22,6 +22,7 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
   const [actions, setActions] = useState<StripeCheckoutLoadActionsSuccess | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hidden, setHidden] = useState<boolean>(false);
+  const [testMode, setTestMode] = useState<boolean>(false);
   const [paying, setPaying] = useState<boolean>(false);
 
   useEffect(() => {
@@ -41,6 +42,7 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
       }
       if (!payment.clientSecret) throw new Error("Le délai de paiement est dépassé. Retournez sur l'article pour recommencer.");
 
+      setTestMode(payment.publishableKey.startsWith("pk_test_"));
       const stripe: Stripe = await getStripe(payment.publishableKey);
       if (cancelled || !container.current) return;
       const dark: boolean = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
@@ -106,6 +108,12 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
       className="flex max-w-md flex-col gap-4 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]"
     >
       <h2 className="text-lg font-semibold">Payer par carte</h2>
+      {testMode && (
+        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+          Paiement de test, aucun argent réel. Carte 4000 0000 0000 0077 : le vendeur reçoit son argent dès la réception. Date
+          future et code au choix.
+        </p>
+      )}
       <div ref={container} />
       {!actions && !error && <p className="text-sm text-zinc-500">Chargement du paiement…</p>}
       {error && (

@@ -9,4 +9,13 @@ public sealed record OrderPaidEvent(
     Guid SellerId,
     decimal TotalAmount,
     decimal CommissionAmount,
-    DateTimeOffset PaidAt);
+    DateTimeOffset PaidAt,
+    decimal ItemPrice,
+    decimal ShippingCost,
+    decimal SellerAmount);
+
+/// <summary>Publié par Catalog quand le vendeur confirme l'envoi du colis.</summary>
+public sealed record OrderShippedEvent(Guid OrderId, string ArticleTitle, Guid BuyerId, DateTimeOffset ShippedAt);
+
+/// <summary>Publié par Catalog quand l'acheteur confirme la réception : le vendeur est payé.</summary>
+public sealed record OrderReceivedEvent(Guid OrderId, string ArticleTitle, Guid SellerId, decimal SellerAmount, DateTimeOffset ReceivedAt);

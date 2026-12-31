@@ -102,7 +102,7 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
     }
 
     [Fact]
-    public async Task The_commission_and_the_seller_account_are_sent_to_the_payment_provider()
+    public async Task The_seller_is_paid_the_price_minus_the_commission_once_the_buyer_confirms_the_reception()
     {
         var (sellerId, article) = await PublishedArticleAsync(price: 100m, shipping: 10m);
         var buyer = ClientFor(factory, Guid.NewGuid());
@@ -110,8 +110,68 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         var created = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
 
         var checkout = factory.Payments.Requests.Single(r => r.OrderId == created.OrderId);
-        Assert.Equal(5.50m, checkout.CommissionAmount);               // prélevée par la plateforme
-        Assert.Equal($"acct_test_{sellerId:N}", checkout.SellerAccountId); // le net part chez le vendeur
+        Assert.Equal(5.50m, checkout.CommissionAmount);
+        Assert.Equal(94.50m, checkout.SellerAmount); // sans les frais de port
+
+        // Rien n'est versé au vendeur avant la réception.
+        await PostWebhookAsync("Completed", created.OrderId);
+        HttpClient seller = ClientFor(factory, sellerId);
+        Assert.Equal(HttpStatusCode.Conflict, (await buyer.PostAsync($"/orders/{created.OrderId}/received", null)).StatusCode);
+        Assert.Equal("Shipped", (await (await seller.PostAsync($"/orders/{created.OrderId}/shipped", null)).Content.ReadFromJsonAsync<OrderView>())!.Status);
+        Assert.DoesNotContain(factory.Payments.Transfers, t => t.OrderId == created.OrderId);
+
+        Assert.Equal("Received", (await (await buyer.PostAsync($"/orders/{created.OrderId}/received", null)).Content.ReadFromJsonAsync<OrderView>())!.Status);
+        await buyer.PostAsync($"/orders/{created.OrderId}/received", null);
+        SellerTransferRequest transfer = Assert.Single(factory.Payments.Transfers, t => t.OrderId == created.OrderId);
+        Assert.Equal((94.50m, $"acct_test_{sellerId:N}"), (transfer.Amount, transfer.SellerAccountId));
+        Assert.Single(factory.EventBus.PublishedOf<OrderReceivedEvent>(), e => e.OrderId == created.OrderId && e.SellerAmount == 94.50m);
+    }
+
+    [Fact]
+    public async Task Only_the_seller_confirms_the_shipping_and_only_the_buyer_the_reception()
+    {
+        (Guid sellerId, Article article) = await PublishedArticleAsync();
+        HttpClient buyer = ClientFor(factory, Guid.NewGuid());
+        HttpClient seller = ClientFor(factory, sellerId);
+        CreatedOrder created = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
+        string url = $"/orders/{created.OrderId}";
+
+        Assert.Equal(HttpStatusCode.Conflict, (await seller.PostAsync($"{url}/shipped", null)).StatusCode); // pas encore payée
+        await PostWebhookAsync("Completed", created.OrderId);
+        Assert.Equal(HttpStatusCode.NotFound, (await buyer.PostAsync($"{url}/shipped", null)).StatusCode);
+        await seller.PostAsync($"{url}/shipped", null);
+        await seller.PostAsync($"{url}/shipped", null);
+        Assert.Equal(HttpStatusCode.NotFound, (await seller.PostAsync($"{url}/received", null)).StatusCode);
+
+        Assert.Single(factory.EventBus.PublishedOf<OrderShippedEvent>(), e => e.OrderId == created.OrderId);
+        Assert.Contains((await seller.GetFromJsonAsync<List<OrderView>>("/orders/sales"))!, o => o.Id == created.OrderId && o.Status == "Shipped");
+        Assert.Empty((await buyer.GetFromJsonAsync<List<OrderView>>("/orders/sales"))!);
+    }
+
+    [Fact]
+    public async Task A_transfer_that_failed_at_reception_is_retried_when_the_seller_opens_the_wallet()
+    {
+        (Guid sellerId, Article article) = await PublishedArticleAsync();
+        HttpClient buyer = ClientFor(factory, Guid.NewGuid());
+        HttpClient seller = ClientFor(factory, sellerId);
+        CreatedOrder created = (await (await buyer.PostAsJsonAsync("/orders", new { ArticleId = article.Id })).Content.ReadFromJsonAsync<CreatedOrder>())!;
+        await PostWebhookAsync("Completed", created.OrderId);
+        await seller.PostAsync($"/orders/{created.OrderId}/shipped", null);
+
+        factory.Payments.Failing = true;
+        try
+        {
+            Assert.Equal(HttpStatusCode.OK, (await buyer.PostAsync($"/orders/{created.OrderId}/received", null)).StatusCode);
+        }
+        finally
+        {
+            factory.Payments.Failing = false;
+        }
+        Assert.DoesNotContain(factory.Payments.Transfers, t => t.OrderId == created.OrderId);
+
+        await seller.GetAsync("/seller/wallet");
+        await seller.GetAsync("/seller/wallet");
+        Assert.Single(factory.Payments.Transfers, t => t.OrderId == created.OrderId);
     }
 
     [Fact]

@@ -224,7 +224,7 @@ public sealed class PayoutAndMaintenanceTests(CatalogApiFactory factory) : IClas
         Assert.Equal(1, report!.Orders);
         Assert.Equal(110m, report.TotalAmount);
         Assert.Equal(5.50m, report.CommissionAmount);
-        Assert.Equal(104.50m, report.SellerAmount);
+        Assert.Equal(94.50m, report.SellerAmount);
     }
 
     private sealed record Report(int Orders, decimal TotalAmount, decimal CommissionAmount, decimal SellerAmount);

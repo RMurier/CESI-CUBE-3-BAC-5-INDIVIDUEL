@@ -26,15 +26,15 @@ public sealed class EmailConfirmationRequestedConsumer(
             ?? throw new InvalidOperationException("Configuration 'Identity:PublicBaseUrl' manquante.");
         string link = $"{baseUrl.TrimEnd('/')}/auth/confirm-email?token={Uri.EscapeDataString(request.ConfirmationToken)}";
 
-        string body = $"""
-            Bienvenue sur Collector.shop !
-
-            Confirmez votre adresse email en cliquant sur ce lien (valide jusqu'au {request.ExpiresAt:dd/MM/yyyy HH:mm} UTC) :
-            {link}
-
-            Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.
-            """;
-
-        await emailSender.SendAsync(request.UserId, "Confirmez votre adresse email - Collector.shop", body, cancellationToken);
+        EmailContent email = new(
+            "Confirmez votre adresse email",
+            "Bienvenue sur Collector.shop !",
+            "Votre compte est créé. Il reste une étape : confirmer que cette adresse email est bien la vôtre.",
+            "Confirmer mon adresse",
+            link)
+        {
+            Note = "Ce lien est valable 48 heures. Si vous n'êtes pas à l'origine de cette inscription, ignorez cet email.",
+        };
+        await emailSender.SendAsync(request.UserId, email, cancellationToken);
     }
 }

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
+using System.Text;
 
 namespace Notification.Api.Infrastructure;
 
@@ -16,7 +18,7 @@ public sealed class SmtpEmailSender(
     IConfiguration configuration,
     ILogger<SmtpEmailSender> logger) : IEmailSender
 {
-    public async Task SendAsync(Guid userId, string subject, string body, CancellationToken cancellationToken = default)
+    public async Task SendAsync(Guid userId, EmailContent content, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -35,7 +37,15 @@ public sealed class SmtpEmailSender(
                 EnableSsl = true,
                 Credentials = new NetworkCredential(configuration["Smtp:User"], configuration["Smtp:Password"]),
             };
-            using var message = new MailMessage(configuration["Smtp:From"]!, email, subject, body);
+            using MailMessage message = new(configuration["Smtp:From"]!, email)
+            {
+                // Un retour à la ligne (titre d'article) est interdit dans un objet et ferait échouer l'envoi.
+                Subject = string.Join(' ', content.Subject.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)),
+                SubjectEncoding = Encoding.UTF8,
+                Body = content.ToPlainText(),
+                BodyEncoding = Encoding.UTF8,
+            };
+            message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(content.ToHtml(), Encoding.UTF8, MediaTypeNames.Text.Html));
             await client.SendMailAsync(message, cancellationToken);
         }
         catch (Exception ex)

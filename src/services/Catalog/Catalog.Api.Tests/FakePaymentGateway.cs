@@ -56,6 +56,15 @@ public sealed class FakePaymentGateway : IPaymentGateway
         return Task.FromResult(true);
     }
 
+    public ConcurrentQueue<SellerTransferRequest> Transfers { get; } = [];
+
+    public Task<string> TransferToSellerAsync(SellerTransferRequest request, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing();
+        Transfers.Enqueue(request);
+        return Task.FromResult($"tr_test_{request.OrderId:N}");
+    }
+
     public Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken)
     {
         ThrowIfFailing();

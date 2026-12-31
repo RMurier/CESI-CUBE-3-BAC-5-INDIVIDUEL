@@ -44,6 +44,17 @@ describe("CardPayment", () => {
     expect(destroy).toHaveBeenCalled();
   });
 
+  it("donne la carte de test à utiliser, sauf avec une vraie clé", async () => {
+    (getOrderPayment as jest.Mock).mockResolvedValue({ publishableKey: "pk_test_1", clientSecret: "secret", paid: false });
+    const { unmount }: { unmount: () => void } = render(<CardPayment orderId="o1" onPaid={jest.fn()} />);
+    expect(await screen.findByText(/4000 0000 0000 0077/)).toBeInTheDocument();
+    unmount();
+    (getOrderPayment as jest.Mock).mockResolvedValue({ publishableKey: "pk_live_1", clientSecret: "secret", paid: false });
+    render(<CardPayment orderId="o1" onPaid={jest.fn()} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Payer" })).toBeEnabled());
+    expect(screen.queryByText(/Paiement de test/)).not.toBeInTheDocument();
+  });
+
   it("affiche le refus de la carte et permet de réessayer", async () => {
     confirm.mockResolvedValue({ type: "error", error: { message: "Carte refusée" } });
     const onPaid = jest.fn();

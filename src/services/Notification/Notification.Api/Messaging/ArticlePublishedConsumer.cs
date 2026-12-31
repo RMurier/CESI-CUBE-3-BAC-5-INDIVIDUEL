@@ -21,6 +21,8 @@ public sealed class ArticlePublishedConsumer(
     {
         var db = scopedServices.GetRequiredService<NotificationDbContext>();
         var emailSender = scopedServices.GetRequiredService<IEmailSender>();
+        IConfiguration configuration = scopedServices.GetRequiredService<IConfiguration>();
+        string price = EmailContent.Euros(publishedEvent.Price);
 
         var matchingSubscriptions = await db.Subscriptions
             .Where(s => publishedEvent.Title.Contains(s.Keyword))
@@ -28,10 +30,19 @@ public sealed class ArticlePublishedConsumer(
 
         foreach (var subscription in matchingSubscriptions)
         {
-            var message = $"Nouvel article correspondant à votre intérêt « {subscription.Keyword} » : {publishedEvent.Title} ({publishedEvent.Price:C})";
+            string message = $"Nouvel article correspondant à votre intérêt « {subscription.Keyword} » : {publishedEvent.Title} ({price})";
 
             db.Notifications.Add(new UserNotification { UserId = subscription.UserId, Message = message });
-            await emailSender.SendAsync(subscription.UserId, "Nouvel article Collector.shop", message, cancellationToken);
+            EmailContent email = new(
+                $"Nouvel article : {publishedEvent.Title}",
+                publishedEvent.Title,
+                $"Cet article vient d'être mis en vente et correspond à votre centre d'intérêt « {subscription.Keyword} ».",
+                "Voir l'article",
+                configuration.SiteUrl($"/articles/{publishedEvent.ArticleId}"))
+            {
+                Summary = [("Prix", price)],
+            };
+            await emailSender.SendAsync(subscription.UserId, email, cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

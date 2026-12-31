@@ -30,11 +30,13 @@ public sealed class Order
     /// </summary>
     public required decimal CommissionAmount { get; init; }
 
-    /// <summary>Compte Stripe Connect du vendeur qui reçoit le net (total - commission).</summary>
+    /// <summary>Compte Stripe Connect du vendeur, qui reçoit <see cref="SellerAmount"/> après la réception.</summary>
     public required string SellerAccountId { get; init; }
 
     public decimal TotalAmount => ItemPrice + ShippingCost;
-    public decimal SellerAmount => TotalAmount - CommissionAmount;
+
+    /// <summary>Le vendeur touche le prix de l'article moins la commission. Collector garde les frais de port, qui paient le colis.</summary>
+    public decimal SellerAmount => Math.Max(0m, (TransferId == TransferredAtPayment ? TotalAmount : ItemPrice) - CommissionAmount);
 
     public static decimal ComputeCommission(decimal totalAmount) =>
         Math.Round(totalAmount * CommissionRate, 2, MidpointRounding.AwayFromZero);
@@ -43,4 +45,19 @@ public sealed class Order
     public string? CheckoutSessionId { get; set; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PaidAt { get; set; }
+
+    /// <summary>Envoi confirmé par le vendeur.</summary>
+    public DateTimeOffset? ShippedAt { get; set; }
+
+    /// <summary>Réception confirmée par l'acheteur : l'argent peut alors être versé au vendeur.</summary>
+    public DateTimeOffset? ReceivedAt { get; set; }
+
+    /// <summary>Versement au vendeur chez le prestataire de paiement. Null : Collector garde encore l'argent.</summary>
+    public string? TransferId { get; set; }
+
+    /// <summary>Commandes d'avant la confirmation de réception : versées au vendeur dès le paiement, port compris.</summary>
+    public const string TransferredAtPayment = "at_payment";
+
+    /// <summary>La commission dépasse le prix de l'article : rien à verser.</summary>
+    public const string NothingToTransfer = "none";
 }

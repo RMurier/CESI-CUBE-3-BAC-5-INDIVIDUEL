@@ -48,6 +48,7 @@ else
 builder.Services.AddHostedService<ModerationResultConsumer>();
 builder.Services.AddHostedService<UserSuspendedConsumer>();
 builder.Services.AddScoped<PendingOrderCanceller>();
+builder.Services.AddScoped<SellerPaymentReleaser>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");

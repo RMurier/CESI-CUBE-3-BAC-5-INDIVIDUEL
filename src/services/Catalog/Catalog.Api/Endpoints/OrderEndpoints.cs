@@ -27,6 +27,15 @@ public static class OrderEndpoints
             var orders = await db.Orders.Where(o => o.BuyerId == buyerId).OrderByDescending(o => o.CreatedAt).ToListAsync();
             return Results.Ok(orders.Select(OrderResponse.From));
         }).RequireAuthorization();
+        app.MapGet("/orders/sales", async (ClaimsPrincipal principal, CatalogDbContext db) =>
+        {
+            Guid sellerId = UserId(principal);
+            List<Order> sales = await db.Orders
+                .Where(o => o.SellerId == sellerId && o.Status == OrderStatus.Paid).OrderByDescending(o => o.PaidAt).ToListAsync();
+            return Results.Ok(sales.Select(OrderResponse.From));
+        }).RequireAuthorization();
+        app.MapPost("/orders/{id:guid}/shipped", ConfirmShipping).RequireAuthorization();
+        app.MapPost("/orders/{id:guid}/received", ConfirmReception).RequireAuthorization();
         app.MapGet("/orders/{id:guid}", async (Guid id, ClaimsPrincipal principal, CatalogDbContext db) =>
         {
             var userId = UserId(principal);
@@ -125,7 +134,7 @@ public static class OrderEndpoints
             try
             {
                 order.CheckoutSessionId = await payments.CreateCheckoutSessionAsync(new CheckoutRequest(
-                    order.Id, order.ArticleTitle, order.ItemPrice, order.ShippingCost, order.SellerAccountId, order.CommissionAmount,
+                    order.Id, order.ArticleTitle, order.ItemPrice, order.ShippingCost, order.CommissionAmount, order.SellerAmount,
                     BuyerEmail: principal.FindFirstValue(JwtRegisteredClaimNames.Email),
                     ReturnUrl: $"{siteUrl}/commandes/{order.Id}"), cancellationToken);
             }
@@ -169,6 +178,52 @@ public static class OrderEndpoints
         {
             return PayoutEndpoints.PaymentFailure(ex, logger);
         }
+    }
+
+    /// <summary>Le vendeur confirme avoir envoyé le colis. Sans effet s'il l'a déjà fait.</summary>
+    private static async Task<IResult> ConfirmShipping(
+        Guid id, ClaimsPrincipal principal, CatalogDbContext db, IEventBus eventBus, CancellationToken cancellationToken)
+    {
+        Guid sellerId = UserId(principal);
+        Order? order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id && o.SellerId == sellerId, cancellationToken);
+        if (order is null) return Results.NotFound();
+        if (order.Status != OrderStatus.Paid) return Results.Conflict(new { message = "Cette commande n'est pas payée." });
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        // Mise à jour conditionnelle : un double clic n'envoie pas deux emails.
+        int updated = await db.Orders.Where(o => o.Id == id && o.ShippedAt == null)
+            .ExecuteUpdateAsync(o => o.SetProperty(x => x.ShippedAt, now), cancellationToken);
+        if (updated == 1)
+        {
+            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now), CancellationToken.None);
+        }
+
+        return Results.Ok(OrderResponse.From(await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id, cancellationToken)));
+    }
+
+    /// <summary>L'acheteur confirme avoir reçu le colis : l'argent est versé au vendeur.</summary>
+    private static async Task<IResult> ConfirmReception(
+        Guid id, ClaimsPrincipal principal, CatalogDbContext db, IEventBus eventBus, SellerPaymentReleaser releaser, CancellationToken cancellationToken)
+    {
+        Guid buyerId = UserId(principal);
+        Order? order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id && o.BuyerId == buyerId, cancellationToken);
+        if (order is null) return Results.NotFound();
+        if (order.ShippedAt is null) return Results.Conflict(new { message = "Le vendeur n'a pas encore confirmé l'envoi." });
+
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        int updated = await db.Orders.Where(o => o.Id == id && o.ReceivedAt == null)
+            .ExecuteUpdateAsync(o => o.SetProperty(x => x.ReceivedAt, now), cancellationToken);
+
+        Order received = await db.Orders.SingleAsync(o => o.Id == id, cancellationToken);
+        // Sans le jeton de la requête : un onglet fermé ne doit pas empêcher de prévenir le vendeur.
+        await releaser.TryReleaseAsync(received, CancellationToken.None);
+        if (updated == 1)
+        {
+            await eventBus.PublishAsync(
+                new OrderReceivedEvent(id, received.ArticleTitle, received.SellerId, received.SellerAmount, now), CancellationToken.None);
+        }
+
+        return Results.Ok(OrderResponse.From(received));
     }
 
     private static async Task<IResult> HandleStripeWebhook(
@@ -218,7 +273,7 @@ public static class OrderEndpoints
 
                 await eventBus.PublishAsync(new OrderPaidEvent(
                     order.Id, order.ArticleId, order.ArticleTitle, order.BuyerId, order.SellerId,
-                    order.TotalAmount, order.CommissionAmount, order.PaidAt.Value), CancellationToken.None);
+                    order.TotalAmount, order.CommissionAmount, order.PaidAt.Value, order.ItemPrice, order.ShippingCost, order.SellerAmount), CancellationToken.None);
                 break;
 
             case PaymentWebhookKind.Expired when order.Status == OrderStatus.Pending:
@@ -242,9 +297,19 @@ public static class OrderEndpoints
 
 public sealed record OrderResponse(
     Guid Id, Guid ArticleId, string ArticleTitle, decimal ItemPrice, decimal ShippingCost,
-    decimal TotalAmount, decimal CommissionAmount, string Status, DateTimeOffset CreatedAt, DateTimeOffset? PaidAt)
+    decimal TotalAmount, decimal CommissionAmount, string Status, DateTimeOffset CreatedAt, DateTimeOffset? PaidAt,
+    Guid SellerId, decimal SellerAmount, DateTimeOffset? ShippedAt, DateTimeOffset? ReceivedAt)
 {
+    /// <summary>Pending, Paid, Shipped, Received ou Cancelled.</summary>
+    public static string StatusOf(Order o) => o switch
+    {
+        { Status: OrderStatus.Paid, ReceivedAt: not null } => "Received",
+        { Status: OrderStatus.Paid, ShippedAt: not null } => "Shipped",
+        _ => o.Status.ToString(),
+    };
+
     public static OrderResponse From(Order o) => new(
         o.Id, o.ArticleId, o.ArticleTitle, o.ItemPrice, o.ShippingCost,
-        o.TotalAmount, o.CommissionAmount, o.Status.ToString(), o.CreatedAt, o.PaidAt);
+        o.TotalAmount, o.CommissionAmount, StatusOf(o), o.CreatedAt, o.PaidAt,
+        o.SellerId, o.SellerAmount, o.ShippedAt, o.ReceivedAt);
 }

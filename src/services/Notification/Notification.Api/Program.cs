@@ -40,6 +40,8 @@ builder.Services.AddDbContext<NotificationDbContext>(options =>
 builder.Services.AddCollectorEventBus(builder.Configuration);
 builder.Services.AddHostedService<ArticlePublishedConsumer>();
 builder.Services.AddHostedService<OrderPaidConsumer>();
+builder.Services.AddHostedService<OrderShippedConsumer>();
+builder.Services.AddHostedService<OrderReceivedConsumer>();
 builder.Services.AddHostedService<EmailConfirmationRequestedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
 // Smtp:Host absent (local dev, tests) = stub de log, comme Stripe/Omnia (voir IEmailSender.cs).

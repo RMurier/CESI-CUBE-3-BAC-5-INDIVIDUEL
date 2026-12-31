@@ -1,4 +1,4 @@
-import { createOrder, getOrder, getOrderPayment, getPayoutStatus, listMyOrders, savePayoutAccount } from "../orders";
+import { confirmReception, confirmShipping, createOrder, getOrder, getOrderPayment, getPayoutStatus, listMyOrders, listMySales, savePayoutAccount } from "../orders";
 
 describe("orders api", () => {
   const fetchMock = jest.fn();
@@ -14,6 +14,18 @@ describe("orders api", () => {
     expect(url).toContain("/orders");
     expect(init.headers.Authorization).toBe("Bearer tok");
     expect(JSON.parse(init.body)).toEqual({ articleId: "a1" });
+  });
+
+  it("confirme l'envoi et la réception, et liste les ventes", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "o1" }) });
+    await confirmShipping("tok", "o1");
+    await confirmReception("tok", "o1");
+    await listMySales("tok");
+    const urls: string[] = fetchMock.mock.calls.map(([url]: [string]) => url);
+    expect(urls[0]).toMatch(/\/orders\/o1\/shipped$/);
+    expect(urls[1]).toMatch(/\/orders\/o1\/received$/);
+    expect(urls[2]).toMatch(/\/orders\/sales$/);
+    expect(fetchMock.mock.calls[0][1].method).toBe("POST");
   });
 
   it("remonte le message d'erreur du serveur", async () => {

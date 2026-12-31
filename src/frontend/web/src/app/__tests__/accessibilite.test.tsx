@@ -34,12 +34,13 @@ jest.mock("@/lib/api/catalog", () => ({
 jest.mock("@/lib/api/orders", () => ({
   ...jest.requireActual("@/lib/api/orders"),
   listMyOrders: jest.fn(),
+  listMySales: jest.fn().mockResolvedValue([]),
   getPayoutStatus: jest.fn(),
   savePayoutAccount: jest.fn(),
   createOrder: jest.fn(),
 }));
 jest.mock("@/lib/api/wallet", () => ({
-  getWallet: async (): Promise<object> => ({ available: 10, pending: 0, totalEarned: 10, sales: [], payouts: [] }),
+  getWallet: async (): Promise<object> => ({ available: 10, pending: 0, awaitingReception: 0, totalEarned: 10, sales: [], payouts: [] }),
   requestPayout: jest.fn(),
 }));
 jest.mock("@/lib/api/admin", () => ({
@@ -101,6 +102,10 @@ const order: Order = {
   status: "Paid",
   createdAt: "2026-01-01T10:00:00Z",
   paidAt: "2026-01-01T10:05:00Z",
+  sellerId: "seller-1",
+  sellerAmount: 94.5,
+  shippedAt: null,
+  receivedAt: null,
 };
 
 const adminArticle: AdminArticle = {
