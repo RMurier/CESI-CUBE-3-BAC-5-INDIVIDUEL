@@ -30,6 +30,7 @@ context: []
 - Quatre tailles dans `ParcelSize` (Catalog), servies par `GET /parcel-sizes` : le site affiche le tarif, le serveur seul le fixe.
 - `POST /shops/{id}/articles` reçoit `parcelSize` à la place de `shippingCost` ; taille absente ou inconnue : 400.
 - L'article garde le montant figé à sa création, donc pas de colonne en plus et les articles existants ne changent pas.
+- Ajout demandé après livraison : chaque taille a des dimensions maximales en plus du poids.
 - Tarifs choisis par défaut, à confirmer par l'utilisateur ; ce ne sont pas ceux d'un transporteur.
 
 ## Review Triage Log

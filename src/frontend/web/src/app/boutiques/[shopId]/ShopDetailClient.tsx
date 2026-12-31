@@ -135,7 +135,7 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
               />
             </label>
-            <div className="flex flex-col gap-1 text-sm">
+            <div className="flex flex-col gap-1 text-sm sm:col-span-2">
               <label htmlFor="parcel-size">Taille du colis</label>
               <select
                 id="parcel-size"
@@ -155,7 +155,8 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 ))}
               </select>
               <p id="parcel-size-help" className="text-xs text-zinc-500">
-                Les frais de port, payés par l&apos;acheteur, en découlent.
+                Colis emballé. Si les dimensions ou le poids dépassent, prenez la taille au-dessus. Les frais de port, payés
+                par l&apos;acheteur, en découlent.
               </p>
             </div>
             <label className="flex flex-col gap-1 text-sm sm:col-span-2">

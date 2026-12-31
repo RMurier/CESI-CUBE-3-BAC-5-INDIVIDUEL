@@ -9,10 +9,10 @@ public sealed record ParcelSize(string Code, string Name, string Description, de
 {
     public static readonly IReadOnlyList<ParcelSize> All =
     [
-        new("small", "Petit", "jusqu'à 500 g : cartes, cassette, pin's", 4.90m),
-        new("medium", "Moyen", "jusqu'à 2 kg : figurine, baskets, poster roulé", 7.90m),
-        new("large", "Grand", "jusqu'à 10 kg : console, coffret, lot", 14.90m),
-        new("extra-large", "Très grand", "jusqu'à 30 kg : borne, meuble, enseigne", 24.90m),
+        new("small", "Petit", "25 × 18 × 5 cm et 500 g maximum : cartes, cassette, pin's", 4.90m),
+        new("medium", "Moyen", "40 × 30 × 20 cm et 2 kg maximum : figurine, baskets, vinyle", 7.90m),
+        new("large", "Grand", "80 × 40 × 40 cm et 10 kg maximum : console, affiche en tube, lot", 14.90m),
+        new("extra-large", "Très grand", "120 × 60 × 60 cm et 30 kg maximum : borne, meuble, enseigne", 24.90m),
     ];
 
     public static ParcelSize? Find(string? code) => All.SingleOrDefault(size => size.Code == code);

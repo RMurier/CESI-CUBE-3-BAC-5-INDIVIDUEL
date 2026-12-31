@@ -29,7 +29,7 @@ const shop = {
 
 const categories: Category[] = [{ id: "c1", name: "Figurines", createdAt: "2026-01-01T00:00:00Z" }];
 
-const parcelSizes: ParcelSize[] = [{ code: "medium", name: "Moyen", description: "jusqu'à 2 kg", shippingCost: 7.9 }];
+const parcelSizes: ParcelSize[] = [{ code: "medium", name: "Moyen", description: "40 × 30 × 20 cm et 2 kg maximum", shippingCost: 7.9 }];
 
 function type(label: RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -109,7 +109,7 @@ describe("ShopDetailClient", () => {
     render(<ShopDetailClient shopId="s1" />);
     await screen.findByText("Publier un article");
     await screen.findByText("Figurines"); // attend le chargement des catégories dans le <select>
-    await screen.findByText(/Moyen, jusqu'à 2 kg \(7,90/);
+    await screen.findByText(/Moyen, 40 × 30 × 20 cm et 2 kg maximum \(7,90/);
     expect(screen.queryByLabelText(/Frais de port/)).not.toBeInTheDocument();
     const fillAll = () => {
       type(/Titre/, "Titre");
