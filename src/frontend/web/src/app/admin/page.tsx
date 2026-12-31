@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { DemoDataPanel } from "@/components/DemoDataPanel";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoDataEnabled } from "@/lib/demo-data";
 import { createCategory, listCategories, type Category } from "@/lib/api/catalog";
 import {
   deleteCategory,
@@ -19,7 +21,7 @@ import {
   type AdminUser,
 } from "@/lib/api/admin";
 
-type Tab = "categories" | "articles" | "users" | "chat";
+type Tab = "categories" | "articles" | "users" | "chat" | "demo";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "categories", label: "Catégories" },
@@ -27,6 +29,9 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "users", label: "Utilisateurs" },
   { id: "chat", label: "Chat" },
 ];
+
+/** Proposé seulement là où DEMO_DATA_ENABLED est activé (dev et uat). */
+const DEMO_TAB: { id: Tab; label: string } = { id: "demo", label: "Données de démo" };
 
 const STATUS_LABELS: Record<AdminArticleStatus, string> = {
   PendingReview: "En cours de contrôle",
@@ -52,6 +57,7 @@ export default function AdminPage() {
   const { auth, loading, getToken } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("categories");
+  const [demoEnabled, setDemoEnabled] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const isAdmin: boolean = auth?.roles?.includes("Admin") ?? false;
@@ -59,6 +65,13 @@ export default function AdminPage() {
   useEffect(() => {
     if (!loading && !auth) router.push("/login");
   }, [loading, auth, router]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    isDemoDataEnabled()
+      .then(setDemoEnabled)
+      .catch(() => setDemoEnabled(false));
+  }, [isAdmin]);
 
   // getToken change de référence à chaque rendu du contexte : le garder dans une ref rend `run`
   // stable, sinon chaque panneau rechargerait ses données en boucle (useEffect dépend de `run`).
@@ -91,7 +104,7 @@ export default function AdminPage() {
       <h1 className="text-3xl font-semibold tracking-tight">Back-office</h1>
 
       <div role="tablist" aria-label="Sections du back-office" className="flex flex-wrap gap-2">
-        {TABS.map((t) => (
+        {(demoEnabled ? [...TABS, DEMO_TAB] : TABS).map((t) => (
           <button
             key={t.id}
             role="tab"
@@ -119,6 +132,12 @@ export default function AdminPage() {
         {tab === "articles" && <ArticlesPanel run={run} />}
         {tab === "users" && <UsersPanel run={run} currentUserId={auth.userId} />}
         {tab === "chat" && <ChatPanel run={run} />}
+        {/* Gardé monté : changer d'onglet ne doit pas faire perdre l'avancement. */}
+        {demoEnabled && (
+          <div hidden={tab !== "demo"}>
+            <DemoDataPanel />
+          </div>
+        )}
       </div>
     </div>
   );

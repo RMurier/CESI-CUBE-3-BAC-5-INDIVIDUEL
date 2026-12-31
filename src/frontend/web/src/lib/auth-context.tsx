@@ -171,6 +171,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setSuspension(message);
         throw new Error(message);
       }
+      // Débit limité : le jeton de renouvellement reste valable, la session aussi.
+      if (res.status === 429) throw new Error("Trop de demandes en même temps, réessayez dans une minute.");
       if (!res.ok) {
         persist(null);
         throw new Error("Session expirée, veuillez vous reconnecter.");

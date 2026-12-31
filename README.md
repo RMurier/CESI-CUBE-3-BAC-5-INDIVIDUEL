@@ -284,7 +284,7 @@ flowchart TB
 **Expérimentation** (critère 1) : RabbitMQ sur Kubernetes, protocole et résultats dans
 [docs/experimentation.md](docs/experimentation.md), scripts dans `infra/lab`.
 
-**Hors services** (dossier `infra/`) : `helm/collector` (l'application), `seed` (données de démonstration), `prometheus`, `kube-state-metrics`, `grafana`,
+**Hors services** (dossier `infra/`) : `helm/collector` (l'application), `prometheus`, `kube-state-metrics`, `grafana`,
 `headlamp` (monitoring) et `airflow` (DAGs de maintenance + déploiement vers l'Airflow existant).
 
 **Traefik** n'est pas un service applicatif du repo : c'est l'ingress déjà présent sur le cluster k3s
@@ -572,6 +572,8 @@ Docker : ils tournent en CI.
 - `/commandes`, `/commandes/[id]` : commandes de l'acheteur et paiement par carte ; l'achat part de
   `/articles/[id]`.
 - `/admin` : back-office (rôle Admin) : catégories, articles, utilisateurs, messages du chat.
+  En dev et uat, un onglet crée des données de démonstration (`global.demoData` du chart Helm ; catalogue et
+  crédits des photos dans `src/frontend/web/public/demo`).
 - `/notifications` : abonnement à un centre d'intérêt (`POST /subscriptions`) + liste des
   notifications in-app (`GET /notifications/{userId}`, `POST /notifications/{id}/read`).
 

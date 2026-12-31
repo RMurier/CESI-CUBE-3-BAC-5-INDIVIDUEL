@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import AdminPage from "../admin/page";
 import { useAuth } from "@/lib/auth-context";
+import { isDemoDataEnabled } from "@/lib/demo-data";
 import { listCategories } from "@/lib/api/catalog";
 import {
   deleteMessage,
@@ -16,6 +17,7 @@ import {
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
+jest.mock("@/lib/demo-data", () => ({ isDemoDataEnabled: jest.fn(), createDemoData: jest.fn() }));
 jest.mock("@/lib/api/catalog", () => ({
   ...jest.requireActual("@/lib/api/catalog"),
   listCategories: jest.fn(),
@@ -62,11 +64,25 @@ const seller: AdminUser = {
 describe("back-office admin", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    (isDemoDataEnabled as jest.Mock).mockResolvedValue(false);
     jest.spyOn(window, "confirm").mockReturnValue(true);
     (listCategories as jest.Mock).mockResolvedValue([{ id: "c1", name: "Posters", createdAt: "2026-11-01T10:00:00Z" }]);
     (listAdminArticles as jest.Mock).mockResolvedValue([article]);
     (listUsers as jest.Mock).mockResolvedValue([seller]);
     (listRecentMessages as jest.Mock).mockResolvedValue([]);
+  });
+
+  it("ne propose les données de démo que là où elles sont activées", async () => {
+    (useAuth as jest.Mock).mockReturnValue(signedInWith(["Admin"]));
+    const { unmount } = render(<AdminPage />);
+    await screen.findByText("Posters");
+    expect(screen.queryByRole("tab", { name: "Données de démo" })).not.toBeInTheDocument();
+    unmount();
+
+    (isDemoDataEnabled as jest.Mock).mockResolvedValue(true);
+    render(<AdminPage />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Données de démo" }));
+    expect(screen.getByRole("button", { name: "Créer les données" })).toBeInTheDocument();
   });
 
   it("refuse l'accès à un utilisateur sans rôle Admin", () => {

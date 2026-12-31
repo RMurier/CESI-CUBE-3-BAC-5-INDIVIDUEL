@@ -112,6 +112,17 @@ describe("AuthProvider", () => {
     expect(r.current.auth).toBeNull();
   });
 
+  it("getToken: débit limité = la session est gardée", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: token, refreshToken: "r1", roles: [] }) });
+    const r: { current: ReturnType<typeof useAuth> } = await mount();
+    await act(() => r.current.login("a", "b"));
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 429 });
+    await act(async () => {
+      await expect(r.current.getToken()).rejects.toThrow("Trop de demandes");
+    });
+    expect(r.current.auth?.refreshToken).toBe("r1");
+  });
+
   describe("compte suspendu", () => {
     type Session = { current: ReturnType<typeof useAuth> };
     const message: string = "Votre compte est suspendu. Contact : x";
