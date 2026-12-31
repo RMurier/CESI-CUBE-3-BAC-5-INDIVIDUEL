@@ -642,7 +642,8 @@ jobs:
     # l'image déployée en prod est bit pour bit celle déjà validée en uat). La release doit donc être
     # créée depuis le HEAD de master, pas un commit plus ancien.
     needs: scan-images
-    if: github.event_name == 'release'
+    # always() : sans lui, le build non lancé sur release ferait aussi sauter ce job. Le scan reste exigé.
+    if: always() && github.event_name == 'release' && needs.scan-images.result == 'success'
     runs-on: self-hosted
     environment: production # environnement GitHub protégé : reviewers requis (config manuelle)
     concurrency:
