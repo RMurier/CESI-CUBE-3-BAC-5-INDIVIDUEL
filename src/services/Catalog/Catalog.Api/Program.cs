@@ -49,6 +49,7 @@ builder.Services.AddHostedService<ModerationResultConsumer>();
 builder.Services.AddHostedService<UserSuspendedConsumer>();
 builder.Services.AddHostedService<UserDeletedConsumer>();
 builder.Services.AddHostedService<UserRenamedConsumer>();
+if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();
 builder.Services.AddScoped<PendingOrderCanceller>();
 builder.Services.AddScoped<SellerPaymentReleaser>();
 builder.Services.AddScoped<PaymentFeeRecorder>();
@@ -239,6 +240,8 @@ app.MapCategoryEndpoints();
 app.MapAdminArticleEndpoints();
 app.MapPersonalDataEndpoints();
 app.MapReviewEndpoints();
+app.MapOfferEndpoints();
+app.MapSellerEndpoints();
 
 await app.RunAsync();
 

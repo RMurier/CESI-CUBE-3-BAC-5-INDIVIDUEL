@@ -21,8 +21,8 @@ export interface ChatMessage {
   content: string;
   sentAt: string;
   isDeleted: boolean;
-  /** Renseigné quand la ligne annonce une étape de la commande au lieu d'un message écrit. */
-  orderStep: OrderStep | null;
+  /** Renseigné quand la ligne annonce une étape de la commande ou une offre de prix, au lieu d'un message écrit. */
+  orderStep: OrderStep | "Offer" | null;
 }
 
 export interface Conversation {
@@ -30,6 +30,8 @@ export interface Conversation {
   articleId: string;
   articleTitle: string;
   otherName: string;
+  buyerId: string;
+  sellerId: string;
   orderId: string | null;
   orderStep: OrderStep | null;
   messages: ChatMessage[];

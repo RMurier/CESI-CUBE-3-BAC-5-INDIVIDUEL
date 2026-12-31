@@ -6,6 +6,7 @@ using Chat.Api.Messaging;
 using Collector.Contracts.Events;
 using Collector.Messaging;
 using Collector.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -74,6 +75,27 @@ public sealed class OrderTimelineTests(ChatApiFactory factory) : IClassFixture<C
         Assert.Equal("Sacha", (await OnlyConversationAsync(ClientFor(_buyerId))).OtherName);
     }
 
+    private Task OfferAsync(Guid offerId, Guid actorId, string status) => HandleAsync(
+        new OfferChangedConsumer(Options.Create(new RabbitMqOptions()), _scopes, NullLogger<OfferChangedConsumer>.Instance),
+        new OfferChangedEvent(offerId, _articleId, "Game Boy", _buyerId, _sellerId, actorId, 70m, status));
+
+    [Fact]
+    public async Task An_offer_and_its_answer_appear_once_and_do_not_look_like_a_delivery()
+    {
+        factory.Catalog.Articles[_articleId] = new ArticleSeller("Game Boy", _sellerId, "Camille");
+        Guid offerId = Guid.NewGuid();
+        await OfferAsync(offerId, _buyerId, "Pending");
+        await OfferAsync(offerId, _buyerId, "Pending");
+        await OfferAsync(offerId, _sellerId, "Accepted");
+
+        ConversationSummary summary = await OnlyConversationAsync(ClientFor(_buyerId));
+        Assert.Equal((null, 1), (summary.OrderStep, summary.UnreadCount));
+        ConversationResponse thread = (await ClientFor(_buyerId).GetFromJsonAsync<ConversationResponse>($"/conversations/{summary.Id}"))!;
+        Assert.Equal((_buyerId, _sellerId), (thread.BuyerId, thread.SellerId));
+        Assert.Equal(["Nouvelle offre : 70,00 €.", "Offre de 70,00 € acceptée."], thread.Messages.Select(m => m.Content));
+        Assert.All(thread.Messages, m => Assert.Equal(OrderStep.Offer, m.OrderStep));
+    }
+
     [Fact]
     public async Task An_event_without_article_is_ignored()
     {
@@ -105,5 +127,30 @@ public sealed class OrderTimelineTests(ChatApiFactory factory) : IClassFixture<C
         ConversationResponse thread = (await seller.GetFromJsonAsync<ConversationResponse>($"/conversations/{id}"))!;
         Assert.Equal("Compte supprimé", thread.OtherName);
         Assert.Equal([OrderStep.Describe(OrderStep.Paid), ChatMessage.ErasedPlaceholder, "Bien noté"], thread.Messages.Select(m => m.Content));
+    }
+}
+
+/// <summary>Base dédiée : ce test efface tout.</summary>
+[Trait("Category", "Integration")]
+public sealed class DataResetTests(ChatApiFactory factory) : IClassFixture<ChatApiFactory>
+{
+    [Fact]
+    public async Task Reset_empties_conversations_and_messages()
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        ChatDbContext db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
+        Conversation conversation = new()
+        {
+            ArticleId = Guid.NewGuid(), BuyerId = Guid.NewGuid(), SellerId = Guid.NewGuid(), ArticleTitle = "t", BuyerName = "a", ShopName = "b",
+        };
+        db.Conversations.Add(conversation);
+        db.Messages.Add(new ChatMessage { ConversationId = conversation.Id.ToString(), SenderId = conversation.BuyerId, Content = "Bonjour" });
+        await db.SaveChangesAsync();
+        DataResetConsumer consumer = new(
+            Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DataResetConsumer>.Instance);
+
+        await ConsumerTestHelper.HandleAsync(consumer, new DataResetRequestedEvent(Guid.NewGuid(), DateTimeOffset.UtcNow), scope.ServiceProvider);
+
+        Assert.Equal(0, await db.Conversations.CountAsync() + await db.Messages.CountAsync());
     }
 }

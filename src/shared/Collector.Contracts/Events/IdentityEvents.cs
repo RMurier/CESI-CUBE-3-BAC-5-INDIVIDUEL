@@ -28,3 +28,11 @@ public sealed record UserRenamedEvent(
     Guid UserId,
     string PreviousName,
     string NewName);
+
+/// <summary>
+/// Publié par Identity quand un admin efface toutes les données d'un environnement de test. Écouté seulement là où
+/// <c>DataReset:Enabled</c> est activé (dev).
+/// </summary>
+public sealed record DataResetRequestedEvent(
+    Guid RequestedBy,
+    DateTimeOffset RequestedAt);

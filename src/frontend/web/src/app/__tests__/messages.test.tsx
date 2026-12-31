@@ -38,6 +38,8 @@ const thread: Conversation = {
   articleId: "a1",
   articleTitle: "Game Boy",
   otherName: "Pixel",
+  buyerId: "u1",
+  sellerId: "u2",
   orderId: null,
   orderStep: null,
   messages: [

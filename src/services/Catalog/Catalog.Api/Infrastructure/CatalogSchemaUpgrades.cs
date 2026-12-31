@@ -136,6 +136,22 @@ public static class CatalogSchemaUpgrades
                     [Data] varbinary(max) NOT NULL
                 );
             END
+
+            IF OBJECT_ID(N'[Offers]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [Offers] (
+                    [Id] uniqueidentifier NOT NULL CONSTRAINT [PK_Offers] PRIMARY KEY,
+                    [ArticleId] uniqueidentifier NOT NULL,
+                    [BuyerId] uniqueidentifier NOT NULL,
+                    [SellerId] uniqueidentifier NOT NULL,
+                    [AuthorId] uniqueidentifier NOT NULL,
+                    [Amount] decimal(10,2) NOT NULL,
+                    [Status] nvarchar(16) NOT NULL,
+                    [CreatedAt] datetimeoffset NOT NULL
+                );
+                CREATE UNIQUE INDEX [UX_Offers_ArticleId_BuyerId_Active] ON [Offers] ([ArticleId], [BuyerId])
+                    WHERE [Status] IN (N'Pending', N'Accepted');
+            END
             """);
     }
 }

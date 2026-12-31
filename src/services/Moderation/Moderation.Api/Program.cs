@@ -30,6 +30,7 @@ builder.Services.AddCollectorEventBus(builder.Configuration);
 builder.Services.AddSingleton<IFraudDetector, RuleBasedFraudDetector>();
 builder.Services.AddHostedService<ArticleSubmittedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
+if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ModerationDbContext>();

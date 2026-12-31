@@ -6,12 +6,14 @@ namespace Catalog.Api.Infrastructure;
 public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
 {
     public const string ActiveOrderIndex = "UX_Orders_ArticleId_Active";
+    public const string ActiveOfferIndex = "UX_Offers_ArticleId_BuyerId_Active";
 
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<Article> Articles => Set<Article>();
     public DbSet<ArticlePhotoContent> ArticlePhotoContents => Set<ArticlePhotoContent>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<DeletedUser> DeletedUsers => Set<DeletedUser>();
     public DbSet<SellerPayoutAccount> SellerPayoutAccounts => Set<SellerPayoutAccount>();
@@ -78,6 +80,15 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.Ignore(o => o.TotalAmount);
             entity.Ignore(o => o.SellerAmount);
             entity.Ignore(o => o.TrackingNumber);
+        });
+
+        modelBuilder.Entity<Offer>(entity =>
+        {
+            entity.HasKey(o => o.Id);
+            entity.Property(o => o.Amount).HasColumnType("decimal(10,2)");
+            entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
+            // Une seule offre en cours ou acceptée par acheteur et par article, garanti par la base.
+            entity.HasIndex(o => new { o.ArticleId, o.BuyerId }, ActiveOfferIndex).IsUnique().HasFilter("[Status] IN (N'Pending', N'Accepted')");
         });
 
         modelBuilder.Entity<Review>(entity =>

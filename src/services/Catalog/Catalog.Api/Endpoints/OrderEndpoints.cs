@@ -86,13 +86,16 @@ public static class OrderEndpoints
                 return Results.Conflict(new { message = "Le vendeur n'a pas encore configuré ses paiements." });
             }
 
+            decimal itemPrice = await OfferEndpoints.PriceForAsync(db, article, buyerId, cancellationToken);
             Order? pending = await db.Orders
                 .Where(o => o.ArticleId == article.Id && o.Status == OrderStatus.Pending)
                 .OrderByDescending(o => o.CreatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
             if (pending is not null)
             {
-                if (pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
+                // Une offre acceptée depuis a baissé son prix : l'ancien paiement est annulé et refait au bon prix.
+                bool priceChanged = pending.BuyerId == buyerId && pending.CheckoutSessionId is not null && pending.ItemPrice > itemPrice;
+                if (!priceChanged && pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
                 {
                     // L'acheteur revient sur l'article : il retrouve sa commande au lieu d'être bloqué par elle.
                     return pending.BuyerId == buyerId && pending.CheckoutSessionId is not null
@@ -113,9 +116,9 @@ public static class OrderEndpoints
                 ArticleTitle = article.Title,
                 BuyerId = buyerId,
                 SellerId = shop.SellerId,
-                ItemPrice = article.Price,
+                ItemPrice = itemPrice,
                 ShippingCost = article.ShippingCost,
-                CommissionAmount = Order.ComputeCommission(article.Price),
+                CommissionAmount = Order.ComputeCommission(itemPrice),
                 SellerAccountId = payoutAccount.StripeAccountId,
             };
 

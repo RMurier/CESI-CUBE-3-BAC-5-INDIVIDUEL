@@ -29,7 +29,7 @@ jest.mock("@/lib/api/catalog", () => ({
   listCategories: jest.fn(),
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
-  getSeller: jest.fn(async () => ({ shopName: "Camille", reputation: { average: null, count: 0 } })),
+  getSeller: jest.fn(async () => ({ sellerId: "v1", shopName: "Camille", reputation: { average: null, count: 0 } })),
   listMyShops: jest.fn(async () => []),
   createCategory: jest.fn(),
 }));
@@ -46,6 +46,8 @@ jest.mock("@/lib/api/wallet", () => ({
   requestPayout: jest.fn(),
 }));
 jest.mock("@/lib/api/admin", () => ({
+  isDataResetEnabled: jest.fn(async () => false),
+  resetAllData: jest.fn(),
   listUsers: jest.fn(),
   suspendUser: jest.fn(),
   reactivateUser: jest.fn(),

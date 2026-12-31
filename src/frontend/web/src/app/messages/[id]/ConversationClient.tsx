@@ -6,7 +6,8 @@ import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { OrderProgress } from "@/components/OrderProgress";
 import { RateOrder } from "@/components/RateOrder";
 import { OrderStepPanel } from "@/components/OrderStepPanel";
-import { getArticle, type Article } from "@/lib/api/catalog";
+import { OfferPanel } from "@/components/OfferPanel";
+import { ArticleStatus, getArticle, type Article } from "@/lib/api/catalog";
 import { getConversation, markConversationRead, sendMessage, type ChatMessage, type Conversation } from "@/lib/api/chat";
 import { getOrder, orderStatusLabel, type Order } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
@@ -16,10 +17,11 @@ const MAX_LENGTH: number = 1000;
 const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
 
-/** Étape de la livraison, au milieu du fil. */
-function StepLine({ message }: Readonly<{ message: ChatMessage }>) {
+/** Étape de la livraison ou offre de prix, au milieu du fil. */
+function StepLine({ message, author }: Readonly<{ message: ChatMessage; author: string }>) {
   return (
     <li className="flex flex-col items-center gap-0.5 border-y border-line py-3 text-center">
+      {message.orderStep === "Offer" && <p className="text-xs text-muted">{author}</p>}
       <p className="font-semibold">{message.content}</p>
       <time dateTime={message.sentAt} className="text-xs text-muted">
         {dateFormat.format(new Date(message.sentAt))}
@@ -33,14 +35,20 @@ function Summary({ conversation, userId }: Readonly<{ conversation: Conversation
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [article, setArticle] = useState<Article | null>(null);
   const [order, setOrder] = useState<Order | null>(null);
-  const { articleId, articleTitle, orderId, orderStep }: Conversation = conversation;
+  const { articleId, articleTitle, orderId, orderStep, sellerId }: Conversation = conversation;
+  const isSeller: boolean = sellerId === userId;
 
   useEffect(() => {
     // Un article retiré n'est plus consultable : on garde alors son titre seul.
+    let active: boolean = true;
     getArticle(articleId)
-      .then(setArticle)
-      .catch(() => setArticle(null));
-  }, [articleId]);
+      .then((loaded: Article) => active && setArticle(loaded))
+      // Une coupure passagère ne doit pas faire disparaître l'article déjà affiché, ni l'offre en cours de saisie.
+      .catch(() => active && setArticle((shown: Article | null) => (shown?.id === articleId ? shown : null)));
+    return () => {
+      active = false;
+    };
+  }, [articleId, conversation]); // relu avec le fil : l'article peut être vendu entre-temps
 
   useEffect(() => {
     if (!orderId) return;
@@ -61,11 +69,16 @@ function Summary({ conversation, userId }: Readonly<{ conversation: Conversation
       <div className="flex items-center gap-4">
         {article && article.photos.length > 0 && (
           <div className="stage size-16 shrink-0">
-            <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-contain p-1" />
+            <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-cover" />
           </div>
         )}
         <div className="min-w-0">
           <h1 className="subtitle">{conversation.otherName}</h1>
+          {!isSeller && (
+            <Link href={`/vendeurs/${sellerId}`} className="link block w-fit text-sm">
+              Voir le vendeur et ses avis
+            </Link>
+          )}
           {article ? (
             <>
               <Link href={`/articles/${articleId}`} className="link text-sm">
@@ -78,6 +91,9 @@ function Summary({ conversation, userId }: Readonly<{ conversation: Conversation
           )}
         </div>
       </div>
+      {!orderId && article?.status === ArticleStatus.Published && (
+        <OfferPanel article={article} conversation={conversation} isSeller={isSeller} />
+      )}
       {orderId && (
         <section aria-label="Livraison" className="flex flex-col gap-4">
           {order && (
@@ -201,7 +217,7 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
           <ul aria-label="Messages" aria-live="polite" className="flex flex-col gap-4">
             {conversation.messages.map((message: ChatMessage) =>
               message.orderStep && !message.isDeleted ? (
-                <StepLine key={message.id} message={message} />
+                <StepLine key={message.id} message={message} author={message.senderId === auth.userId ? "Vous" : conversation.otherName} />
               ) : (
                 <Bubble key={message.id} message={message} mine={message.senderId === auth.userId} otherName={conversation.otherName} />
               ),

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArticleStatus, getArticle, getSeller, type Article, type Seller } from "@/lib/api/catalog";
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
@@ -67,7 +68,10 @@ export function ArticleDetailClient({ id }: { id: string }) {
           <h1 className="title">{article.title}</h1>
           {seller && (
             <p className="text-sm text-muted">
-              Vendu par <span className="font-semibold text-foreground">{seller.shopName}</span>, vendeur particulier{" "}
+              Vendu par <Link href={`/vendeurs/${seller.sellerId}`} className="link font-semibold">
+                {seller.shopName}
+              </Link>
+              , vendeur particulier{" "}
               <span className="block">
                 <Rating reputation={seller.reputation} />
               </span>

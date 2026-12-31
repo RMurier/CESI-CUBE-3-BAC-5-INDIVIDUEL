@@ -141,6 +141,8 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Commission | **5 % du prix de l'article, sans les frais de port** | 2026-12-31 | Demande utilisateur ; les frais de port paient le colis. |
 | Notes | **De 1 à 5, sans commentaire**, entre acheteur et vendeur après réception | 2026-12-31 | Exigence du sujet ; un texte libre demanderait une modération et permettrait d'échanger des coordonnées. |
 | Suivi de colis | **Numéro simulé** (`Order.TrackingNumber`), sans transporteur | 2026-12-31 | Hors sujet, utile à la démonstration. |
+| Offres de prix | **Dans la conversation** : l'acheteur propose, le vendeur accepte, refuse ou propose un autre prix. Un prix accepté ne vaut que pour cet acheteur et ne réserve pas l'article | 2027-01-01 | Demande utilisateur. Le prix reste décidé par Catalog, Chat ne fait que l'afficher. |
+| Tout effacer | **Bouton du back-office, dev seulement** (`dataReset` dans les valeurs Helm, `DataReset__Enabled`). Les comptes admin restent | 2027-01-01 | Demande utilisateur. Ailleurs, l'endpoint répond 404 et aucun service n'écoute l'évènement. |
 | Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
@@ -269,6 +271,7 @@ flowchart TB
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
    **Commandes et paiement** : `POST /orders` (réserve l'article, commission 5 % retenue), `GET /orders/mine`, `GET /orders/sales`,
    `POST /orders/{id}/shipped` (vendeur), `POST /orders/{id}/received` (acheteur, déclenche le versement),
+   `GET /articles/{id}/offer`, `POST /articles/{id}/offers`, `POST /offers/{id}/accept`, `POST /offers/{id}/refuse` (offres de prix),
    `GET /orders/{id}`, `GET /orders/{id}/payment` (champs carte), `POST /webhooks/stripe` (signature vérifiée, idempotent). **RIB du vendeur** :
    `PUT` et `GET /seller/payout-account` (jetons Stripe uniquement). **Portefeuille** : `GET /seller/wallet`, `POST /seller/wallet/payouts`. **Maintenance** (Airflow) :
    `POST /internal/maintenance/expire-pending-orders`, `GET /internal/reports/commissions`.
@@ -579,6 +582,7 @@ Docker : ils tournent en CI.
 - `/vendre` : publication d'un article (`POST /articles`), avec le gain annoncé avant l'envoi.
 - `/mes-articles` : articles du vendeur (`GET /articles/mine`), **polling 3 s** pour voir en direct la transition
   `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
+- `/vendeurs/[id]` : page publique du vendeur (`GET /sellers/{id}`), notes et articles en vente.
 - `/mot-de-passe-oublie`, `/nouveau-mot-de-passe` : demande du lien, puis choix du mot de passe.
 - `/mentions-legales` : éditeur, contact et hébergeur.
 - `/confidentialite` : données gardées, raisons, durées et droits.
@@ -822,6 +826,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2026-12-31 | **Paiements entièrement sur le site** (exigence utilisateur, révise l'ADR 0021) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Mon compte », vendeur sans accès à Stripe. **Double vente corrigée** : réservation en base avant l'appel à Stripe, avec un index unique. |
 | 2026-12-31 | **Pas de boutique à l'écran, RGPD, livraison dans les messages** (demandes utilisateur). Un vendeur publie un article sans créer de boutique (ADR 0033). Chacun peut copier ses données et supprimer son compte ; `UserDeletedEvent` fait effacer le reste par Catalog, Chat et Notification (ADR 0034). Chat écoute les événements de commande et écrit chaque étape dans la conversation. |
 | 2026-12-31 | **Notes, profil, recherche** (demandes utilisateur) : notes de 1 à 5 après réception, mot de passe oublié, changement de nom et de mot de passe, recherche par mots, prix et catégorie, numéro de suivi simulé, commission sur l'article seul, mentions légales. Pas de bouton de réclamation : absent du sujet. |
+| 2027-01-01 | **Offres, page du vendeur, remise à zéro** (demandes utilisateur) : achat et offres de prix dans les messages, page publique du vendeur (`/vendeurs/[id]`) avec ses notes et ses articles, bouton « Tout effacer » du back-office en dev, photos sans cadre clair. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

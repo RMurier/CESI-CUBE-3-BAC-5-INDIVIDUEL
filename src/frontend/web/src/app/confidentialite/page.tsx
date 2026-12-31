@@ -31,6 +31,12 @@ const USAGES: readonly Usage[] = [
     kept: "10 ans au moins (durée légale), sans votre nom ni votre email après la suppression du compte",
   },
   {
+    data: "Offres de prix",
+    why: "Négocier un article avec l'autre personne",
+    basis: "Exécution du contrat",
+    kept: "Jusqu'à la suppression du compte",
+  },
+  {
     data: "Notes de 1 à 5 après une vente",
     why: "Aider à choisir un vendeur ou un acheteur de confiance",
     basis: "Intérêt légitime (confiance)",

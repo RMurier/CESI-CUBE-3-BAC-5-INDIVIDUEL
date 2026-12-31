@@ -58,6 +58,7 @@ public sealed class UserDeletedConsumer(
         }
         // Les notes reçues parlent de cette personne ; celles qu'elle a données comptent dans la moyenne des autres.
         await db.Reviews.Where(r => r.SubjectId == message.UserId).ExecuteDeleteAsync(cancellationToken);
+        await db.Offers.Where(o => o.BuyerId == message.UserId || o.SellerId == message.UserId).ExecuteDeleteAsync(cancellationToken);
         await db.ArticlePhotoContents.Where(c => photoIds.Contains(c.PhotoId)).ExecuteDeleteAsync(cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 

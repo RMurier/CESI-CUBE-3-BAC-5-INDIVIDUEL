@@ -26,7 +26,7 @@ function MyArticle({ article, rate }: Readonly<{ article: Article; rate: number 
     <li className="row flex items-center justify-between gap-4">
       {visible && article.photos.length > 0 && (
         <div className="stage size-16 shrink-0">
-          <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-contain p-1" />
+          <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-cover" />
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-1">

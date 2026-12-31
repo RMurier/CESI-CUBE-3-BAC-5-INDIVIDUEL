@@ -306,6 +306,8 @@ app.MapMaintenanceEndpoints();
 
 app.MapAdminEndpoints();
 
+app.MapDataResetEndpoints();
+
 app.MapPersonalDataEndpoints();
 
 app.MapProfileEndpoints();

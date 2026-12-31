@@ -30,6 +30,8 @@ data:
   Cors__FrontendOrigin: "https://{{ .Values.global.domain }}"
   # Lu par le frontend (GET /api/demo).
   DEMO_DATA_ENABLED: {{ .Values.global.demoData | quote }}
+  # Permet à un admin d'effacer toutes les données. Lu par les services et par le frontend (GET /api/demo).
+  DataReset__Enabled: {{ .Values.global.dataReset | quote }}
 
   {{- if .Values.metrics.enabled }}
   # Active le serveur /metrics des services .NET (prometheus-net) sur un port dédié.

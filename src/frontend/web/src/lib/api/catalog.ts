@@ -184,6 +184,7 @@ export interface Reputation {
 }
 
 export interface Seller {
+  sellerId: string;
   shopName: string;
   reputation: Reputation;
 }
@@ -201,4 +202,27 @@ export function createArticle(token: string, shopId: string, input: CreateArticl
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify(input),
   }).then((res) => parseOrThrow(res, "Impossible de soumettre l'article."));
+}
+
+export interface SellerReview {
+  rating: number;
+  /** Article vendu, null quand la note a été reçue pour un achat. */
+  articleTitle: string | null;
+  createdAt: string;
+}
+
+export interface SellerProfile {
+  id: string;
+  name: string;
+  sellerSince: string;
+  soldCount: number;
+  reputation: Reputation;
+  reviews: SellerReview[];
+  articles: Article[];
+}
+
+/** Page publique d'un vendeur. */
+export async function getSellerProfile(sellerId: string): Promise<SellerProfile> {
+  const res: Response = await fetch(`${apiConfig.catalog}/sellers/${encodeURIComponent(sellerId)}`, { cache: "no-store" });
+  return parseOrThrow<SellerProfile>(res, "Ce vendeur n'existe pas ou n'a plus de compte.");
 }

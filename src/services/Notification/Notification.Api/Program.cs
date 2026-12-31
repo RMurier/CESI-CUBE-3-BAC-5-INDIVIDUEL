@@ -46,6 +46,7 @@ builder.Services.AddHostedService<EmailConfirmationRequestedConsumer>();
 builder.Services.AddHostedService<PasswordResetRequestedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
 builder.Services.AddHostedService<UserDeletedConsumer>();
+if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();
 // Smtp:Host absent (local dev, tests) = stub de log, comme Stripe/Omnia (voir IEmailSender.cs).
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Smtp:Host"]))
 {

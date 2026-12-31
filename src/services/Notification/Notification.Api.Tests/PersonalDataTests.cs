@@ -61,3 +61,24 @@ public sealed class PersonalDataTests(NotificationApiFactory factory) : IClassFi
         Assert.True(await db.Subscriptions.AnyAsync(s => s.UserId == other) && await db.Notifications.AnyAsync(n => n.UserId == other));
     }
 }
+
+/// <summary>Base dédiée : ce test efface tout.</summary>
+[Trait("Category", "Integration")]
+public sealed class DataResetTests(NotificationApiFactory factory) : IClassFixture<NotificationApiFactory>
+{
+    [Fact]
+    public async Task Reset_empties_every_table()
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        NotificationDbContext db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
+        db.Subscriptions.Add(new InterestSubscription { UserId = Guid.NewGuid(), Keyword = "vinyle" });
+        db.Notifications.Add(new UserNotification { UserId = Guid.NewGuid(), Message = "Bonjour" });
+        await db.SaveChangesAsync();
+        DataResetConsumer consumer = new(
+            Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DataResetConsumer>.Instance);
+
+        await ConsumerTestHelper.HandleAsync(consumer, new DataResetRequestedEvent(Guid.NewGuid(), DateTimeOffset.UtcNow), scope.ServiceProvider);
+
+        Assert.Equal(0, await db.Subscriptions.CountAsync() + await db.Notifications.CountAsync());
+    }
+}

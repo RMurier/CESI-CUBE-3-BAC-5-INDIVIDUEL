@@ -12,7 +12,7 @@ jest.mock("@/lib/api/catalog", () => ({
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
   listMyShops: jest.fn(),
-  getSeller: jest.fn(async () => ({ shopName: "Camille", reputation: { average: 4.5, count: 2 } })),
+  getSeller: jest.fn(async () => ({ sellerId: "v1", shopName: "Camille", reputation: { average: 4.5, count: 2 } })),
 }));
 const mockAuth: { auth: { userId: string } | null; getToken: () => Promise<string> } = { auth: null, getToken: async () => "t" };
 jest.mock("@/lib/auth-context", () => ({ useAuth: () => mockAuth }));

@@ -7,6 +7,9 @@ public static class OrderStep
     public const string Shipped = "Shipped";
     public const string Received = "Received";
 
+    /// <summary>Ligne d'une offre de prix dans le fil. Ce n'est pas une étape de livraison : la conversation ne la retient pas.</summary>
+    public const string Offer = "Offer";
+
     private static readonly string[] InOrder = [Paid, Shipped, Received];
 
     /// <summary>Étapes qui précèdent celle-ci : un évènement en retard ne fait pas revenir en arrière.</summary>

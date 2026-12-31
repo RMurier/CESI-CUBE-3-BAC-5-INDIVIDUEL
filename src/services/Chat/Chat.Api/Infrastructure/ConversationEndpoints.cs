@@ -121,7 +121,9 @@ public static class ConversationEndpoints
             userId == conversation.BuyerId ? conversation.ShopName : conversation.BuyerName,
             conversation.OrderId,
             conversation.OrderStep,
-            [.. messages.Select(MessageResponse.From)]));
+            [.. messages.Select(MessageResponse.From)],
+            conversation.BuyerId,
+            conversation.SellerId));
     }
 
     private static async Task<IResult> Send(
@@ -238,7 +240,8 @@ public sealed record UnreadCountResponse(int Count);
 public sealed record ConversationSummary(Guid Id, string ArticleTitle, string OtherName, string LastMessage, DateTimeOffset LastMessageAt, int UnreadCount, string? OrderStep);
 
 public sealed record ConversationResponse(
-    Guid Id, Guid ArticleId, string ArticleTitle, string OtherName, Guid? OrderId, string? OrderStep, IReadOnlyList<MessageResponse> Messages);
+    Guid Id, Guid ArticleId, string ArticleTitle, string OtherName, Guid? OrderId, string? OrderStep, IReadOnlyList<MessageResponse> Messages,
+    Guid BuyerId, Guid SellerId);
 
 public sealed record MessageResponse(Guid Id, string ConversationId, Guid SenderId, string Content, DateTimeOffset SentAt, bool IsDeleted, string? OrderStep)
 {
