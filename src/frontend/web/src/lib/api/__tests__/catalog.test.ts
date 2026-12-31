@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { createArticle, createShop, getArticle, getShop, listPublishedArticles } from "../catalog";
+import { createArticle, createShop, getArticle, getShop, listParcelSizes, listPublishedArticles } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -24,6 +24,8 @@ describe("catalog api", () => {
     await expect(listPublishedArticles()).resolves.toEqual({ id: "x" });
     await expect(getArticle("a")).resolves.toEqual({ id: "x" });
     await expect(getShop("s")).resolves.toEqual({ id: "x" });
+    await expect(listParcelSizes()).resolves.toEqual({ id: "x" });
+    expect(fetchMock.mock.calls[3][0]).toContain("/parcel-sizes");
   });
 
   it("createShop envoie un Bearer et description null si vide", async () => {
@@ -36,7 +38,7 @@ describe("catalog api", () => {
 
   it("createArticle poste sur la boutique", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "a" }) });
-    await createArticle("tok", "s1", { title: "t", description: "d", price: 1, shippingCost: 0, categoryId: "c1", photos: ["AAAA"] });
+    await createArticle("tok", "s1", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: ["AAAA"] });
     expect(fetchMock.mock.calls[0][0]).toContain("/shops/s1/articles");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toEqual(["AAAA"]);
   });

@@ -52,16 +52,18 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
             Title = "Poster dédicacé",
             Description = "Poster dédicacé authentique, très bon état.",
             Price = price,
-            ShippingCost = shipping,
+            ParcelSize = "medium",
             CategoryId = await SeedCategoryAsync(factory),
             Photos = TestPhotos.One,
         })).Content.ReadFromJsonAsync<Article>())!;
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
-        (await db.Articles.FindAsync(article.Id))!.Status = ArticleStatus.Published;
+        Article stored = (await db.Articles.FindAsync(article.Id))!;
+        stored.Status = ArticleStatus.Published;
+        stored.ShippingCost = shipping;
         await db.SaveChangesAsync();
-        return (sellerId, article);
+        return (sellerId, stored);
     }
 
     private static StringContent Webhook(string kind, Guid orderId) => new(
@@ -360,7 +362,7 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         var shop = (await (await seller.PostAsJsonAsync("/shops", new { Name = "B" })).Content.ReadFromJsonAsync<Shop>())!;
         var article = (await (await seller.PostAsJsonAsync($"/shops/{shop.Id}/articles", new
         {
-            Title = "En attente", Description = "Article en attente de modération.", Price = 10m, ShippingCost = 1m,
+            Title = "En attente", Description = "Article en attente de modération.", Price = 10m, ParcelSize = "small",
             CategoryId = await SeedCategoryAsync(factory),
             Photos = TestPhotos.One,
         })).Content.ReadFromJsonAsync<Article>())!;

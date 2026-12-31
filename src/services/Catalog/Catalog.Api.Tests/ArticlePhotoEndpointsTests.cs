@@ -31,7 +31,7 @@ public sealed class ArticlePhotoEndpointsTests(CatalogApiFactory factory) : ICla
             Title = "Figurine",
             Description = "Figurine en très bon état.",
             Price = 40m,
-            ShippingCost = 5m,
+            ParcelSize = "medium",
             CategoryId = category.Id,
             Photos = photos,
         });

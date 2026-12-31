@@ -126,6 +126,8 @@ app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
 
 // --- Articles ---
 
+app.MapGet("/parcel-sizes", () => ParcelSize.All);
+
 app.MapPost("/shops/{shopId:guid}/articles", async (
     Guid shopId,
     CreateArticleRequest request,
@@ -142,6 +144,11 @@ app.MapPost("/shops/{shopId:guid}/articles", async (
         return Results.BadRequest(new { message = photoError });
     }
 
+    if (ParcelSize.Find(request.ParcelSize) is not { } parcelSize)
+    {
+        return Results.BadRequest(new { message = "Choisissez une taille de colis." });
+    }
+
     if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
     {
         return Results.BadRequest(new { message = "Catégorie introuvable." });
@@ -153,7 +160,7 @@ app.MapPost("/shops/{shopId:guid}/articles", async (
         Title = request.Title,
         Description = request.Description,
         Price = request.Price,
-        ShippingCost = request.ShippingCost,
+        ShippingCost = parcelSize.ShippingCost,
         CategoryId = request.CategoryId,
     };
     foreach ((int position, byte[] data) in request.Photos!.Index())

@@ -45,7 +45,8 @@ une marketplace web de vente d'objets de collection **entre particuliers**.
 - Paiement **uniquement via la plateforme** (carte bancaire pour la v1) : les échanges d'infos
   personnelles (email, téléphone) entre acheteur/vendeur doivent être **techniquement empêchés**
   (anti-contournement du paiement).
-- Chaque article : photos + description + prix + frais de port. **Contrôle avant mise en ligne**,
+- Chaque article : photos + description + prix + frais de port (automatiques selon la taille du colis choisie
+  par le vendeur, tarifs dans `ParcelSize.cs`). **Contrôle avant mise en ligne**,
   à automatiser au maximum (le moins d'intervention humaine possible).
 - Changement de prix → (1) notifier les acheteurs intéressés, (2) notifier un composant back-office
   anti-fraude.
@@ -255,7 +256,7 @@ flowchart TB
    `become-seller`. `POST /internal/maintenance/purge-refresh-tokens` (clé de maintenance, appelé par Airflow).
 2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : boutiques virtuelles (1 vendeur → N
    boutiques), articles avec photos (`POST /shops`, `POST /shops/{id}/articles`, `GET /articles` catalogue public,
-   `GET /articles/{id}/photos/{photoId}`,
+   `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
    publication des événements `ArticleSubmittedEvent` / `ArticlePublishedEvent` / `PriceChangedEvent` /
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
