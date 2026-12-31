@@ -37,12 +37,25 @@ export interface Category {
   createdAt: string;
 }
 
+export interface ParcelSize {
+  code: string;
+  name: string;
+  description: string;
+  shippingCost: number;
+}
+
 export interface ShopSummary {
   id: string;
   sellerId: string;
   name: string;
   description: string | null;
   createdAt: string;
+}
+
+export interface MyShop {
+  id: string;
+  name: string;
+  articleCount: number;
 }
 
 export interface ShopDetail extends ShopSummary {
@@ -85,6 +98,13 @@ export function listCategories(): Promise<Category[]> {
   );
 }
 
+/** Tarifs de port par taille de colis, fixés par le serveur. */
+export function listParcelSizes(): Promise<ParcelSize[]> {
+  return fetch(`${apiConfig.catalog}/parcel-sizes`, { cache: "no-store" }).then((res) =>
+    parseOrThrow(res, "Impossible de charger les tailles de colis."),
+  );
+}
+
 export function createCategory(token: string, name: string): Promise<Category> {
   return fetch(`${apiConfig.catalog}/categories`, {
     method: "POST",
@@ -109,6 +129,12 @@ export function getShop(id: string): Promise<ShopDetail> {
   );
 }
 
+export function listMyShops(token: string): Promise<MyShop[]> {
+  return fetch(`${apiConfig.catalog}/shops/mine`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } }).then((res: Response) =>
+    parseOrThrow(res, "Impossible de charger vos boutiques."),
+  );
+}
+
 export function createShop(token: string, name: string, description: string): Promise<ShopSummary> {
   return fetch(`${apiConfig.catalog}/shops`, {
     method: "POST",
@@ -121,7 +147,8 @@ export interface CreateArticleInput {
   title: string;
   description: string;
   price: number;
-  shippingCost: number;
+  /** Code d'une ParcelSize : c'est elle qui fixe les frais de port. */
+  parcelSize: string;
   categoryId: string;
   /** Images en base64, voir preparePhoto. */
   photos: string[];

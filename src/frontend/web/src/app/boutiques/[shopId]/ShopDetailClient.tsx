@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { createArticle, getShop, listCategories, type Category, type ShopDetail } from "@/lib/api/catalog";
+import { createArticle, getShop, listCategories, listParcelSizes, type Category, type ParcelSize, type ShopDetail } from "@/lib/api/catalog";
 import { MAX_PHOTOS, preparePhoto } from "@/lib/photo";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -22,7 +22,8 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
-  const [shippingCost, setShippingCost] = useState("");
+  const [parcelSizes, setParcelSizes] = useState<ParcelSize[]>([]);
+  const [parcelSize, setParcelSize] = useState<string>("");
   const [categoryId, setCategoryId] = useState("");
   const [photos, setPhotos] = useState<File[]>([]);
   // Un champ fichier ne se vide pas par son état : changer sa clé le recrée vide.
@@ -46,6 +47,9 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
     listCategories()
       .then(setCategories)
       .catch(() => setCategories([]));
+    listParcelSizes()
+      .then(setParcelSizes)
+      .catch((err: Error) => setFormError(`${err.message} Rechargez la page.`));
   }, []);
 
   const isOwner = auth && shop && auth.userId === shop.sellerId;
@@ -64,14 +68,14 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
         title,
         description,
         price: Number(price),
-        shippingCost: Number(shippingCost),
+        parcelSize,
         categoryId,
         photos: await Promise.all(photos.map(preparePhoto)),
       });
       setTitle("");
       setDescription("");
       setPrice("");
-      setShippingCost("");
+      setParcelSize("");
       setCategoryId("");
       setPhotos([]);
       setPhotoInputKey((key) => key + 1);
@@ -131,18 +135,30 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm">
-              Frais de port (€){" "}
-              <input
-                type="number"
-                min="0"
-                step="0.01"
+            <div className="flex flex-col gap-1 text-sm sm:col-span-2">
+              <label htmlFor="parcel-size">Taille du colis</label>
+              <select
+                id="parcel-size"
+                aria-describedby="parcel-size-help"
                 required
-                value={shippingCost}
-                onChange={(e) => setShippingCost(e.target.value)}
+                value={parcelSize}
+                onChange={(e) => setParcelSize(e.target.value)}
                 className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
-              />
-            </label>
+              >
+                <option value="" disabled>
+                  Choisir une taille
+                </option>
+                {parcelSizes.map((size) => (
+                  <option key={size.code} value={size.code}>
+                    {size.name}, {size.description} ({currency.format(size.shippingCost)})
+                  </option>
+                ))}
+              </select>
+              <p id="parcel-size-help" className="text-xs text-zinc-500">
+                Colis emballé. Si les dimensions ou le poids dépassent, prenez la taille au-dessus. Les frais de port, payés
+                par l&apos;acheteur, en découlent.
+              </p>
+            </div>
             <label className="flex flex-col gap-1 text-sm sm:col-span-2">
               Catégorie{" "}
               <select

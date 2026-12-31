@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { AuthProvider, useAuth } from "../auth-context";
 
 function makeToken(claims: object) {
@@ -110,5 +110,88 @@ describe("AuthProvider", () => {
       await expect(r.current.getToken()).rejects.toThrow("Session expirée");
     });
     expect(r.current.auth).toBeNull();
+  });
+
+  it("getToken: débit limité = la session est gardée", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ accessToken: token, refreshToken: "r1", roles: [] }) });
+    const r: { current: ReturnType<typeof useAuth> } = await mount();
+    await act(() => r.current.login("a", "b"));
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 429 });
+    await act(async () => {
+      await expect(r.current.getToken()).rejects.toThrow("Trop de demandes");
+    });
+    expect(r.current.auth?.refreshToken).toBe("r1");
+  });
+
+  describe("compte suspendu", () => {
+    type Session = { current: ReturnType<typeof useAuth> };
+    const message: string = "Votre compte est suspendu. Contact : x";
+    const suspended = (): Promise<object> => Promise.resolve({ ok: false, status: 403, json: async () => ({ message }) });
+    const active = (): Promise<object> => Promise.resolve({ ok: true, status: 204 });
+
+    // Jeton d'accès déjà expiré : la vérification ne doit pas en dépendre.
+    beforeEach(() => {
+      localStorage.setItem(
+        "collector.auth",
+        JSON.stringify({ token, refreshToken: "r1", userId: "u1", email: "a@b.c", displayName: "Alice", roles: [] }),
+      );
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it("voit le message du serveur à la connexion", async () => {
+      localStorage.clear();
+      const r: Session = await mount();
+      fetchMock.mockImplementation(suspended);
+      await expect(r.current.login("a", "b")).rejects.toThrow(message);
+    });
+
+    it("est déconnecté dès l'ouverture du site, avec le message", async () => {
+      fetchMock.mockImplementation(suspended);
+      render(<AuthProvider>contenu</AuthProvider>);
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(localStorage.getItem("collector.auth")).toBeNull();
+      expect(fetchMock.mock.calls[0][0]).toContain("/auth/session");
+    });
+
+    it("est déconnecté pendant qu'il navigue", async () => {
+      jest.useFakeTimers();
+      fetchMock.mockImplementation(active);
+      render(<AuthProvider>contenu</AuthProvider>);
+      await act(async () => {});
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      fetchMock.mockImplementation(suspended);
+      await act(() => jest.advanceTimersByTimeAsync(30_000));
+      expect(screen.getByRole("alert")).toHaveTextContent(message);
+    });
+
+    it("est déconnecté au retour sur l'onglet", async () => {
+      fetchMock.mockImplementation(active);
+      render(<AuthProvider>contenu</AuthProvider>);
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      fetchMock.mockImplementation(suspended);
+      act(() => void document.dispatchEvent(new Event("visibilitychange")));
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    });
+
+    it("voit le message si c'est le renouvellement du jeton qui échoue", async () => {
+      fetchMock.mockImplementation(active);
+      const r: Session = await mount();
+      fetchMock.mockImplementation(suspended);
+      await act(() => expect(r.current.getToken()).rejects.toThrow(message));
+      expect(r.current.auth).toBeNull();
+      expect(screen.getByRole("alert")).toHaveTextContent(message);
+    });
+
+    it.each([
+      ["compte actif", active],
+      ["panne du serveur", () => Promise.resolve({ ok: false, status: 502 })],
+      ["réseau coupé", () => Promise.reject(new Error("réseau"))],
+    ] as [string, () => Promise<object>][])("garde la session (%s)", async (_: string, answer: () => Promise<object>) => {
+      fetchMock.mockImplementation(answer);
+      const r: Session = await mount();
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await act(async () => {});
+      expect(r.current.auth?.userId).toBe("u1");
+    });
   });
 });

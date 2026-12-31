@@ -20,7 +20,7 @@ export function NavBar() {
           Collector<span className="text-zinc-400">.shop</span>
         </Link>
 
-        <div className="flex flex-1 items-center gap-4 text-sm">
+        <div className="flex flex-1 flex-wrap items-center gap-4 text-sm">
           <Link href="/" className="text-zinc-600 hover:text-foreground dark:text-zinc-400">
             Catalogue
           </Link>
@@ -32,6 +32,11 @@ export function NavBar() {
           {auth && (
             <Link href="/notifications" className="text-zinc-600 hover:text-foreground dark:text-zinc-400">
               Notifications
+            </Link>
+          )}
+          {auth?.roles?.includes("Seller") && (
+            <Link href="/portefeuille" className="text-zinc-600 hover:text-foreground dark:text-zinc-400">
+              Portefeuille
             </Link>
           )}
           {auth?.roles?.includes("Admin") && (

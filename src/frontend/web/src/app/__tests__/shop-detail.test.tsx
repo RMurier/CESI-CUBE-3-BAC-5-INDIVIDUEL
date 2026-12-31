@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { ShopDetailClient } from "../boutiques/[shopId]/ShopDetailClient";
 import { useAuth } from "@/lib/auth-context";
-import { createArticle, getShop, listCategories, type Category } from "@/lib/api/catalog";
+import { createArticle, getShop, listCategories, listParcelSizes, type Category, type ParcelSize } from "@/lib/api/catalog";
 
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/photo", () => ({
@@ -13,6 +13,7 @@ jest.mock("@/lib/api/catalog", () => ({
   getShop: jest.fn(),
   createArticle: jest.fn(),
   listCategories: jest.fn(),
+  listParcelSizes: jest.fn(),
 }));
 
 const shop = {
@@ -28,6 +29,8 @@ const shop = {
 
 const categories: Category[] = [{ id: "c1", name: "Figurines", createdAt: "2026-01-01T00:00:00Z" }];
 
+const parcelSizes: ParcelSize[] = [{ code: "medium", name: "Moyen", description: "40 × 30 × 20 cm et 2 kg maximum", shippingCost: 7.9 }];
+
 function type(label: RegExp, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
@@ -40,6 +43,7 @@ function selectPhotos(count: number): void {
 describe("ShopDetailClient", () => {
   beforeEach(() => {
     (listCategories as jest.Mock).mockResolvedValue(categories);
+    (listParcelSizes as jest.Mock).mockResolvedValue(parcelSizes);
   });
 
   it("affiche la boutique et ses articles sans formulaire pour un visiteur", async () => {
@@ -78,6 +82,14 @@ describe("ShopDetailClient", () => {
     jest.useRealTimers();
   });
 
+  it("explique pourquoi on ne peut pas publier si les tarifs de port ne chargent pas", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: { token: "t", userId: "u1" }, getToken: async () => "t" });
+    (getShop as jest.Mock).mockResolvedValue(shop);
+    (listParcelSizes as jest.Mock).mockRejectedValue(new Error("Impossible de charger les tailles de colis."));
+    render(<ShopDetailClient shopId="s1" />);
+    expect(await screen.findByText(/Impossible de charger les tailles de colis/)).toBeInTheDocument();
+  });
+
   it("refuse plus de cinq photos sans appeler l'API", async () => {
     (createArticle as jest.Mock).mockClear();
     (useAuth as jest.Mock).mockReturnValue({ auth: { token: "t", userId: "u1" }, getToken: async () => "t" });
@@ -97,11 +109,13 @@ describe("ShopDetailClient", () => {
     render(<ShopDetailClient shopId="s1" />);
     await screen.findByText("Publier un article");
     await screen.findByText("Figurines"); // attend le chargement des catégories dans le <select>
+    await screen.findByText(/Moyen, 40 × 30 × 20 cm et 2 kg maximum \(7,90/);
+    expect(screen.queryByLabelText(/Frais de port/)).not.toBeInTheDocument();
     const fillAll = () => {
       type(/Titre/, "Titre");
       type(/Description/, "Une longue description");
       type(/Prix/, "12.5");
-      type(/Frais de port/, "3");
+      fireEvent.change(screen.getByLabelText(/Taille du colis/), { target: { value: "medium" } });
       fireEvent.change(screen.getByLabelText(/Catégorie/), { target: { value: "c1" } });
       selectPhotos(1);
     };
@@ -115,7 +129,7 @@ describe("ShopDetailClient", () => {
         title: "Titre",
         description: "Une longue description",
         price: 12.5,
-        shippingCost: 3,
+        parcelSize: "medium",
         categoryId: "c1",
         photos: ["base64:0.jpg"],
       }),

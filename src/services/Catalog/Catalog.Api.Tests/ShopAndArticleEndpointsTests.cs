@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Catalog.Api.Contracts;
 using Catalog.Api.Domain;
 using Catalog.Api.Infrastructure;
 using Collector.Contracts.Events;
@@ -59,7 +60,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Title = "Figurine Star Wars originale",
             Description = "Figurine Hasbro vintage en excellent état, boîte incluse.",
             Price = 89.90m,
-            ShippingCost = 5.90m,
+            ParcelSize = "medium",
             CategoryId = await SeedCategoryAsync(factory),
             Photos = TestPhotos.One,
         });
@@ -67,6 +68,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
         var article = await articleResponse.Content.ReadFromJsonAsync<Article>();
 
         Assert.Equal(ArticleStatus.PendingReview, article!.Status);
+        Assert.Equal(7.90m, article.ShippingCost);
         Assert.Contains(factory.EventBus.PublishedOf<ArticleSubmittedEvent>(), e => e.ArticleId == article.Id);
 
         // Tant que Moderation n'a pas statué (pas de RabbitMQ réel en test), l'article reste caché du catalogue public.
@@ -85,7 +87,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Title = "Cassette V2000",
             Description = "Film culte en excellent état, testé et fonctionnel.",
             Price = 20m,
-            ShippingCost = 3m,
+            ParcelSize = "medium",
             CategoryId = await SeedCategoryAsync(factory),
             Photos = TestPhotos.One,
         });
@@ -99,6 +101,36 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
         Assert.Contains(
             factory.EventBus.PublishedOf<PriceChangedEvent>(),
             e => e.ArticleId == article.Id && e.PreviousPrice == 20m && e.NewPrice == 35m);
+    }
+
+    [Fact]
+    public async Task A_seller_lists_only_their_own_shops_with_the_article_count()
+    {
+        HttpClient seller = CreateAuthenticatedClient(factory, out _);
+        Shop first = (await (await seller.PostAsJsonAsync("/shops", new { Name = "Première" })).Content.ReadFromJsonAsync<Shop>())!;
+        await AssertStatusAsync(await seller.PostAsJsonAsync("/shops", new { Name = "Vide" }), HttpStatusCode.Created);
+        await AssertStatusAsync(await _client.PostAsJsonAsync("/shops", new { Name = "Autre vendeur" }), HttpStatusCode.Created);
+        await AssertStatusAsync(await seller.PostAsJsonAsync($"/shops/{first.Id}/articles", new
+        {
+            Title = "Cassette rare",
+            Description = "Cassette testée et fonctionnelle.",
+            Price = 20m,
+            ParcelSize = "small",
+            CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
+        }), HttpStatusCode.Created);
+
+        List<MyShopResponse> shops = (await seller.GetFromJsonAsync<List<MyShopResponse>>("/shops/mine"))!;
+
+        Assert.Equal([("Première", 1), ("Vide", 0)], shops.Select(s => (s.Name, s.ArticleCount)));
+    }
+
+    [Fact]
+    public async Task Listing_my_shops_without_a_token_is_rejected()
+    {
+        HttpResponseMessage response = await factory.CreateClient().GetAsync("/shops/mine");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
 
     [Fact]
@@ -120,7 +152,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Title = "Baskets collector",
             Description = "Paire en édition limitée, jamais portée.",
             Price = 200m,
-            ShippingCost = 8m,
+            ParcelSize = "medium",
             CategoryId = await SeedCategoryAsync(factory),
             Photos = TestPhotos.One,
         })).Content.ReadFromJsonAsync<Article>();
@@ -143,7 +175,7 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Title = "Faux article",
             Description = "Tentative d'injection dans la boutique d'un autre.",
             Price = 5m,
-            ShippingCost = 1m,
+            ParcelSize = "medium",
             // Peu importe que cette catégorie existe : la vérification de propriété rejette avant.
             CategoryId = Guid.NewGuid(),
             Photos = TestPhotos.One,
@@ -162,11 +194,45 @@ public sealed class ShopAndArticleEndpointsTests(CatalogApiFactory factory) : IC
             Title = "Article orphelin",
             Description = "Catégorie inexistante.",
             Price = 10m,
-            ShippingCost = 1m,
+            ParcelSize = "medium",
             CategoryId = Guid.NewGuid(),
             Photos = TestPhotos.One,
         });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, HttpStatusCode.BadRequest)]
+    [InlineData("gigantesque", HttpStatusCode.BadRequest)]
+    [InlineData("small", HttpStatusCode.Created)]
+    public async Task The_seller_cannot_choose_the_shipping_cost(string? parcelSize, HttpStatusCode expected)
+    {
+        Shop? shop = await (await _client.PostAsJsonAsync("/shops", new { Name = "Boutique" })).Content.ReadFromJsonAsync<Shop>();
+
+        HttpResponseMessage response = await _client.PostAsJsonAsync($"/shops/{shop!.Id}/articles", new
+        {
+            Title = "Port maison",
+            Description = "Le vendeur tente de fixer lui-même le port.",
+            Price = 10m,
+            ShippingCost = 99m,
+            ParcelSize = parcelSize,
+            CategoryId = await SeedCategoryAsync(factory),
+            Photos = TestPhotos.One,
+        });
+
+        await AssertStatusAsync(response, expected);
+        if (expected == HttpStatusCode.Created)
+        {
+            Assert.Equal(4.90m, (await response.Content.ReadFromJsonAsync<Article>())!.ShippingCost);
+        }
+    }
+
+    [Fact]
+    public async Task Parcel_sizes_are_public()
+    {
+        List<ParcelSize>? sizes = await factory.CreateClient().GetFromJsonAsync<List<ParcelSize>>("/parcel-sizes");
+
+        Assert.Equal(ParcelSize.All, sizes);
     }
 }

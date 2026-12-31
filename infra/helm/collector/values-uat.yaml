@@ -2,6 +2,7 @@
 global:
   domain: "uat.collector.romainmurier.com"
   environment: uat
+  demoData: true
   # imageTag surchargé en ligne de commande par la CI : --set global.imageTag=sha-<git-sha>
 
 sqlServerEdition: Developer

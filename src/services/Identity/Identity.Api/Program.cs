@@ -204,7 +204,7 @@ app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, Jw
     if (user.IsSuspended)
     {
         LoginFailureLog.Suspended(loggerFactory.CreateLogger(LoginFailureLog.Category), LoginFailureLog.EmailHash(request.Email, jwtOptions.SigningKey));
-        return Results.Problem(statusCode: StatusCodes.Status403Forbidden, title: "Compte suspendu par l'administration.");
+        return SuspendedAccount.Response();
     }
     if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync();
 
@@ -214,16 +214,24 @@ app.MapPost("/auth/login", async (LoginRequest request, IdentityDbContext db, Jw
     return Results.Ok(new { accessToken = token, refreshToken, roles = user.Roles() });
 }).RequireRateLimiting("auth");
 
-app.MapPost("/auth/refresh", async (RefreshRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOptions<AdminOptions> admins) =>
+app.MapPost("/auth/refresh", async (RefreshRequest request, IdentityDbContext db, JwtTokenService tokenService, RefreshTokenService refreshTokens, IOptions<AdminOptions> admins, CancellationToken cancellationToken) =>
 {
-    var user = await refreshTokens.ConsumeAsync(request.RefreshToken);
-    if (user is null || user.IsSuspended) return Results.Unauthorized();
-    if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync();
+    if (await refreshTokens.BelongsToSuspendedAccountAsync(request.RefreshToken, cancellationToken)) return SuspendedAccount.Response();
+    User? user = await refreshTokens.ConsumeAsync(request.RefreshToken);
+    if (user is null) return Results.Unauthorized();
+    if (admins.Value.SyncAdminRole(user)) await db.SaveChangesAsync(cancellationToken);
 
     var token = tokenService.IssueToken(user);
     var refreshToken = await refreshTokens.IssueAsync(user);
     return Results.Ok(new { accessToken = token, refreshToken, roles = user.Roles() });
 }).RequireRateLimiting("auth");
+
+// Interrogé par le site pendant une session ouverte : c'est ce qui déconnecte un compte suspendu.
+// Par jeton de rafraîchissement et non par JWT, qui expire au bout de 15 min sans activité.
+app.MapPost("/auth/session", async (RefreshRequest request, RefreshTokenService refreshTokens, CancellationToken cancellationToken) =>
+    await refreshTokens.BelongsToSuspendedAccountAsync(request.RefreshToken, cancellationToken)
+        ? SuspendedAccount.Response()
+        : Results.NoContent());
 
 app.MapPost("/auth/logout", async (RefreshRequest request, RefreshTokenService refreshTokens) =>
 {

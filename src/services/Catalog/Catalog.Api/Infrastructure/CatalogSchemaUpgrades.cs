@@ -37,6 +37,22 @@ public static class CatalogSchemaUpgrades
                 CREATE INDEX [IX_Orders_CheckoutSessionId] ON [Orders] ([CheckoutSessionId]);
             END
 
+            IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE [name] = N'UX_Orders_ArticleId_Active' AND [object_id] = OBJECT_ID(N'[Orders]'))
+            BEGIN
+                -- Doublons d'avant l'index : on garde la commande payée, sinon la plus récente.
+                UPDATE o SET [Status] = N'Cancelled'
+                FROM [Orders] o
+                WHERE o.[Status] = N'Pending' AND EXISTS (
+                    SELECT 1 FROM [Orders] a
+                    WHERE a.[ArticleId] = o.[ArticleId] AND a.[Id] <> o.[Id]
+                        AND (a.[Status] = N'Paid' OR (a.[Status] = N'Pending'
+                            AND (a.[CreatedAt] > o.[CreatedAt] OR (a.[CreatedAt] = o.[CreatedAt] AND a.[Id] > o.[Id])))));
+
+                -- Deux ventes déjà payées du même article : cas à traiter à la main, ne pas bloquer le démarrage.
+                IF NOT EXISTS (SELECT 1 FROM [Orders] WHERE [Status] <> N'Cancelled' GROUP BY [ArticleId] HAVING COUNT(*) > 1)
+                    CREATE UNIQUE INDEX [UX_Orders_ArticleId_Active] ON [Orders] ([ArticleId]) WHERE [Status] <> N'Cancelled';
+            END
+
             IF OBJECT_ID(N'[SellerPayoutAccounts]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [SellerPayoutAccounts] (

@@ -99,6 +99,25 @@ public sealed class AdminEndpointsTests(IdentityApiFactory factory) : IClassFixt
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    private sealed record ErrorResponse(string Message);
+
+    [Fact]
+    public async Task An_open_session_learns_that_its_account_was_suspended()
+    {
+        HttpClient client = factory.CreateClient();
+        (Guid userId, string email) = await RegisterAsync(client);
+        HttpResponseMessage login = await client.PostAsJsonAsync("/auth/login", new { Email = email, Password });
+        TokenResponse tokens = (await login.Content.ReadFromJsonAsync<TokenResponse>())!;
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/auth/session", new { tokens.RefreshToken })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/auth/session", new { RefreshToken = "inconnu" })).StatusCode);
+
+        await ClientWithRoles("Admin").PostAsync($"/admin/users/{userId}/suspend", null);
+
+        HttpResponseMessage session = await client.PostAsJsonAsync("/auth/session", new { tokens.RefreshToken });
+        Assert.Equal(HttpStatusCode.Forbidden, session.StatusCode);
+        Assert.Equal(SuspendedAccount.Message, (await session.Content.ReadFromJsonAsync<ErrorResponse>())!.Message);
+    }
+
     [Fact]
     public async Task Suspending_a_user_blocks_login_and_refresh_and_publishes_an_event()
     {
@@ -112,8 +131,9 @@ public sealed class AdminEndpointsTests(IdentityApiFactory factory) : IClassFixt
 
         HttpResponseMessage login = await anonymous.PostAsJsonAsync("/auth/login", new { Email = email, Password });
         Assert.Equal(HttpStatusCode.Forbidden, login.StatusCode);
+        Assert.Equal(SuspendedAccount.Message, (await login.Content.ReadFromJsonAsync<ErrorResponse>())!.Message);
         HttpResponseMessage refresh = await anonymous.PostAsJsonAsync("/auth/refresh", new { tokens.RefreshToken });
-        Assert.Equal(HttpStatusCode.Unauthorized, refresh.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, refresh.StatusCode);
         Assert.Contains(factory.EventBus.PublishedOf<UserSuspendedEvent>(), e => e.UserId == userId);
 
         List<AdminUserView>? users = await ClientWithRoles("Admin").GetFromJsonAsync<List<AdminUserView>>("/admin/users");

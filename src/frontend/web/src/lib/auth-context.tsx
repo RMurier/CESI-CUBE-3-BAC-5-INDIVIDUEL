@@ -24,12 +24,21 @@ interface AuthContextValue {
   logout: () => void;
 }
 
+/** Délai maximal avant qu'une session ouverte apprenne la suspension de son compte. */
+const SESSION_CHECK_MS = 30_000;
 const STORAGE_KEY = "collector.auth";
 const AuthContext = createContext<AuthContextValue | null>(null);
+
+/** Identity répond 403 avec le message à afficher quand le compte est suspendu. */
+async function suspensionMessage(res: Response): Promise<string> {
+  const body: { message?: string } | null = await res.json().catch(() => null);
+  return body?.message ?? "Votre compte est suspendu.";
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [suspension, setSuspension] = useState<string | null>(null);
   const authRef = useRef<AuthState | null>(null);
   const refreshing = useRef<Promise<string> | null>(null);
 
@@ -63,12 +72,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // Un compte suspendu est déconnecté même s'il ne fait que consulter des pages publiques.
+  const loggedIn: boolean = auth !== null;
+  useEffect(() => {
+    if (!loggedIn) return;
+
+    async function checkSession(): Promise<void> {
+      const current: AuthState | null = authRef.current;
+      if (!current?.refreshToken || document.hidden) return;
+      try {
+        const res: Response = await fetch(`${apiConfig.identity}/auth/session`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: current.refreshToken }),
+        });
+        if (res.status !== 403 || authRef.current?.userId !== current.userId) return;
+        const message: string = await suspensionMessage(res);
+        persist(null);
+        setSuspension(message);
+      } catch {
+        // Réseau coupé : on revérifiera au prochain passage.
+      }
+    }
+
+    void checkSession();
+    const interval: ReturnType<typeof setInterval> = setInterval(checkSession, SESSION_CHECK_MS);
+    document.addEventListener("visibilitychange", checkSession);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", checkSession);
+    };
+  }, [loggedIn]);
+
   async function login(email: string, password: string) {
+    setSuspension(null);
     const res = await fetch(`${apiConfig.identity}/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password }),
     });
+    if (res.status === 403) throw new Error(await suspensionMessage(res));
     if (!res.ok) {
       throw new Error(res.status === 401 ? "Email ou mot de passe incorrect." : "Connexion impossible.");
     }
@@ -122,6 +165,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ refreshToken: current.refreshToken }),
       });
+      if (res.status === 403) {
+        const message: string = await suspensionMessage(res);
+        persist(null);
+        setSuspension(message);
+        throw new Error(message);
+      }
+      // Débit limité : le jeton de renouvellement reste valable, la session aussi.
+      if (res.status === 429) throw new Error("Trop de demandes en même temps, réessayez dans une minute.");
       if (!res.ok) {
         persist(null);
         throw new Error("Session expirée, veuillez vous reconnecter.");
@@ -150,6 +201,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider value={{ auth, loading, login, register, becomeSeller, getToken, logout }}>
+      {suspension && (
+        <p role="alert" className="bg-red-700 px-4 py-3 text-center text-sm text-white">
+          {suspension}
+        </p>
+      )}
       {children}
     </AuthContext.Provider>
   );

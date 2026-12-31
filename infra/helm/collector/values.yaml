@@ -15,6 +15,7 @@ global:
   imageTag: "latest"
   domain: "collector.romainmurier.com" # valeur par défaut = domaine prod ; dev/uat surchargent via values-*.yaml
   environment: dev                      # dev | uat | prod
+  demoData: false                       # onglet « Données de démo » du back-office ; true en dev et uat seulement
 
 # Edition de l'instance SQL Server de l'environnement (ADR 0032).
 # Developer = gratuite mais non licenciée pour la production (cf. README section 12, point SQL Server).
@@ -57,6 +58,7 @@ services:
       - RabbitMq__Password
       - Maintenance__ApiKey
       - Stripe__SecretKey
+      - Stripe__PublishableKey
       - Stripe__WebhookSecret
       - Omnia__ProjectId
       - Omnia__Version

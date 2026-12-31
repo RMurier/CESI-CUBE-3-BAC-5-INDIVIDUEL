@@ -112,7 +112,7 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
                 title,
                 description = "Objet de collection en très bon état, boîte d'origine.",
                 price,
-                shippingCost = 5m,
+                parcelSize = "medium",
                 categoryId = fixture.CategoryId,
                 photos = new[] { PngSignature },
             },

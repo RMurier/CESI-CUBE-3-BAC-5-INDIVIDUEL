@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using Catalog.Api.Payments;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Xunit;
 
@@ -15,7 +16,7 @@ public sealed class StripeWebhookSignatureTests
     {
         SecretKey = "sk_test_dummy",
         WebhookSecret = WebhookSecret,
-    }));
+    }), new ConfigurationBuilder().Build());
 
     private static string EventJson(string type, Guid orderId, string paymentStatus = "paid") => """
         {"id":"evt_1","object":"event","api_version":"2024-06-20","created":1700000000,"livemode":false,"pending_webhooks":1,"request":{"id":null,"idempotency_key":null},

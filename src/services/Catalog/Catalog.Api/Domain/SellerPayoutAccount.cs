@@ -1,8 +1,8 @@
 namespace Catalog.Api.Domain;
 
 /// <summary>
-/// Compte Stripe Connect (Express) d'un vendeur : sans lui, impossible de lui reverser le net d'une vente.
-/// Stripe héberge l'onboarding (identité, IBAN) : Collector ne stocke aucune donnée bancaire.
+/// Compte Stripe Connect d'un vendeur : sans lui, impossible de lui reverser le net d'une vente.
+/// Identité et IBAN partent du navigateur vers Stripe : Collector n'en stocke rien, seulement cet identifiant.
 /// </summary>
 public sealed class SellerPayoutAccount
 {

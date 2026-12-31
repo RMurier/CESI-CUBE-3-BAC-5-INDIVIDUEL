@@ -1,10 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import OrdersPage from "../commandes/page";
 import { OrderDetailClient } from "../commandes/[id]/OrderDetailClient";
 import { BuyButton } from "@/components/BuyButton";
 import { useAuth } from "@/lib/auth-context";
-import { getOrder, listMyOrders, type Order } from "@/lib/api/orders";
+import { createOrder, getOrder, listMyOrders, type Order } from "@/lib/api/orders";
 
+const push = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+jest.mock("@/components/CardPayment", () => ({
+  CardPayment: ({ onPaid }: { onPaid: () => void }) => <button onClick={onPaid}>payer-ici</button>,
+}));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/api/orders", () => ({
   ...jest.requireActual("@/lib/api/orders"),
@@ -49,11 +54,13 @@ describe("commandes", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Payée");
   });
 
-  it("le détail indique que la confirmation est en cours tant que la commande est Pending", async () => {
+  it("le détail fait payer sur place, puis attend la confirmation du serveur", async () => {
     (useAuth as jest.Mock).mockReturnValue(signedIn);
     (getOrder as jest.Mock).mockResolvedValue({ ...order, status: "Pending", paidAt: null });
     render(<OrderDetailClient id="o1" />);
-    expect(await screen.findByRole("status")).toHaveTextContent("confirmation du paiement en cours");
+    fireEvent.click(await screen.findByRole("button", { name: "payer-ici" }));
+    expect(screen.getByRole("status")).toHaveTextContent("confirmation du paiement en cours");
+    expect(screen.queryByRole("button", { name: "payer-ici" })).not.toBeInTheDocument();
   });
 });
 
@@ -69,5 +76,13 @@ describe("BuyButton", () => {
     (useAuth as jest.Mock).mockReturnValue(signedIn);
     render(<BuyButton articleId="a1" />);
     expect(screen.getByRole("button", { name: "Acheter" })).toBeInTheDocument();
+  });
+
+  it("mène à la page de la commande, sans quitter le site", async () => {
+    (useAuth as jest.Mock).mockReturnValue(signedIn);
+    (createOrder as jest.Mock).mockResolvedValue({ orderId: "o9" });
+    render(<BuyButton articleId="a1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Acheter" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/commandes/o9"));
   });
 });
