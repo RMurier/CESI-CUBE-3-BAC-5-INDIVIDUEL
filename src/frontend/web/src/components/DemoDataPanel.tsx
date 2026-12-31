@@ -46,15 +46,15 @@ export function DemoDataPanel() {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-      <h2 className="text-lg font-semibold">Données de démonstration</h2>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+    <section className="flex flex-col gap-4 panel">
+      <h2 className="subtitle">Données de démonstration</h2>
+      <p className="text-sm text-muted">
         Crée des catégories, un acheteur, des vendeurs avec un RIB de test, leurs boutiques et des articles avec photos.
         Ce qui existe déjà est gardé : vous pouvez relancer. Les comptes utilisent des variantes de votre adresse email (+vendeur1, +acheteur) :
         vous recevrez leurs mails de confirmation.
       </p>
       <form onSubmit={handleSubmit} aria-label="Données de démonstration" className="flex max-w-md flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="label">
           Mot de passe des comptes de démo{" "}
           <input
             required
@@ -62,16 +62,16 @@ export function DemoDataPanel() {
             type="text"
             name="password"
             autoComplete="off"
-            className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+            className="field"
           />
         </label>
-        <button type="submit" disabled={running} className="w-fit rounded-full bg-foreground px-5 py-2 text-background disabled:opacity-50">
+        <button type="submit" disabled={running} className="btn">
           {running ? "Création en cours…" : "Créer les données"}
         </button>
       </form>
       {running && <p className="text-sm">Quelques minutes : gardez cette page ouverte.</p>}
       {steps.length > 0 && (
-        <ol aria-live="polite" aria-label="Avancement" className="flex list-none flex-col gap-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <ol aria-live="polite" aria-label="Avancement" className="flex list-none flex-col gap-1 text-sm text-muted">
           {steps.map((step: string, index: number) => (
             <li key={`${index}-${step}`}>{step}</li>
           ))}
@@ -80,7 +80,7 @@ export function DemoDataPanel() {
       {outcome && (
         <p
           role={outcome.ok ? "status" : "alert"}
-          className={`text-sm ${outcome.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}`}
+          className={`text-sm ${outcome.ok ? "text-success" : "text-danger"}`}
         >
           {outcome.message}
         </p>

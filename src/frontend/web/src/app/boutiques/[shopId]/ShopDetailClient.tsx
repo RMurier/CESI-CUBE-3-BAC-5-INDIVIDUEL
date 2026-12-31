@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { ArticleStatus, createArticle, getShop, listCategories, listParcelSizes, type Category, type ParcelSize, type ShopDetail } from "@/lib/api/catalog";
+import { ArticleStatus, createArticle, getShop, listCategories, listParcelSizes, type Article, type Category, type ParcelSize, type ShopDetail } from "@/lib/api/catalog";
 import { MAX_PHOTOS, preparePhoto } from "@/lib/photo";
 import { commission, sellerGain, useCommissionRate } from "@/lib/seller-gain";
+import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -13,6 +15,11 @@ const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "
 /** Poll court pour montrer en direct la transition PendingReview -> Published/Rejected
  * (la décision de modération arrive de manière asynchrone via RabbitMQ). */
 const POLL_INTERVAL_MS = 3000;
+
+/** L'API ne sert la page et les photos d'un article qu'après un verdict favorable. */
+function onSaleOrSold(article: Article): boolean {
+  return article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold;
+}
 
 export function ShopDetailClient({ shopId }: { shopId: string }) {
   const { auth, getToken } = useAuth();
@@ -96,43 +103,43 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
     }
   }
 
-  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!shop) return <p className="text-sm text-zinc-500">Chargement de la boutique…</p>;
+  if (error) return <p className="alert">{error}</p>;
+  if (!shop) return <p className="text-sm text-muted">Chargement de la boutique…</p>;
 
   return (
-    <div className="flex flex-col gap-10">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight">{shop.name}</h1>
-        {shop.description && <p className="mt-2 text-zinc-600 dark:text-zinc-400">{shop.description}</p>}
+        <h1 className="title">{shop.name}</h1>
+        {shop.description && <p className="mt-2 text-muted">{shop.description}</p>}
       </div>
 
       {isOwner && (
-        <section className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-          <h2 className="text-lg font-semibold">Publier un article</h2>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
-            L&apos;article est d&apos;abord soumis au contrôle automatisé (Moderation) avant mise en ligne.
+        <section className="flex flex-col gap-3 panel">
+          <h2 className="subtitle">Publier un article</h2>
+          <p className="text-sm text-muted">
+            L&apos;article est d&apos;abord contrôlé automatiquement avant sa mise en ligne.
           </p>
           <form onSubmit={handleCreateArticle} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <label className="label sm:col-span-2">
               Titre{" "}
               <input
                 required
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <label className="label sm:col-span-2">
               Description{" "}
               <textarea
                 required
                 minLength={10}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               />
             </label>
-            <label className="flex flex-col gap-1 text-sm">
+            <label className="label">
               Prix (€){" "}
               <input
                 type="number"
@@ -141,10 +148,10 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 required
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               />
             </label>
-            <div className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <div className="label sm:col-span-2">
               <label htmlFor="parcel-size">Taille du colis</label>
               <select
                 id="parcel-size"
@@ -152,7 +159,7 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 required
                 value={parcelSize}
                 onChange={(e) => setParcelSize(e.target.value)}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               >
                 <option value="" disabled>
                   Choisir une taille
@@ -163,18 +170,18 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                   </option>
                 ))}
               </select>
-              <p id="parcel-size-help" className="text-xs text-zinc-500">
+              <p id="parcel-size-help" className="text-xs text-muted">
                 Colis emballé. Si les dimensions ou le poids dépassent, prenez la taille au-dessus. Les frais de port, payés
                 par l&apos;acheteur, en découlent.
               </p>
             </div>
-            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <label className="label sm:col-span-2">
               Catégorie{" "}
               <select
                 required
                 value={categoryId}
                 onChange={(e) => setCategoryId(e.target.value)}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               >
                 <option value="" disabled>
                   Choisir une catégorie
@@ -186,7 +193,7 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 ))}
               </select>
             </label>
-            <label className="flex flex-col gap-1 text-sm sm:col-span-2">
+            <label className="label sm:col-span-2">
               Photos (1 à {MAX_PHOTOS}){" "}
               <input
                 key={photoInputKey}
@@ -195,16 +202,16 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 multiple
                 required
                 onChange={(e) => setPhotos(Array.from(e.target.files ?? []))}
-                className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+                className="field"
               />
             </label>
-            <div role="status" className="rounded-lg bg-black/[.03] p-4 text-sm dark:bg-white/[.06] sm:col-span-2">
+            <div role="status" className="rounded-lg bg-sun p-4 text-sm text-ink sm:col-span-2">
               {gain === null || commissionRate === null || !selectedSize ? (
                 <p>Indiquez le prix et la taille du colis pour voir combien vous gagnez.</p>
               ) : (
                 <>
-                  <p className="text-lg font-semibold">Vous gagnez {currency.format(gain)}</p>
-                  <p className="text-zinc-600 dark:text-zinc-400">
+                  <p className="text-2xl font-extrabold">Vous gagnez {currency.format(gain)}</p>
+                  <p>
                     {currency.format(Number(price))} moins {currency.format(commission(Number(price), selectedSize.shippingCost, commissionRate))} de commission (
                     {(commissionRate * 100).toLocaleString("fr-FR")} % sur l&apos;article et le port). L&apos;acheteur paie le port en
                     plus.
@@ -212,11 +219,11 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 </>
               )}
             </div>
-            {formError && <p className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">{formError}</p>}
+            {formError && <p className="alert sm:col-span-2">{formError}</p>}
             <button
               type="submit"
               disabled={submitting}
-              className="w-fit rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc] sm:col-span-2"
+              className="btn sm:col-span-2"
             >
               {submitting ? "Soumission…" : "Soumettre l'article"}
             </button>
@@ -225,19 +232,32 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
       )}
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Articles</h2>
+        <h2 className="subtitle">Articles</h2>
         {shop.articles.length === 0 ? (
-          <p className="text-sm text-zinc-500">Aucun article pour l&apos;instant.</p>
+          <p className="text-sm text-muted">Aucun article pour l&apos;instant.</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {shop.articles.map((article) => (
               <li
                 key={article.id}
-                className="flex items-center justify-between rounded-lg border border-black/[.08] px-4 py-3 dark:border-white/[.145]"
+                className="row flex items-center justify-between gap-4"
               >
-                <div>
-                  <p className="font-medium">{article.title}</p>
-                  <p className="text-sm text-zinc-500">{currency.format(article.price)}</p>
+                {onSaleOrSold(article) && article.photos.length > 0 && (
+                  <div className="stage size-16 shrink-0">
+                    <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-contain p-1" />
+                  </div>
+                )}
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className="font-semibold">
+                    {onSaleOrSold(article) ? (
+                      <Link href={`/articles/${article.id}`} className="hover:underline">
+                        {article.title}
+                      </Link>
+                    ) : (
+                      article.title
+                    )}
+                  </p>
+                  <p className="text-sm text-muted">{currency.format(article.price)}</p>
                   {isOwner && commissionRate !== null && article.status !== ArticleStatus.Rejected && (
                     <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
                   )}

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CardPayment } from "@/components/CardPayment";
 import { confirmReception, confirmShipping, getOrder, orderStatusLabel, type Order } from "@/lib/api/orders";
+import { OrderProgress } from "@/components/OrderProgress";
 import { useAuth } from "@/lib/auth-context";
 
 const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -98,11 +99,11 @@ export function OrderDetailClient({ id }: { id: string }) {
     }
   }
 
-  if (loading) return <p className="text-sm text-zinc-500">Chargement…</p>;
+  if (loading) return <p className="text-sm text-muted">Chargement…</p>;
   if (!auth) {
     return (
       <p className="text-sm">
-        <Link href="/login" className="font-medium underline">
+        <Link href="/login" className="link">
           Connectez-vous
         </Link>{" "}
         pour consulter votre commande.
@@ -110,68 +111,69 @@ export function OrderDetailClient({ id }: { id: string }) {
     );
   }
   // Une actualisation ratée ne doit pas effacer la page : l'acheteur est peut-être en train de payer.
-  if (error && !order) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!order) return <p className="text-sm text-zinc-500">Chargement de la commande…</p>;
+  if (error && !order) return <p className="alert">{error}</p>;
+  if (!order) return <p className="text-sm text-muted">Chargement de la commande…</p>;
 
   const isSeller: boolean = order.sellerId === auth.userId;
   const step: Step | null = nextStep(order, isSeller);
 
   return (
-    <section className="flex flex-col gap-4">
-      <h1 className="text-3xl font-semibold tracking-tight">{isSeller ? "Vente" : "Commande"}</h1>
-      <p className="text-lg">{order.articleTitle}</p>
-      <p role="status" className="text-sm font-medium">
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <h1 className="title">{isSeller ? "Vente" : "Commande"}</h1>
+      <p className="-mt-4 text-lg text-muted">{order.articleTitle}</p>
+      <OrderProgress status={order.status} />
+      <p role="status" className="text-lg font-bold">
         {orderStatusLabel[order.status]}
         {pending && paymentSent && ", confirmation du paiement en cours…"}
       </p>
-      <dl className="grid w-fit grid-cols-2 gap-x-8 gap-y-1 text-sm">
-        <dt className="text-zinc-500">Article</dt>
+      <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-8 gap-y-2 border-y-2 border-line py-4 [&_dd]:text-right">
+        <dt className="text-muted">Article</dt>
         <dd>{currency.format(order.itemPrice)}</dd>
         {isSeller ? (
           <>
             {/* Anciennes ventes : le port était aussi versé au vendeur. */}
             {order.sellerAmount + order.commissionAmount - order.itemPrice > 0.001 && (
               <>
-                <dt className="text-zinc-500">Frais de port</dt>
+                <dt className="text-muted">Frais de port</dt>
                 <dd>{currency.format(order.shippingCost)}</dd>
               </>
             )}
-            <dt className="text-zinc-500">Commission Collector</dt>
+            <dt className="text-muted">Commission Collector</dt>
             <dd>{currency.format(-order.commissionAmount)}</dd>
             <dt className="font-medium">Vous recevez</dt>
-            <dd className="font-medium">{currency.format(order.sellerAmount)}</dd>
+            <dd className="text-xl font-extrabold">{currency.format(order.sellerAmount)}</dd>
           </>
         ) : (
           <>
-            <dt className="text-zinc-500">Frais de port</dt>
+            <dt className="text-muted">Frais de port</dt>
             <dd>{currency.format(order.shippingCost)}</dd>
             <dt className="font-medium">Total</dt>
-            <dd className="font-medium">{currency.format(order.totalAmount)}</dd>
+            <dd className="text-xl font-extrabold">{currency.format(order.totalAmount)}</dd>
           </>
         )}
       </dl>
       {step && (
-        <div className="flex flex-col gap-3 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
+        <div className="panel flex flex-col gap-3">
           <p>{step.text}</p>
           {step.button && (
             <button
               type="button"
               onClick={() => handleStep(step)}
               disabled={confirming}
-              className="w-fit rounded-full bg-foreground px-5 py-2 text-background disabled:opacity-50"
+              className="btn"
             >
               {confirming ? "Un instant…" : step.button}
             </button>
           )}
           {error && (
-            <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+            <p role="alert" className="alert">
               {error}
             </p>
           )}
         </div>
       )}
       {pending && !paymentSent && <CardPayment orderId={id} onPaid={() => setPaymentSent(true)} />}
-      <Link href="/" className="text-sm underline">
+      <Link href="/" className="link text-sm">
         Retour au catalogue
       </Link>
     </section>

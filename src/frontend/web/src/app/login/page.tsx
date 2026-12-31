@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { AuthShell } from "@/components/AuthShell";
 import { useAuth } from "@/lib/auth-context";
 
 export default function LoginPage() {
@@ -28,49 +29,48 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-sm flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Connexion</h1>
+    <AuthShell title="Connexion">
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="label">
           Email{" "}
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+            className="field"
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="label">
           Mot de passe{" "}
           <input
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
+            className="field"
           />
         </label>
 
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="alert">{error}</p>}
 
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-full bg-foreground px-5 py-2 text-background transition-colors hover:bg-[#383838] disabled:opacity-50 dark:hover:bg-[#ccc]"
+          className="btn w-full"
         >
           {submitting ? "Connexion…" : "Se connecter"}
         </button>
       </form>
 
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted">
         Pas encore de compte ?{" "}
-        <Link href="/register" className="font-medium hover:underline">
+        <Link href="/register" className="link">
           S&apos;inscrire
         </Link>
       </p>
-    </div>
+    </AuthShell>
   );
 }

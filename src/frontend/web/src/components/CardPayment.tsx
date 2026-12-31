@@ -52,11 +52,11 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
           appearance: {
             theme: dark ? "night" : "stripe",
             variables: {
-              fontFamily: "Arial, Helvetica, sans-serif",
+              fontFamily: "Helvetica Neue, Arial, sans-serif",
               borderRadius: "8px",
-              colorPrimary: dark ? "#ededed" : "#171717",
-              colorBackground: dark ? "#0a0a0a" : "#ffffff",
-              colorText: dark ? "#ededed" : "#171717",
+              colorPrimary: dark ? "#93a6ff" : "#1f3fd6",
+              colorBackground: dark ? "#121118" : "#ffffff",
+              colorText: dark ? "#f2f1f7" : "#17161c",
             },
           },
         },
@@ -105,30 +105,30 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
     <form
       onSubmit={handlePay}
       aria-label="Paiement par carte"
-      className="flex max-w-md flex-col gap-4 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]"
+      className="flex max-w-md flex-col gap-4 panel"
     >
-      <h2 className="text-lg font-semibold">Payer par carte</h2>
+      <h2 className="subtitle">Payer par carte</h2>
       {testMode && (
-        <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+        <p className="rounded-lg bg-sun px-4 py-3 text-sm font-medium text-ink">
           Paiement de test, aucun argent réel. Carte 4000 0000 0000 0077 : le vendeur reçoit son argent dès la réception. Date
           future et code au choix.
         </p>
       )}
       <div ref={container} />
-      {!actions && !error && <p className="text-sm text-zinc-500">Chargement du paiement…</p>}
+      {!actions && !error && <p className="text-sm text-muted">Chargement du paiement…</p>}
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}
       <button
         type="submit"
         disabled={!actions || paying}
-        className="rounded-full bg-foreground px-5 py-2 text-background disabled:opacity-50"
+        className="btn"
       >
         {paying ? "Paiement en cours…" : "Payer"}
       </button>
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">
+      <p className="text-xs text-muted">
         L&apos;article vous est réservé 30 minutes. Collector ne voit ni ne conserve votre numéro de carte.
       </p>
     </form>

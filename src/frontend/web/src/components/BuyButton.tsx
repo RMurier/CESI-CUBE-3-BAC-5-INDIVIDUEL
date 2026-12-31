@@ -14,8 +14,8 @@ export function BuyButton({ articleId }: { articleId: string }) {
 
   if (!auth) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        <Link href="/login" className="font-medium underline">
+      <p className="text-sm text-muted">
+        <Link href="/login" className="link">
           Connectez-vous
         </Link>{" "}
         pour acheter cet article.
@@ -41,11 +41,11 @@ export function BuyButton({ articleId }: { articleId: string }) {
         type="button"
         onClick={handleBuy}
         disabled={pending}
-        className="w-fit rounded-full bg-foreground px-6 py-2.5 text-sm font-medium text-background disabled:opacity-60"
+        className="btn"
       >
         {pending ? "Un instant…" : "Acheter"}
       </button>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="alert">{error}</p>}
     </div>
   );
 }

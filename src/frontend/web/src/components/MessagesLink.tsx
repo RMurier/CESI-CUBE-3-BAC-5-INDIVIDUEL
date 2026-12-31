@@ -1,22 +1,25 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useCallback, useState } from "react";
 import { getUnreadCount } from "@/lib/api/chat";
+import { navLinkClass } from "@/lib/nav-link";
 import { useChatUpdates } from "@/lib/use-chat-updates";
 
 /** Lien du menu vers les messages, avec le nombre de messages non lus. */
 export function MessagesLink() {
+  const active: boolean = usePathname()?.startsWith("/messages") ?? false;
   const [unread, setUnread] = useState<number>(0);
   useChatUpdates(useCallback(async (token: string): Promise<void> => setUnread(await getUnreadCount(token)), []));
 
   return (
-    <Link href="/messages" className="text-zinc-600 hover:text-foreground dark:text-zinc-400">
+    <Link href="/messages" aria-current={active ? "page" : undefined} className={navLinkClass(active)}>
       Messages
       {unread > 0 && (
         <>
           {" "}
-          <span className="rounded-full bg-foreground px-2 py-0.5 text-xs text-background">
+          <span className="rounded-full bg-brand px-2 py-0.5 text-xs font-bold text-on-brand">
             {unread}
             <span className="sr-only"> {unread > 1 ? "non lus" : "non lu"}</span>
           </span>

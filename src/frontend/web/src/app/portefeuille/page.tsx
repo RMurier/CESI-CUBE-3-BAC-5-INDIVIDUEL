@@ -57,26 +57,26 @@ function movementsOf(wallet: Wallet): Movement[] {
 }
 
 function MovementList({ movements }: Readonly<{ movements: Movement[] }>) {
-  if (movements.length === 0) return <p className="text-sm text-zinc-600 dark:text-zinc-400">Aucun mouvement pour l&apos;instant.</p>;
+  if (movements.length === 0) return <p className="text-sm text-muted">Aucun mouvement pour l&apos;instant.</p>;
   return (
-    <ul className="flex flex-col divide-y divide-black/[.08] dark:divide-white/[.145]">
+    <ul className="flex flex-col divide-y divide-line">
       {movements.map((movement: Movement) => (
         <li key={movement.id} className="flex items-center justify-between gap-4 py-3">
           <div>
             {movement.href ? (
-              <Link href={movement.href} className="underline">
+              <Link href={movement.href} className="link">
                 {movement.label}
               </Link>
             ) : (
               <p>{movement.label}</p>
             )}
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-muted">
               {dateFormat.format(new Date(movement.date))}
               {movement.detail && `. ${movement.detail}`}
             </p>
           </div>
           {movement.amount !== null && (
-            <p className={`whitespace-nowrap font-medium ${movement.amount > 0 ? "text-emerald-700 dark:text-emerald-400" : ""}`}>
+            <p className={`whitespace-nowrap font-medium ${movement.amount > 0 ? "text-success" : ""}`}>
               {movement.amount > 0 && "+"}
               {currency.format(movement.amount)}
             </p>
@@ -130,12 +130,12 @@ export default function WalletPage() {
     }
   }
 
-  if (loading || !auth) return <p className="text-sm text-zinc-500">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
   if (!isSeller) {
     return (
       <p>
         Le portefeuille est réservé aux vendeurs.{" "}
-        <Link href="/compte" className="underline">
+        <Link href="/compte" className="link">
           Devenir vendeur
         </Link>
       </p>
@@ -143,55 +143,55 @@ export default function WalletPage() {
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <h1 className="text-3xl font-semibold tracking-tight">Mon portefeuille</h1>
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
+      <h1 className="title">Mon portefeuille</h1>
 
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}
       {confirmation && (
-        <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        <p role="status" className="success">
           {confirmation}
         </p>
       )}
-      {!wallet && !error && <p className="text-sm text-zinc-500">Chargement…</p>}
+      {!wallet && !error && <p className="text-sm text-muted">Chargement…</p>}
 
       {wallet && (
         <>
-          <section className="flex flex-col gap-4 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-            <h2 className="text-lg font-semibold">Argent disponible</h2>
-            <p className="text-4xl font-semibold tracking-tight">{currency.format(wallet.available)}</p>
+          <section className="flex flex-col gap-5 rounded-2xl bg-sun p-6 text-ink sm:p-8">
+            <h2 className="subtitle">Argent disponible</h2>
+            <p className="text-4xl font-extrabold [font-stretch:118%] sm:text-6xl">{currency.format(wallet.available)}</p>
             <button
               type="button"
               onClick={handlePayout}
               disabled={pending || wallet.available < MINIMUM_PAYOUT}
-              className="w-fit rounded-full bg-foreground px-5 py-2 text-background disabled:opacity-50"
+              className="inline-flex min-h-12 w-fit items-center rounded-lg bg-ink px-6 font-semibold text-white hover:bg-black disabled:opacity-50"
             >
               {pending ? "Virement en cours…" : "Virer vers mon RIB"}
             </button>
-            <dl className="flex flex-wrap gap-x-10 gap-y-2 text-sm">
+            <dl className="grid gap-4 border-t-2 border-ink/20 pt-5 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-zinc-600 dark:text-zinc-400">Gardé par Collector jusqu&apos;à la réception</dt>
-                <dd className="font-medium">{currency.format(wallet.awaitingReception)}</dd>
+                <dt className="font-medium">Gardé par Collector jusqu&apos;à la réception</dt>
+                <dd className="text-xl font-extrabold">{currency.format(wallet.awaitingReception)}</dd>
               </div>
               <div>
-                <dt className="text-zinc-600 dark:text-zinc-400">Versé, bientôt disponible</dt>
-                <dd className="font-medium">{currency.format(wallet.pending)}</dd>
+                <dt className="font-medium">Versé, bientôt disponible</dt>
+                <dd className="text-xl font-extrabold">{currency.format(wallet.pending)}</dd>
               </div>
               <div>
-                <dt className="text-zinc-600 dark:text-zinc-400">Total gagné, hors frais de port et commission déduite</dt>
-                <dd className="font-medium">{currency.format(wallet.totalEarned)}</dd>
+                <dt className="font-medium">Total gagné, hors frais de port et commission déduite</dt>
+                <dd className="text-xl font-extrabold">{currency.format(wallet.totalEarned)}</dd>
               </div>
             </dl>
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm">
               L&apos;argent d&apos;une vente arrive ici quand l&apos;acheteur confirme la réception. Selon sa carte, il peut rester quelques jours en attente. Le virement est possible à partir de 1 €. Pensez à le faire dans les 90 jours.
             </p>
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="text-lg font-semibold">Mouvements</h2>
+            <h2 className="subtitle">Mouvements</h2>
             <MovementList movements={movementsOf(wallet)} />
           </section>
         </>

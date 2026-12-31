@@ -55,6 +55,7 @@ describe("gain du vendeur", () => {
     (getArticle as jest.Mock).mockResolvedValue(article);
     render(<ArticleDetailClient id="a1" />);
     expect(await screen.findByText(/Vous gagnez 9,40/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Acheter" })).not.toBeInTheDocument(); // on n'achète pas son propre article
   });
 
   it("n'empêche pas de voir l'article si la commission ne charge pas", async () => {

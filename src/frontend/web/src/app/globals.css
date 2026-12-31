@@ -1,26 +1,172 @@
 @import "tailwindcss";
 
+/* Univers des boîtes de jeux : jaune franc, bleu d'impression, noir, titres larges. */
 :root {
+  color-scheme: light dark;
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #17161c;
+  --muted: #5b5968;
+  --line: #dcdbe5;
+  --surface: #f4f4f8;
+  --brand: #1f3fd6;
+  --brand-strong: #1730a8;
+  --on-brand: #ffffff;
+  --danger: #b3172b;
+  --danger-soft: #fdecee;
+  --success: #0b6b43;
+  --success-soft: #e5f5ed;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #121118;
+    --foreground: #f2f1f7;
+    --muted: #aeacbd;
+    --line: #35343f;
+    --surface: #1d1c26;
+    --brand: #93a6ff;
+    --brand-strong: #b4c1ff;
+    --on-brand: #10132b;
+    --danger: #ff9aa6;
+    --danger-soft: #3a1820;
+    --success: #7fdcb0;
+    --success-soft: #12322a;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-on-brand: var(--on-brand);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  /* Identiques de jour et de nuit : aplats de marque et fond des photos détourées. */
+  --color-sun: #ffd03a;
+  --color-ink: #17161c;
+  --color-stage: #eceaf3;
+  --font-sans: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2 {
+    font-stretch: 118%;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  /* Le bleu clair du mode sombre ne se voit pas sur le jaune. */
+  .bg-sun :focus-visible {
+    outline-color: var(--color-ink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .title {
+    @apply text-3xl leading-tight font-extrabold sm:text-4xl;
+  }
+
+  .subtitle {
+    @apply text-xl leading-snug font-bold;
+  }
+
+  .btn,
+  .btn-quiet {
+    @apply inline-flex min-h-11 w-fit items-center justify-center rounded-lg px-5 py-2 text-center font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn {
+    @apply bg-brand text-on-brand enabled:hover:bg-brand-strong [a&]:hover:bg-brand-strong;
+  }
+
+  .btn-quiet {
+    @apply border-2 border-line text-foreground enabled:hover:border-foreground [a&]:hover:border-foreground;
+  }
+
+  .btn-small {
+    @apply min-h-9 px-3 py-1 text-sm;
+  }
+
+  .field {
+    @apply min-h-11 w-full rounded-lg border-2 border-muted bg-background px-3 py-2 text-base text-foreground placeholder:text-muted hover:border-foreground focus:border-brand focus:outline-hidden;
+  }
+
+  .label {
+    @apply flex flex-col gap-1.5 text-sm font-medium;
+  }
+
+  .panel {
+    @apply rounded-2xl bg-surface p-5 sm:p-6;
+  }
+
+  .link {
+    @apply font-semibold text-brand underline underline-offset-4 hover:text-brand-strong;
+  }
+
+  .alert {
+    @apply rounded-lg bg-danger-soft px-4 py-3 text-sm font-medium text-danger;
+  }
+
+  .success {
+    @apply rounded-lg bg-success-soft px-4 py-3 text-sm font-medium text-success;
+  }
+
+  .row {
+    @apply rounded-xl border-2 border-line px-4 py-3 transition-colors;
+  }
+
+  a.row {
+    @apply hover:border-foreground;
+  }
+
+  .chip {
+    @apply min-h-10 rounded-full border-2 border-line px-4 py-1.5 text-sm font-semibold transition-colors hover:border-foreground;
+  }
+
+  .chip[aria-pressed="true"],
+  .chip[aria-selected="true"] {
+    @apply border-foreground bg-foreground text-background;
+  }
+
+  /* Scène claire où le fond blanc des photos d'objets disparaît. */
+  .stage {
+    @apply overflow-hidden rounded-xl bg-stage;
+  }
+
+  .stage img {
+    @apply mix-blend-multiply;
+  }
 }

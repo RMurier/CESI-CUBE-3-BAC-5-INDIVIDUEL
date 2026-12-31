@@ -33,12 +33,12 @@ export function ContactSellerButton({ articleId }: Readonly<{ articleId: string 
         type="button"
         onClick={handleClick}
         disabled={pending}
-        className="w-fit rounded-full border border-black/[.08] px-6 py-2.5 text-sm font-medium transition-colors hover:bg-black/[.04] disabled:opacity-60 dark:border-white/[.145] dark:hover:bg-[#1a1a1a]"
+        className="btn-quiet"
       >
         {pending ? "Un instant…" : "Envoyer un message au vendeur"}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}

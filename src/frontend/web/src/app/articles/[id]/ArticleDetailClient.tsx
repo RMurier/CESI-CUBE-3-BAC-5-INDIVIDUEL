@@ -24,69 +24,73 @@ export function ArticleDetailClient({ id }: { id: string }) {
       .catch((err: Error) => setError(err.message));
   }, [id]);
 
-  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!article) return <p className="text-sm text-zinc-500">Chargement de l&apos;article…</p>;
+  if (error) return <p className="alert">{error}</p>;
+  if (!article) return <p className="text-sm text-muted">Chargement de l&apos;article…</p>;
+
+  // L'API ne sert les photos qu'après un verdict favorable.
+  const isMine: boolean = myShopIds.has(article.shopId);
+  const showPhotos: boolean = article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold;
 
   return (
-    <article className="flex flex-col gap-6">
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">{article.title}</h1>
-        <StatusBadge status={article.status} />
-      </div>
-
-      {/* L'API ne sert les photos qu'après un verdict favorable. */}
-      {(article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold) && article.photos.length > 0 && (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <article className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-12">
+      {showPhotos && article.photos.length > 0 ? (
+        <ul className="grid grid-cols-3 gap-3 sm:gap-4">
           {article.photos.map((photo, index) => (
-            <li key={photo.id} className={index === 0 ? "sm:col-span-2" : undefined}>
+            <li key={photo.id} className={`stage ${index === 0 ? "col-span-3 aspect-[4/3]" : "aspect-square"}`}>
               <ArticlePhotoImage
                 article={article}
                 photo={photo}
                 alt={`${article.title}, photo ${index + 1} sur ${article.photos.length}`}
-                className="max-h-[32rem] w-full rounded-xl object-contain"
+                className={`h-full w-full object-contain ${index === 0 ? "p-4 sm:p-6" : "p-2"}`}
               />
             </li>
           ))}
         </ul>
+      ) : (
+        <div className="stage flex aspect-[4/3] items-center justify-center p-6 text-center font-semibold text-ink">
+          {showPhotos ? "Pas de photo" : "Les photos s'affichent une fois l'article en ligne."}
+        </div>
       )}
 
-      <p className="text-zinc-700 dark:text-zinc-300">{article.description}</p>
+      <div className="flex flex-col gap-6 lg:sticky lg:top-6">
+        <div className="flex flex-col items-start gap-3">
+          <StatusBadge status={article.status} />
+          <h1 className="title">{article.title}</h1>
+        </div>
 
-      <div className="flex gap-8 rounded-xl border border-black/[.08] p-5 dark:border-white/[.145]">
-        <div>
-          <p className="text-xs text-zinc-500">Prix</p>
-          <p className="text-xl font-semibold">{currency.format(article.price)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-zinc-500">Frais de port</p>
-          <p className="text-xl font-semibold">{currency.format(article.shippingCost)}</p>
-        </div>
-        <div>
-          <p className="text-xs text-zinc-500">Soumis le</p>
-          <p className="text-sm">{dateFormat.format(new Date(article.submittedAt))}</p>
-        </div>
-        {article.publishedAt && (
-          <div>
-            <p className="text-xs text-zinc-500">Publié le</p>
-            <p className="text-sm">{dateFormat.format(new Date(article.publishedAt))}</p>
+        <p className="text-4xl font-extrabold">
+          {currency.format(article.price)}{" "}
+          <span className="block text-base font-medium text-muted">+ {currency.format(article.shippingCost)} de frais de port</span>
+        </p>
+
+        {commissionRate !== null && article.status !== ArticleStatus.Rejected && isMine && (
+          <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
+        )}
+
+        {article.rejectionReason && <p className="alert">Motif du rejet : {article.rejectionReason}</p>}
+
+        {showPhotos && !isMine && (
+          <div className="flex flex-wrap items-start gap-3">
+            {article.status === ArticleStatus.Published && <BuyButton articleId={article.id} />}
+            <ContactSellerButton articleId={article.id} />
           </div>
         )}
+
+        <p className="max-w-prose whitespace-pre-line">{article.description}</p>
+
+        <dl className="grid grid-cols-2 gap-4 border-t-2 border-line pt-4 text-sm">
+          <div>
+            <dt className="text-muted">Soumis le</dt>
+            <dd className="font-semibold">{dateFormat.format(new Date(article.submittedAt))}</dd>
+          </div>
+          {article.publishedAt && (
+            <div>
+              <dt className="text-muted">Publié le</dt>
+              <dd className="font-semibold">{dateFormat.format(new Date(article.publishedAt))}</dd>
+            </div>
+          )}
+        </dl>
       </div>
-
-      {commissionRate !== null && article.status !== ArticleStatus.Rejected && myShopIds.has(article.shopId) && (
-        <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
-      )}
-
-      {article.status === ArticleStatus.Published && <BuyButton articleId={article.id} />}
-      {(article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold) && (
-        <ContactSellerButton articleId={article.id} />
-      )}
-
-      {article.rejectionReason && (
-        <p className="rounded-lg bg-red-50 p-4 text-sm text-red-700 dark:bg-red-900/20 dark:text-red-300">
-          Motif du rejet : {article.rejectionReason}
-        </p>
-      )}
     </article>
   );
 }

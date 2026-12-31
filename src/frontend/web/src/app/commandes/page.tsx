@@ -14,10 +14,10 @@ function OrderList({ orders, amountOf }: Readonly<{ orders: Order[]; amountOf: (
         <li key={order.id}>
           <Link
             href={`/commandes/${order.id}`}
-            className="flex items-center justify-between gap-4 rounded-xl border border-black/[.08] p-4 hover:bg-black/[.03] dark:border-white/[.145]"
+            className="row flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
           >
-            <span>{order.articleTitle}</span>{" "}
-            <span className="text-right text-sm text-zinc-600 dark:text-zinc-400">
+            <span className="font-semibold">{order.articleTitle}</span>{" "}
+            <span className="text-right text-sm text-muted">
               {currency.format(amountOf(order))} · {orderStatusLabel[order.status]}
             </span>
           </Link>
@@ -47,26 +47,26 @@ export default function OrdersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn]);
 
-  if (loading) return <p className="text-sm text-zinc-500">Chargement…</p>;
+  if (loading) return <p className="text-sm text-muted">Chargement…</p>;
   if (!auth) {
     return (
       <p className="text-sm">
-        <Link href="/login" className="font-medium underline">
+        <Link href="/login" className="link">
           Connectez-vous
         </Link>{" "}
         pour consulter vos commandes.
       </p>
     );
   }
-  if (error) return <p className="text-sm text-red-600 dark:text-red-400">{error}</p>;
-  if (!orders) return <p className="text-sm text-zinc-500">Chargement de vos commandes…</p>;
+  if (error) return <p className="alert">{error}</p>;
+  if (!orders) return <p className="text-sm text-muted">Chargement de vos commandes…</p>;
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <section className="flex flex-col gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Mes commandes</h1>
+        <h1 className="title">Mes commandes</h1>
         {orders.length === 0 ? (
-          <p className="text-sm text-zinc-500">Aucune commande pour le moment.</p>
+          <p className="text-sm text-muted">Aucune commande pour le moment.</p>
         ) : (
           <OrderList orders={orders} amountOf={(order: Order) => order.totalAmount} />
         )}

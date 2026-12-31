@@ -31,16 +31,16 @@ export default function MessagesPage() {
   );
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-3xl font-semibold tracking-tight">Messages</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <h1 className="title">Messages</h1>
       {error && (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+        <p role="alert" className="alert">
           {error}
         </p>
       )}
-      {!conversations && !error && <p className="text-sm text-zinc-500">Chargement…</p>}
+      {!conversations && !error && <p className="text-sm text-muted">Chargement…</p>}
       {conversations?.length === 0 && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-muted">
           Aucun message pour l&apos;instant. Ouvrez un article pour écrire à son vendeur.
         </p>
       )}
@@ -50,19 +50,22 @@ export default function MessagesPage() {
             <li key={conversation.id}>
               <Link
                 href={`/messages/${conversation.id}`}
-                className="flex items-center justify-between gap-4 rounded-lg border border-black/[.08] px-4 py-3 hover:border-black/[.2] dark:border-white/[.145] dark:hover:border-white/[.3]"
+                className="row flex items-center gap-4"
               >
-                <span className="min-w-0">
+                <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-sun text-lg font-extrabold text-ink">
+                  {conversation.otherName.charAt(0).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
                   <span className="block font-medium">{conversation.otherName}</span>
-                  <span className="block text-sm text-zinc-600 dark:text-zinc-400">{conversation.articleTitle}</span>
+                  <span className="block text-sm text-muted">{conversation.articleTitle}</span>
                   <span className={`block truncate text-sm ${conversation.unreadCount > 0 ? "font-semibold" : ""}`}>
                     {conversation.lastMessage}
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-zinc-600 dark:text-zinc-400">
+                <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-muted">
                   {dateFormat.format(new Date(conversation.lastMessageAt))}
                   {conversation.unreadCount > 0 && (
-                    <span className="rounded-full bg-foreground px-2 py-0.5 text-background">
+                    <span className="rounded-full bg-brand px-2 py-0.5 font-bold text-on-brand">
                       {conversation.unreadCount}
                       <span className="sr-only"> {conversation.unreadCount > 1 ? "non lus" : "non lu"}</span>
                     </span>

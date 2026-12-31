@@ -17,7 +17,7 @@ import {
 import { useAuth } from "@/lib/auth-context";
 
 const push: jest.Mock = jest.fn();
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push }), usePathname: () => "/" }));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/api/chat");
 jest.mock("@/lib/use-chat-updates", () => ({
