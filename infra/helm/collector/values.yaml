@@ -79,6 +79,8 @@ services:
     db: true
     secrets:
       - Jwt__SigningKey
+      - RabbitMq__UserName
+      - RabbitMq__Password
       - Omnia__ProjectId
       - Omnia__Version
       - Omnia__Secret

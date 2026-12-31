@@ -12,6 +12,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<ArticlePhotoContent> ArticlePhotoContents => Set<ArticlePhotoContent>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<DeletedUser> DeletedUsers => Set<DeletedUser>();
     public DbSet<SellerPayoutAccount> SellerPayoutAccounts => Set<SellerPayoutAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -76,6 +77,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.Ignore(o => o.TotalAmount);
             entity.Ignore(o => o.SellerAmount);
         });
+
+        modelBuilder.Entity<DeletedUser>().HasKey(u => u.UserId);
 
         modelBuilder.Entity<SellerPayoutAccount>(entity =>
         {

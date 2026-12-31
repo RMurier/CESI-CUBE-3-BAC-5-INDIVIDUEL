@@ -2,17 +2,19 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import AccountPage from "../compte/page";
 import NotificationsPage from "../notifications/page";
 import { useAuth } from "@/lib/auth-context";
-import { createShop, listMyShops } from "@/lib/api/catalog";
-import { listNotifications, markRead, subscribe } from "@/lib/api/notification";
+import { deleteMyAccount, exportMyData } from "@/lib/api/personal-data";
+import { listNotifications, listSubscriptions, markRead, subscribe, unsubscribe } from "@/lib/api/notification";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 jest.mock("@/lib/auth-context", () => ({ useAuth: jest.fn() }));
-jest.mock("@/lib/api/catalog", () => ({ createShop: jest.fn(), listMyShops: jest.fn() }));
+jest.mock("@/lib/api/personal-data", () => ({ deleteMyAccount: jest.fn(), exportMyData: jest.fn() }));
 jest.mock("@/lib/api/notification", () => ({
   listNotifications: jest.fn(),
   markRead: jest.fn(),
   subscribe: jest.fn(),
+  listSubscriptions: jest.fn(),
+  unsubscribe: jest.fn(),
 }));
 
 const buyer = { token: "t", userId: "u1", email: "a@b.c", displayName: "Alice", roles: ["Buyer"] };
@@ -22,7 +24,7 @@ beforeEach(() => {
   push.mockReset();
   localStorage.clear();
   jest.clearAllMocks();
-  (listMyShops as jest.Mock).mockResolvedValue([]);
+  (listSubscriptions as jest.Mock).mockResolvedValue([]);
 });
 
 describe("AccountPage", () => {
@@ -52,44 +54,48 @@ describe("AccountPage", () => {
     await waitFor(() => expect(becomeSeller).toHaveBeenCalledTimes(3));
   });
 
-  it("crée une boutique et l'affiche", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
-    (createShop as jest.Mock).mockResolvedValue({ id: "s1", name: "Ma boutique" });
-    render(<AccountPage />);
-    expect(await screen.findByText(/Aucune boutique créée/)).toBeInTheDocument();
-    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Ma boutique", articleCount: 0 }]);
-    fireEvent.change(screen.getByLabelText(/Nom/), { target: { value: "Ma boutique" } });
-    fireEvent.change(screen.getByLabelText(/Description/), { target: { value: "desc" } });
-    fireEvent.click(screen.getByRole("button", { name: "Créer la boutique" }));
-    await waitFor(() => expect(createShop).toHaveBeenCalledWith("t", "Ma boutique", "desc"));
-    expect(await screen.findByRole("link", { name: "Ma boutique (0 article)" })).toBeInTheDocument();
+  it("mène le vendeur à ses articles et à son portefeuille", () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false });
+    const { container } = render(<AccountPage />);
+    expect(screen.getByRole("link", { name: "Mes articles" })).toHaveAttribute("href", "/mes-articles");
+    expect(screen.getByRole("link", { name: "Mon portefeuille" })).toHaveAttribute("href", "/portefeuille");
+    expect(container).not.toHaveTextContent(/boutique/i);
   });
 
-  it("affiche les boutiques du vendeur, quel que soit le navigateur de création", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
-    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Pixel", articleCount: 11 }]);
+  it("télécharge ses données, ou explique l'échec", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
+    URL.createObjectURL = jest.fn(() => "blob:x");
+    URL.revokeObjectURL = jest.fn();
+    const click: jest.SpyInstance = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    (exportMyData as jest.Mock).mockResolvedValueOnce({ compte: {} }).mockRejectedValueOnce(new Error("Export KO"));
     render(<AccountPage />);
-    expect(await screen.findByRole("link", { name: "Pixel (11 articles)" })).toHaveAttribute("href", "/boutiques/s1");
-    expect(listMyShops).toHaveBeenCalledWith("t");
+    fireEvent.click(screen.getByRole("button", { name: "Télécharger mes données" }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Télécharger mes données" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Export KO");
+    click.mockRestore();
   });
 
-  it("signale une liste de boutiques indisponible", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
-    (listMyShops as jest.Mock).mockRejectedValue(new Error("Impossible de charger vos boutiques."));
+  it("supprime le compte après confirmation et mot de passe", async () => {
+    const logout: jest.Mock = jest.fn();
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t", logout });
+    (deleteMyAccount as jest.Mock).mockRejectedValueOnce(new Error("Mot de passe incorrect.")).mockResolvedValueOnce(undefined);
+    const alert: jest.SpyInstance = jest.spyOn(window, "alert").mockImplementation(() => undefined);
+    const confirm: jest.SpyInstance = jest.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValue(true);
     render(<AccountPage />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Impossible de charger vos boutiques.");
-    expect(screen.queryByText(/Aucune boutique créée/)).not.toBeInTheDocument();
-  });
-
-  it("affiche l'erreur de création de boutique", async () => {
-    (useAuth as jest.Mock).mockReturnValue({ auth: seller, loading: false, getToken: async () => "t" });
-    (createShop as jest.Mock).mockRejectedValueOnce(new Error("Refusé")).mockRejectedValueOnce("x");
-    render(<AccountPage />);
-    fireEvent.change(screen.getByLabelText(/Nom/), { target: { value: "B" } });
-    fireEvent.click(screen.getByRole("button", { name: "Créer la boutique" }));
-    expect(await screen.findByText("Refusé")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Créer la boutique" }));
-    expect(await screen.findByText("Impossible de créer la boutique.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Votre mot de passe/), { target: { value: "secret" } });
+    const form: HTMLElement = screen.getByRole("form", { name: "Supprimer mon compte", hidden: true });
+    fireEvent.submit(form);
+    expect(deleteMyAccount).not.toHaveBeenCalled();
+    fireEvent.submit(form);
+    expect(await screen.findByText("Mot de passe incorrect.")).toBeInTheDocument();
+    expect(logout).not.toHaveBeenCalled();
+    fireEvent.submit(form);
+    await waitFor(() => expect(logout).toHaveBeenCalled());
+    expect(deleteMyAccount).toHaveBeenLastCalledWith("t", "secret");
+    expect(alert).toHaveBeenCalledTimes(1);
+    alert.mockRestore();
+    confirm.mockRestore();
   });
 });
 
@@ -154,5 +160,19 @@ describe("NotificationsPage", () => {
     fireEvent.change(input, { target: { value: "k" } });
     fireEvent.click(submit);
     expect(await screen.findByText("Impossible de créer l'abonnement.")).toBeInTheDocument();
+  });
+
+  it("retire un centre d'intérêt", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
+    (listNotifications as jest.Mock).mockResolvedValue([]);
+    (listSubscriptions as jest.Mock).mockResolvedValue([{ id: "s1", keyword: "vinyle" }]);
+    (unsubscribe as jest.Mock).mockRejectedValueOnce(new Error("Retrait KO")).mockResolvedValueOnce(undefined);
+    render(<NotificationsPage />);
+    const button: HTMLElement = await screen.findByRole("button", { name: "Retirer vinyle" });
+    fireEvent.click(button);
+    expect(await screen.findByText("Retrait KO")).toBeInTheDocument();
+    fireEvent.click(button);
+    await waitFor(() => expect(button).not.toBeInTheDocument());
+    expect(unsubscribe).toHaveBeenCalledWith("t", "s1");
   });
 });

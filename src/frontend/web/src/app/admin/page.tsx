@@ -263,7 +263,7 @@ function ArticlesPanel({ run }: { run: Run }) {
         <thead>
           <tr className="text-muted">
             <th scope="col" className="py-2">Article</th>
-            <th scope="col">Boutique</th>
+            <th scope="col">Vendeur</th>
             <th scope="col">Prix</th>
             <th scope="col">Statut</th>
             <th scope="col"><span className="sr-only">Actions</span></th>

@@ -207,7 +207,7 @@ async function fillSite(options: DemoOptions): Promise<number> {
           photos: await Promise.all(photos.map(loadPhoto)),
         });
       }
-      onProgress(`Boutique « ${shop.name} » : ${missing.length} article(s) créé(s), ${shop.articles.length - missing.length} déjà là`);
+      onProgress(`« ${shop.name} » : ${missing.length} article(s) créé(s), ${shop.articles.length - missing.length} déjà là`);
     }
   }
   return notReady;

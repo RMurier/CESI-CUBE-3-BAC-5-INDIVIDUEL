@@ -36,7 +36,7 @@ une marketplace web de vente d'objets de collection **entre particuliers**.
 |---|---|
 | **Visiteur** (non authentifié) | Parcours du catalogue uniquement |
 | **Acheteur** | Inscription obligatoire pour acheter. Espace dédié (achats en cours, historique, notifications, chat). Recommandations selon centres d'intérêt paramétrables. |
-| **Vendeur** | Inscription obligatoire pour vendre. Peut aussi être acheteur. Peut créer **plusieurs boutiques virtuelles**, doit être identifié comme vendeur particulier. Espace dédié (ventes en cours, historique, notifications, chat). |
+| **Vendeur** | Inscription obligatoire pour vendre. Peut aussi être acheteur. Publie directement ses articles (le sujet permet plusieurs boutiques virtuelles ; le site n'en montre pas, [ADR 0033](docs/adr/0033-articles-sans-boutique.md)), est affiché comme vendeur particulier. Espace dédié (ventes en cours, historique, notifications, chat). |
 | **Admin** | Back-office : gestion des catégories (lui seul peut en créer), suppression d'articles/vendeurs hors charte, modération du chat. |
 
 ### Règles métier clés
@@ -136,6 +136,8 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Langage backend | **C# / .NET uniquement**, microservices | 2026-10-11 | Confort du dev, cohérence stack, pas de dispersion polyglotte finalement (Python envisagé puis écarté) |
 | Frontend | **Next.js (React)**, SPA assez complet | 2026-10-11 | Demandé explicitement, parcours complet démontrable en soutenance |
 | Base de données | **SQL Server uniquement**, **une instance par environnement**, avec une base et un utilisateur limité par service ([ADR 0032](docs/adr/0032-sql-server-unique-par-environnement.md)) | 2026-12-27 | Remplace « une instance par service » (2026-10-11) : quinze instances étaient démesurées pour un seul serveur. Un service ne lit toujours pas la base d'un autre, les droits SQL l'en empêchent |
+| Vente | **Des articles, pas de boutique à l'écran** ; `Shop` reste un rangement interne ([ADR 0033](docs/adr/0033-articles-sans-boutique.md)) | 2026-12-31 | Demande utilisateur ; le sujet dit qu'un vendeur « peut » créer des boutiques. |
+| Données personnelles | **Copie et suppression par la personne elle-même** ([ADR 0034](docs/adr/0034-donnees-personnelles.md)) | 2026-12-31 | RGPD ; chaque service efface ses propres données. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
 | CI/CD | **GitHub + GitHub Actions** | 2026-10-11 | Intégration simple, registre d'images GHCR, Dependabot/CodeQL dispo |
@@ -254,8 +256,8 @@ flowchart TB
    alors la personne et affiche pourquoi), `POST /auth/become-seller`. Rate limiting
    sur `/auth/*`. Tout compte est acheteur par défaut, le switch de rôle acheteur ↔ vendeur se fait via
    `become-seller`. `POST /internal/maintenance/purge-refresh-tokens` (clé de maintenance, appelé par Airflow).
-2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : boutiques virtuelles (1 vendeur → N
-   boutiques), articles avec photos (`POST /shops`, `GET /shops/mine`, `POST /shops/{id}/articles`, `GET /articles` catalogue public,
+2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : articles avec photos (`POST /articles`, `GET /articles/mine`,
+   `GET /articles` catalogue public ; la boutique reste un rangement interne, `/shops` ne sert plus qu'aux données de démonstration),
    `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
    `GET /commission-rate` (le vendeur voit ce qu'il gagne avant de vendre),
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
@@ -454,7 +456,7 @@ voir `infra/helm/collector/README.md`.
   limite atteinte) part dans Omnia en warning avec sa cause et un email haché (HMAC, jamais d'email ni de mot de
   passe en clair), via le pont `ILogger` plafonné à 60 logs/min (`LoginFailureLog.cs`). Les rejets de la limite
   sur les autres routes `/auth/*`, ou avec un corps illisible ou de plus de 4 Ko, sont tracés avec la route, sans hash.
-- **Autorisation** : un vendeur ne publie que dans ses boutiques et ne modifie que ses prix (403 sinon, testé) ;
+- **Autorisation** : un vendeur ne publie que sous son nom et ne modifie que ses prix (403 sinon, testé) ;
   une commande n'est lisible que par son acheteur et son vendeur (404 pour un tiers).
 - **Paiement** : carte et RIB envoyés directement du navigateur à Stripe (aucune donnée de carte ni bancaire chez Collector), webhook à
   **signature HMAC vérifiée** (rejeu et falsification testés), traitement idempotent.
@@ -525,13 +527,13 @@ accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révè
 │   │   └── Collector.Messaging/    ← IEventBus/RabbitMqEventBus + RabbitMqConsumer<T> générique
 │   ├── services/
 │   │   ├── Identity/Identity.Api/      ← comptes, JWT + refresh tokens, rate limiting
-│   │   ├── Catalog/Catalog.Api/        ← boutiques, articles, commandes Stripe Connect, événements
+│   │   ├── Catalog/Catalog.Api/        ← articles, commandes Stripe Connect, événements
 │   │   ├── Chat/Chat.Api/              ← SignalR + filtrage anti-contournement
 │   │   ├── Notification/Notification.Api/ ← abonnements + emails stub
 │   │   └── Moderation/Moderation.Api/  ← règles auto. + audit trail + IFraudDetector
 │   │       (chaque *.Api/ contient : Dockerfile, appsettings.json, appsettings.Development.json)
 │   └── frontend/web/                ← Next.js (App Router, TypeScript, Tailwind), Dockerfile
-│       └── src/app/                 ← catalogue, login/register, compte, boutiques/[id], articles/[id],
+│       └── src/app/                 ← catalogue, login/register, compte, vendre, mes-articles, articles/[id],
 │                                        notifications, commandes, cf. section 10.1
 ├── infra/
 │   ├── helm/collector/             ← l'application (un chart, une values par environnement)
@@ -568,20 +570,20 @@ Docker : ils tournent en CI.
 - `/login`, `/register` : Identity (`/auth/login`, `/auth/register`), JWT stocké côté client
   (`localStorage`, décodé pour en extraire `sub`/`email`/`display_name` : les rôles viennent
   directement de la réponse API, jamais décodés depuis le token).
-- `/compte` : tableau de bord : bouton "Devenir vendeur" (`/auth/become-seller`), création de
-  boutique (`POST /shops`), liste des boutiques du vendeur (`GET /shops/mine`).
-- `/boutiques/[shopId]` : détail boutique + formulaire de publication d'article
-  (`POST /shops/{id}/articles`), **polling 3 s** sur `GET /shops/{id}` pour visualiser en direct la
-  transition `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
-- `/messages`, `/messages/[id]` : échanges entre acheteur et vendeur, ouverts depuis la page d'un article ; messages en
-  direct, compteur de non lus dans le menu.
+- `/compte` : devenir vendeur, accès à ses ventes, copie de ses données et suppression du compte (RGPD).
+- `/vendre` : publication d'un article (`POST /articles`), avec le gain annoncé avant l'envoi.
+- `/mes-articles` : articles du vendeur (`GET /articles/mine`), **polling 3 s** pour voir en direct la transition
+  `PendingReview → Published/Rejected` pilotée par Moderation via RabbitMQ.
+- `/confidentialite` : données gardées, raisons, durées et droits.
+- `/messages`, `/messages/[id]` : liste et conversation côte à côte, messages en direct. La livraison (payée, envoyée, reçue)
+  s'affiche dans la conversation, avec les boutons d'envoi et de réception.
 - `/commandes`, `/commandes/[id]` : commandes de l'acheteur et paiement par carte ; l'achat part de
   `/articles/[id]`.
 - `/portefeuille` : solde du vendeur, mouvements, virement vers son RIB et saisie du RIB.
 - `/admin` : back-office (rôle Admin) : catégories, articles, utilisateurs, messages du chat.
   En dev et uat, un onglet crée des données de démonstration (`global.demoData` du chart Helm ; catalogue et
   crédits des photos dans `src/frontend/web/public/demo`).
-- `/notifications` : abonnement à un centre d'intérêt (`POST /subscriptions`) + liste des
+- `/notifications` : centres d'intérêt (ajout, liste, retrait) + liste des
   notifications in-app (`GET /notifications/{userId}`, `POST /notifications/{id}/read`).
 
 **Glue backend indispensable ajoutée pour que le frontend fonctionne en local** (Identity, Catalog,
@@ -811,6 +813,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2026-12-04 | BMAD Method v7 installé (agents dans `.claude/skills`, config `_bmad/`, orchestrateur bmad-loop) ; `AGENTS.md` créé et importé par `CLAUDE.md`. Fins de ligne LF imposées par `.gitattributes` (dépôt renormalisé). Dependabot : seules les montées patch/mineures retenues (#33), majeures écartées (Stripe.net 53, .NET 11, Node 26, TypeScript 7, ESLint 10, Jest 30). Sonar exclut l'outillage BMAD ; image frontend durcie par `apk upgrade` (Trivy). Soutenance fixée en janvier 2027. |
 | 2026-12-27 | **SQL Server** : l'utilisateur juge quinze instances démesurées ; une instance par environnement, une base et un utilisateur par service (ADR 0032). **Secrets** : chaque pod ne reçoit plus que les siens. **Photos d'article** : 1 à 5 par article, stockées en base par Catalog. **Expérimentation RabbitMQ** menée sur un K3s local (`docs/experimentation.md`). |
 | 2026-12-31 | **Paiements entièrement sur le site** (exigence utilisateur, révise l'ADR 0021) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Mon compte », vendeur sans accès à Stripe. **Double vente corrigée** : réservation en base avant l'appel à Stripe, avec un index unique. |
+| 2026-12-31 | **Pas de boutique à l'écran, RGPD, livraison dans les messages** (demandes utilisateur). Un vendeur publie un article sans créer de boutique (ADR 0033). Chacun peut copier ses données et supprimer son compte ; `UserDeletedEvent` fait effacer le reste par Catalog, Chat et Notification (ADR 0034). Chat écoute les événements de commande et écrit chaque étape dans la conversation. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

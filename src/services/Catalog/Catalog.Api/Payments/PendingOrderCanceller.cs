@@ -21,7 +21,16 @@ public sealed class PendingOrderCanceller(CatalogDbContext db, IPaymentGateway p
         List<Order> pending = await db.Orders
             .Where(o => articleIds.Contains(o.ArticleId) && o.Status == OrderStatus.Pending)
             .ToListAsync(cancellationToken);
+        await CancelAllAsync(pending, cancellationToken);
+    }
 
+    /// <summary>Même règle pour les achats en attente d'un compte supprimé.</summary>
+    public async Task CancelForBuyerAsync(Guid buyerId, CancellationToken cancellationToken) =>
+        await CancelAllAsync(
+            await db.Orders.Where(o => o.BuyerId == buyerId && o.Status == OrderStatus.Pending).ToListAsync(cancellationToken), cancellationToken);
+
+    private async Task CancelAllAsync(List<Order> pending, CancellationToken cancellationToken)
+    {
         foreach (Order order in pending)
         {
             try

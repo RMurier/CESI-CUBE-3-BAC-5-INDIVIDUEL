@@ -38,6 +38,12 @@ builder.Services.AddSingleton<JwtTokenService>();
 builder.Services.AddScoped<RefreshTokenService>();
 builder.Services.AddScoped<EmailConfirmationService>();
 builder.Services.AddCollectorEventBus(builder.Configuration);
+builder.Services.AddHttpClient<ICatalogAccountClient, CatalogAccountClient>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Catalog:InternalBaseUrl"]
+        ?? throw new InvalidOperationException("Configuration 'Catalog:InternalBaseUrl' manquante."));
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
 
 builder.Services.AddDbContext<IdentityDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
@@ -298,6 +304,8 @@ app.MapPost("/alerts/grafana", async (System.Text.Json.JsonElement payload, IOmn
 app.MapMaintenanceEndpoints();
 
 app.MapAdminEndpoints();
+
+app.MapPersonalDataEndpoints();
 
 await app.RunAsync();
 

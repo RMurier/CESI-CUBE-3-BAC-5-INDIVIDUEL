@@ -1,12 +1,17 @@
 using Collector.Testing;
 using Identity.Api.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Identity.Api.Tests;
 
 public sealed class IdentityApiFactory : SqlServerWebApplicationFactory<Program, IdentityDbContext>
 {
+    public FakeCatalogAccountClient Catalog { get; } = new();
+
     /// <summary>Email déclaré admin par configuration (Admin:Emails) pour les tests du back-office.</summary>
     public const string AdminEmail = "admin-bootstrap@collector.shop";
 
@@ -17,6 +22,12 @@ public sealed class IdentityApiFactory : SqlServerWebApplicationFactory<Program,
     {
         base.ConfigureWebHost(builder);
 
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ICatalogAccountClient>();
+            services.AddSingleton<ICatalogAccountClient>(Catalog);
+        });
+
         // Limite très haute par défaut : les tests partagent la même IP (loopback) et enchaînent
         // beaucoup d'appels d'auth. Le test de rate limiting la rabaisse via WithWebHostBuilder.
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
@@ -25,4 +36,13 @@ public sealed class IdentityApiFactory : SqlServerWebApplicationFactory<Program,
             ["Admin:Emails"] = $"{AdminEmail};{UnconfirmedAdminEmail}",
         }));
     }
+}
+
+/// <summary>Double de Catalog : les raisons de refus sont choisies par le test ; null simule une panne.</summary>
+public sealed class FakeCatalogAccountClient : ICatalogAccountClient
+{
+    public IReadOnlyList<string>? Blockers { get; set; } = [];
+
+    public Task<IReadOnlyList<string>> GetDeletionBlockersAsync(string authorization, CancellationToken cancellationToken) =>
+        Task.FromResult(Blockers ?? throw new HttpRequestException("panne simulée"));
 }

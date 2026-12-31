@@ -20,6 +20,7 @@ public sealed class ChatSchemaUpgradesTests(ChatApiFactory factory) : IClassFixt
         ChatDbContext db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Messages] DROP COLUMN [DeletedAt]");
 
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Messages] DROP COLUMN [OrderStep]");
         await db.Database.ExecuteSqlRawAsync("DROP TABLE [Conversations]");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Messages] ALTER COLUMN [Content] nvarchar(2000) NOT NULL");
 
@@ -30,6 +31,7 @@ public sealed class ChatSchemaUpgradesTests(ChatApiFactory factory) : IClassFixt
         Assert.NotNull(length);
         int contentBytes = await db.Database.SqlQueryRaw<int>("SELECT CAST(COL_LENGTH(N'Messages', N'Content') AS int) AS [Value]").SingleAsync();
         Assert.Equal(8000, contentBytes);
+        Assert.Equal(0, await db.Messages.CountAsync(m => m.OrderStep != null && m.Id == Guid.Empty));
         Assert.Equal(0, await db.Messages.CountAsync(m => m.DeletedAt != null && m.Id == Guid.Empty));
 
         // Écriture puis lecture par EF : la table créée à la main a bien les colonnes du modèle.

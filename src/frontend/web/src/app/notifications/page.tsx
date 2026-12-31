@@ -3,7 +3,15 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { listNotifications, markRead, subscribe, type UserNotification } from "@/lib/api/notification";
+import {
+  listNotifications,
+  listSubscriptions,
+  markRead,
+  subscribe,
+  unsubscribe,
+  type Subscription,
+  type UserNotification,
+} from "@/lib/api/notification";
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 
@@ -14,6 +22,7 @@ export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<UserNotification[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [keyword, setKeyword] = useState("");
   const [subscribing, setSubscribing] = useState(false);
   const [subscribeMessage, setSubscribeMessage] = useState<string | null>(null);
@@ -28,6 +37,10 @@ export default function NotificationsPage() {
       .then((token: string) => listNotifications(token, auth.userId))
       .then(setNotifications)
       .catch((err: Error) => setError(err.message));
+    getToken()
+      .then(listSubscriptions)
+      .then(setSubscriptions)
+      .catch((err: Error) => setSubscribeMessage(err.message));
     // getToken change à chaque rendu du provider : volontairement hors des dépendances.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth]);
@@ -46,10 +59,21 @@ export default function NotificationsPage() {
       await subscribe(await getToken(), keyword);
       setSubscribeMessage(`Abonnement créé pour « ${keyword} ».`);
       setKeyword("");
+      refresh();
     } catch (err) {
       setSubscribeMessage(err instanceof Error ? err.message : "Impossible de créer l'abonnement.");
     } finally {
       setSubscribing(false);
+    }
+  }
+
+  async function handleUnsubscribe(subscription: Subscription): Promise<void> {
+    try {
+      await unsubscribe(await getToken(), subscription.id);
+      setSubscriptions((all: Subscription[]) => all.filter((s: Subscription) => s.id !== subscription.id));
+      setSubscribeMessage(`« ${subscription.keyword} » retiré.`);
+    } catch (err) {
+      setSubscribeMessage(err instanceof Error ? err.message : "Impossible de supprimer ce centre d'intérêt.");
     }
   }
 
@@ -93,7 +117,28 @@ export default function NotificationsPage() {
             {subscribing ? "Enregistrement…" : "S'abonner"}
           </button>
         </form>
-        {subscribeMessage && <p className="text-sm text-muted">{subscribeMessage}</p>}
+        {subscribeMessage && (
+          <p role="status" className="text-sm text-muted">
+            {subscribeMessage}
+          </p>
+        )}
+        {subscriptions.length > 0 && (
+          <ul aria-label="Mes centres d'intérêt" className="flex flex-wrap gap-2">
+            {subscriptions.map((subscription: Subscription) => (
+              <li key={subscription.id} className="flex items-center gap-2 rounded-full border border-line py-1 pr-1 pl-4 text-sm">
+                {subscription.keyword}
+                <button
+                  type="button"
+                  onClick={() => handleUnsubscribe(subscription)}
+                  aria-label={`Retirer ${subscription.keyword}`}
+                  className="flex size-8 items-center justify-center rounded-full hover:bg-line"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section className="flex flex-col gap-3">

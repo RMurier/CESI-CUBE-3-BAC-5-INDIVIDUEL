@@ -291,6 +291,19 @@ public sealed class StripePaymentGateway : IPaymentGateway
         await CallAsync(() => _accountService.UpdateAsync(accountId, options, cancellationToken: cancellationToken), cancellationToken);
     }
 
+    public async Task DeleteSellerAccountAsync(string accountId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await CallAsync(() => _accountService.DeleteAsync(accountId, cancellationToken: cancellationToken), cancellationToken);
+        }
+        catch (PaymentProviderException ex) when (ex.InnerException is StripeException stripe
+            && (stripe.HttpStatusCode == HttpStatusCode.NotFound || stripe.StripeError?.Code == "account_invalid"))
+        {
+            // Déjà fermé par un essai précédent.
+        }
+    }
+
     public async Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken)
     {
         Account account = await CallAsync(() => _accountService.GetAsync(accountId, cancellationToken: cancellationToken), cancellationToken);
@@ -460,6 +473,9 @@ public sealed class DisabledPaymentGateway : IPaymentGateway
         throw new PaymentsNotConfiguredException();
 
     public Task UpdateSellerAccountAsync(string accountId, SellerAccountTokens tokens, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task DeleteSellerAccountAsync(string accountId, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();
 
     public Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken) =>

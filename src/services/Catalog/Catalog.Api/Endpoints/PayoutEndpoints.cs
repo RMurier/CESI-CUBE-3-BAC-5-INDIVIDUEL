@@ -14,7 +14,7 @@ public static class PayoutEndpoints
         RouteGroupBuilder group = app.MapGroup("/seller/payout-account").RequireAuthorization(policy => policy.RequireRole("Seller"));
 
         group.MapGet("/", GetStatus);
-        group.MapPut("/", Save);
+        group.MapPut("/", Save).AddEndpointFilter<ActiveAccountFilter>();
     }
 
     /// <summary>État relu chez Stripe à chaque affichage : une nouvelle demande peut arriver après l'activation.</summary>

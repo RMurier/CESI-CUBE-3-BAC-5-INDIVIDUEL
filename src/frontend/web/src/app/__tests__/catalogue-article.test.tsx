@@ -2,7 +2,6 @@ import { render, screen } from "@testing-library/react";
 import CataloguePage from "../page";
 import { ArticleDetailClient } from "../articles/[id]/ArticleDetailClient";
 import ArticleDetailPage from "../articles/[id]/page";
-import ShopDetailPage from "../boutiques/[shopId]/page";
 import { getArticle, getCommissionRate, listCategories, listMyShops, listPublishedArticles, type Article } from "@/lib/api/catalog";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
@@ -13,12 +12,10 @@ jest.mock("@/lib/api/catalog", () => ({
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
   listMyShops: jest.fn(),
+  getSellerName: jest.fn(async () => "Camille"),
 }));
 const mockAuth: { auth: { userId: string } | null; getToken: () => Promise<string> } = { auth: null, getToken: async () => "t" };
 jest.mock("@/lib/auth-context", () => ({ useAuth: () => mockAuth }));
-jest.mock("../boutiques/[shopId]/ShopDetailClient", () => ({
-  ShopDetailClient: ({ shopId }: { shopId: string }) => <p>shop:{shopId}</p>,
-}));
 
 const article: Article = {
   id: "a1",
@@ -127,7 +124,5 @@ describe("ArticleDetailClient", () => {
 describe("pages serveur", () => {
   it("résolvent leurs params", async () => {
     render(await ArticleDetailPage({ params: Promise.resolve({ id: "a1" }) } as never));
-    render(await ShopDetailPage({ params: Promise.resolve({ shopId: "s9" }) } as never));
-    expect(screen.getByText("shop:s9")).toBeInTheDocument();
   });
 });

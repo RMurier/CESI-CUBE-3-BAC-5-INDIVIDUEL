@@ -14,11 +14,11 @@ Chaque critère cite le test qui le prouve, ou dit qu'il n'est pas couvert. Les 
 
 ### US1. Soumettre un article (M, fait)
 
-**En tant que** vendeur, **je veux** soumettre un article dans ma boutique **afin de** le vendre.
+**En tant que** vendeur, **je veux** soumettre un article **afin de** le vendre.
 
 | Critère d'acceptation | Preuve |
 |---|---|
-| Étant donné un vendeur et sa boutique, quand il soumet un article, alors l'article est en attente de contrôle et absent du catalogue public | `Creating_an_article_publishes_ArticleSubmittedEvent_and_keeps_it_out_of_the_public_catalog` |
+| Étant donné un vendeur, quand il soumet un article, alors l'article est en attente de contrôle et absent du catalogue public | `Creating_an_article_publishes_ArticleSubmittedEvent_and_keeps_it_out_of_the_public_catalog` |
 | Un vendeur ne peut pas publier dans la boutique d'un autre | `A_seller_cannot_publish_an_article_in_another_sellers_shop` |
 | Une catégorie inconnue est refusée | `Creating_an_article_with_an_unknown_category_is_rejected` |
 | Un article porte de une à cinq photos, affichées dans l'ordre d'envoi | `Submitted_photos_are_listed_in_order_and_served_with_their_real_type` |

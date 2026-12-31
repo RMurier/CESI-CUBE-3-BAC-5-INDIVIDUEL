@@ -18,6 +18,12 @@ public sealed class Conversation
     public required string ShopName { get; init; }
     public DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
 
+    // Commande de l'acheteur sur cet article, recopiée des évènements de Catalog.
+    public Guid? OrderId { get; set; }
+
+    /// <summary>Dernière étape connue (<see cref="Domain.OrderStep"/>), null tant que rien n'est payé.</summary>
+    public string? OrderStep { get; set; }
+
     /// <summary>Null tant que rien n'a été écrit : la conversation n'apparaît alors dans aucune liste.</summary>
     public DateTimeOffset? LastMessageAt { get; set; }
 

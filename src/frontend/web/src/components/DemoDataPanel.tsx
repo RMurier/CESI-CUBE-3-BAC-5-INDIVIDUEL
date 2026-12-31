@@ -15,7 +15,7 @@ function outcomeOf(notReady: number): Outcome {
       };
 }
 
-/** Back-office, environnements de test uniquement : crée catégories, comptes, boutiques et articles. */
+/** Back-office, environnements de test uniquement : crée catégories, comptes et articles. */
 export function DemoDataPanel() {
   const { auth, getToken } = useAuth();
   const [running, setRunning] = useState<boolean>(false);
@@ -49,7 +49,7 @@ export function DemoDataPanel() {
     <section className="flex flex-col gap-4 panel">
       <h2 className="subtitle">Données de démonstration</h2>
       <p className="text-sm text-muted">
-        Crée des catégories, un acheteur, des vendeurs avec un RIB de test, leurs boutiques et des articles avec photos.
+        Crée des catégories, un acheteur, des vendeurs avec un RIB de test et des articles avec photos.
         Ce qui existe déjà est gardé : vous pouvez relancer. Les comptes utilisent des variantes de votre adresse email (+vendeur1, +acheteur) :
         vous recevrez leurs mails de confirmation.
       </p>

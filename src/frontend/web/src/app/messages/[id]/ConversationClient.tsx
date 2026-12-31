@@ -1,14 +1,99 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
+import { OrderProgress } from "@/components/OrderProgress";
+import { OrderStepPanel } from "@/components/OrderStepPanel";
+import { getArticle, type Article } from "@/lib/api/catalog";
 import { getConversation, markConversationRead, sendMessage, type ChatMessage, type Conversation } from "@/lib/api/chat";
+import { getOrder, orderStatusLabel, type Order } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 import { useChatUpdates } from "@/lib/use-chat-updates";
 
 const MAX_LENGTH: number = 1000;
+const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
+
+/** Étape de la livraison, au milieu du fil. */
+function StepLine({ message }: Readonly<{ message: ChatMessage }>) {
+  return (
+    <li className="flex flex-col items-center gap-0.5 border-y border-line py-3 text-center">
+      <p className="font-semibold">{message.content}</p>
+      <time dateTime={message.sentAt} className="text-xs text-muted">
+        {dateFormat.format(new Date(message.sentAt))}
+      </time>
+    </li>
+  );
+}
+
+/** L'article dont on parle et, s'il est acheté, où en est la livraison et quoi faire. */
+function Summary({ conversation, userId }: Readonly<{ conversation: Conversation; userId: string }>) {
+  const { getToken }: ReturnType<typeof useAuth> = useAuth();
+  const [article, setArticle] = useState<Article | null>(null);
+  const [order, setOrder] = useState<Order | null>(null);
+  const { articleId, articleTitle, orderId, orderStep }: Conversation = conversation;
+
+  useEffect(() => {
+    // Un article retiré n'est plus consultable : on garde alors son titre seul.
+    getArticle(articleId)
+      .then(setArticle)
+      .catch(() => setArticle(null));
+  }, [articleId]);
+
+  useEffect(() => {
+    if (!orderId) return;
+    let active: boolean = true;
+    getToken()
+      .then((token: string) => getOrder(token, orderId))
+      .then((loaded: Order) => active && setOrder(loaded))
+      .catch(() => undefined); // les étapes restent lisibles dans le fil
+    return () => {
+      active = false;
+    };
+    // getToken change à chaque rendu du provider : volontairement hors des dépendances.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orderId, orderStep, conversation]);
+
+  return (
+    <div className="flex flex-col gap-4 border-b border-line pb-5">
+      <div className="flex items-center gap-4">
+        {article && article.photos.length > 0 && (
+          <div className="stage size-16 shrink-0">
+            <ArticlePhotoImage article={article} photo={article.photos[0]} alt="" className="h-full w-full object-contain p-1" />
+          </div>
+        )}
+        <div className="min-w-0">
+          <h1 className="subtitle">{conversation.otherName}</h1>
+          {article ? (
+            <>
+              <Link href={`/articles/${articleId}`} className="link text-sm">
+                {articleTitle}
+              </Link>
+              <p className="text-sm text-muted">{currency.format(article.price)}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted">{articleTitle}</p>
+          )}
+        </div>
+      </div>
+      {orderId && (
+        <section aria-label="Livraison" className="flex flex-col gap-4">
+          {order && (
+            <>
+              <OrderProgress status={order.status} />
+              <p className="sr-only">{orderStatusLabel[order.status]}</p>
+              <OrderStepPanel order={order} isSeller={order.sellerId === userId} onChange={setOrder} />
+            </>
+          )}
+          <Link href={`/commandes/${orderId}`} className="link w-fit text-sm">
+            Voir la commande
+          </Link>
+        </section>
+      )}
+    </div>
+  );
+}
 
 function Bubble({ message, mine, otherName }: Readonly<{ message: ChatMessage; mine: boolean; otherName: string }>) {
   return (
@@ -29,8 +114,7 @@ function Bubble({ message, mine, otherName }: Readonly<{ message: ChatMessage; m
 }
 
 export function ConversationClient({ id }: Readonly<{ id: string }>) {
-  const { auth, loading, getToken }: ReturnType<typeof useAuth> = useAuth();
-  const router: ReturnType<typeof useRouter> = useRouter();
+  const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [draft, setDraft] = useState<string>("");
   const [sending, setSending] = useState<boolean>(false);
@@ -39,10 +123,6 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
   const endRef = useRef<HTMLDivElement>(null);
   const readUpTo = useRef<string | null>(null);
   const latestRequest = useRef<number>(0);
-
-  useEffect(() => {
-    if (!loading && !auth) router.push("/login");
-  }, [loading, auth, router]);
 
   const refresh = useCallback(
     async (token: string): Promise<void> => {
@@ -100,8 +180,8 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <Link href="/messages" className="link w-fit text-sm">
+    <div className="flex w-full max-w-3xl flex-col gap-6">
+      <Link href="/messages" className="link w-fit text-sm lg:hidden">
         Tous mes messages
       </Link>
       {error && (
@@ -112,26 +192,25 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
       {!conversation && !error && <p className="text-sm text-muted">Chargement…</p>}
       {conversation && auth && (
         <>
-          <div className="border-b border-line pb-4">
-            <h1 className="title">{conversation.otherName}</h1>
-            <Link href={`/articles/${conversation.articleId}`} className="link text-sm">
-              {conversation.articleTitle}
-            </Link>
-          </div>
+          <Summary conversation={conversation} userId={auth.userId} />
           {conversation.messages.length === 0 && (
             <p className="text-sm text-muted">Posez votre question sur cet article.</p>
           )}
           <ul aria-label="Messages" aria-live="polite" className="flex flex-col gap-4">
-            {conversation.messages.map((message: ChatMessage) => (
-              <Bubble key={message.id} message={message} mine={message.senderId === auth.userId} otherName={conversation.otherName} />
-            ))}
+            {conversation.messages.map((message: ChatMessage) =>
+              message.orderStep && !message.isDeleted ? (
+                <StepLine key={message.id} message={message} />
+              ) : (
+                <Bubble key={message.id} message={message} mine={message.senderId === auth.userId} otherName={conversation.otherName} />
+              ),
+            )}
           </ul>
           <form onSubmit={handleSubmit} aria-label="Écrire un message" className="flex flex-col gap-2">
             <label className="label">
               Votre message{" "}
               <textarea
                 required
-                rows={3}
+                rows={2}
                 maxLength={MAX_LENGTH}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}

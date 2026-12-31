@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { openConversation } from "@/lib/api/chat";
 import { createOrder } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 
@@ -27,7 +28,10 @@ export function BuyButton({ articleId }: { articleId: string }) {
     setError(null);
     setPending(true);
     try {
-      const { orderId }: { orderId: string } = await createOrder(await getToken(), articleId);
+      const token: string = await getToken();
+      const { orderId }: { orderId: string } = await createOrder(token, articleId);
+      // La livraison sera suivie dans les messages. Un échec n'empêche pas l'achat : le serveur ouvrira le fil lui-même.
+      openConversation(token, articleId).catch(() => undefined);
       router.push(`/commandes/${orderId}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Impossible de lancer le paiement.");

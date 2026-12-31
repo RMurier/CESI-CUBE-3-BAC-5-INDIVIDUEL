@@ -34,6 +34,7 @@ export function NavBar() {
 
         <div className="order-last flex w-full items-center gap-x-5 overflow-x-auto text-sm whitespace-nowrap lg:order-none lg:ml-3 lg:w-auto lg:flex-1">
           <NavLink href="/" label="Catalogue" />
+          {auth && <NavLink href="/vendre" label="Vendre" />}
           {auth && <NavLink href="/commandes" label="Mes commandes" />}
           {auth && <MessagesLink />}
           {auth && <NavLink href="/notifications" label="Notifications" />}

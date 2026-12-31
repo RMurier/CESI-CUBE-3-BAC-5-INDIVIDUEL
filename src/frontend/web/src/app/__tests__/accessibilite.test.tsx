@@ -4,10 +4,11 @@ import { ArticleDetailClient } from "../articles/[id]/ArticleDetailClient";
 import LoginPage from "../login/page";
 import RegisterPage from "../register/page";
 import AccountPage from "../compte/page";
+import PrivacyPage from "../confidentialite/page";
 import OrdersPage from "../commandes/page";
 import AdminPage from "../admin/page";
 import { useAuth } from "@/lib/auth-context";
-import { getArticle, listCategories, listMyShops, listPublishedArticles, type Article, type Category } from "@/lib/api/catalog";
+import { getArticle, listCategories, listPublishedArticles, type Article, type Category } from "@/lib/api/catalog";
 import { getPayoutStatus, listMyOrders, type Order } from "@/lib/api/orders";
 import {
   listAdminArticles,
@@ -28,7 +29,7 @@ jest.mock("@/lib/api/catalog", () => ({
   listCategories: jest.fn(),
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
-  createShop: jest.fn(),
+  getSellerName: jest.fn(async () => "Camille"),
   listMyShops: jest.fn(async () => []),
   createCategory: jest.fn(),
 }));
@@ -184,9 +185,13 @@ describe("accessibilité (axe-core, impacts serious et critical)", () => {
 
   it("compte (/compte)", async () => {
     (useAuth as jest.Mock).mockReturnValue(authAs(["Buyer", "Seller"]));
-    (listMyShops as jest.Mock).mockResolvedValue([{ id: "s1", name: "Ma boutique", articleCount: 2 }]);
     const { container }: RenderResult = render(<AccountPage />);
-    expect(await screen.findByRole("link", { name: "Ma boutique (2 articles)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Mes articles" })).toBeInTheDocument();
+    await expectNoSeriousViolations(container);
+  });
+
+  it("confidentialité (/confidentialite)", async () => {
+    const { container }: RenderResult = render(<PrivacyPage />);
     await expectNoSeriousViolations(container);
   });
 

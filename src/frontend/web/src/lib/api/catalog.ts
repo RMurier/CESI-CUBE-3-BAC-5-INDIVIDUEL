@@ -58,10 +58,6 @@ export interface MyShop {
   articleCount: number;
 }
 
-export interface ShopDetail extends ShopSummary {
-  articles: Article[];
-}
-
 export function articleStatusLabel(status: ArticleStatusCode): string {
   switch (status) {
     case ArticleStatus.Published:
@@ -129,12 +125,6 @@ export function articlePhotoUrl(articleId: string, photoId: string): string {
   return `${apiConfig.catalog}/articles/${articleId}/photos/${photoId}`;
 }
 
-export function getShop(id: string): Promise<ShopDetail> {
-  return fetch(`${apiConfig.catalog}/shops/${id}`, { cache: "no-store" }).then((res) =>
-    parseOrThrow(res, "Boutique introuvable."),
-  );
-}
-
 export function listMyShops(token: string): Promise<MyShop[]> {
   return fetch(`${apiConfig.catalog}/shops/mine`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } }).then((res: Response) =>
     parseOrThrow(res, "Impossible de charger vos boutiques."),
@@ -160,6 +150,28 @@ export interface CreateArticleInput {
   photos: string[];
 }
 
+/** Met un article en vente au nom de l'utilisateur connecté. */
+export function publishArticle(token: string, input: CreateArticleInput): Promise<Article> {
+  return fetch(`${apiConfig.catalog}/articles`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(input),
+  }).then((res: Response) => parseOrThrow<Article>(res, "Impossible de soumettre l'article."));
+}
+
+export function listMyArticles(token: string): Promise<Article[]> {
+  return fetch(`${apiConfig.catalog}/articles/mine`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } }).then((res: Response) =>
+    parseOrThrow<Article[]>(res, "Impossible de charger vos articles."),
+  );
+}
+
+/** Nom public du vendeur. */
+export async function getSellerName(articleId: string): Promise<string> {
+  const res: Response = await fetch(`${apiConfig.catalog}/articles/${articleId}/seller`, { cache: "no-store" });
+  return (await parseOrThrow<{ shopName: string }>(res, "Vendeur inconnu.")).shopName;
+}
+
+/** Données de démonstration seulement : le site ne montre pas de boutique. */
 export function createArticle(token: string, shopId: string, input: CreateArticleInput): Promise<Article> {
   return fetch(`${apiConfig.catalog}/shops/${shopId}/articles`, {
     method: "POST",

@@ -20,7 +20,7 @@ public static class OrderEndpoints
 
     public static void MapOrderEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/orders", CreateOrder).RequireAuthorization();
+        app.MapPost("/orders", CreateOrder).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
         app.MapGet("/orders/mine", async (ClaimsPrincipal principal, CatalogDbContext db) =>
         {
             var buyerId = UserId(principal);
@@ -195,7 +195,7 @@ public static class OrderEndpoints
             .ExecuteUpdateAsync(o => o.SetProperty(x => x.ShippedAt, now), cancellationToken);
         if (updated == 1)
         {
-            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now), CancellationToken.None);
+            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now, order.ArticleId, order.SellerId), CancellationToken.None);
         }
 
         return Results.Ok(OrderResponse.From(await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id, cancellationToken)));
@@ -220,7 +220,7 @@ public static class OrderEndpoints
         if (updated == 1)
         {
             await eventBus.PublishAsync(
-                new OrderReceivedEvent(id, received.ArticleTitle, received.SellerId, received.SellerAmount, now), CancellationToken.None);
+                new OrderReceivedEvent(id, received.ArticleTitle, received.SellerId, received.SellerAmount, now, received.ArticleId, received.BuyerId), CancellationToken.None);
         }
         await fees.RecordAsync(id);
 

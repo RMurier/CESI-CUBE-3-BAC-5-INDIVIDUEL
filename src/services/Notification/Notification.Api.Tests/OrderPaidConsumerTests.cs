@@ -44,8 +44,8 @@ public sealed class OrderPaidConsumerTests(NotificationApiFactory factory) : ICl
         OrderShippedConsumer shipped = new(Options.Create(new RabbitMqOptions()), scopes, NullLogger<OrderShippedConsumer>.Instance);
         OrderReceivedConsumer received = new(Options.Create(new RabbitMqOptions()), scopes, NullLogger<OrderReceivedConsumer>.Instance);
 
-        await ConsumerTestHelper.HandleAsync(shipped, new OrderShippedEvent(Guid.NewGuid(), "Poster", buyerId, DateTimeOffset.UtcNow), scope.ServiceProvider);
-        await ConsumerTestHelper.HandleAsync(received, new OrderReceivedEvent(Guid.NewGuid(), "Poster", sellerId, 94.50m, DateTimeOffset.UtcNow), scope.ServiceProvider);
+        await ConsumerTestHelper.HandleAsync(shipped, new OrderShippedEvent(Guid.NewGuid(), "Poster", buyerId, DateTimeOffset.UtcNow, Guid.NewGuid(), sellerId), scope.ServiceProvider);
+        await ConsumerTestHelper.HandleAsync(received, new OrderReceivedEvent(Guid.NewGuid(), "Poster", sellerId, 94.50m, DateTimeOffset.UtcNow, Guid.NewGuid(), buyerId), scope.ServiceProvider);
 
         Assert.Contains("est parti", (await db.Notifications.SingleAsync(n => n.UserId == buyerId)).Message);
         Assert.Contains("94,50 €", (await db.Notifications.SingleAsync(n => n.UserId == sellerId)).Message);

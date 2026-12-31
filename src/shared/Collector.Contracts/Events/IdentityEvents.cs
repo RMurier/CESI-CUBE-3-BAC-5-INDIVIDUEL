@@ -11,3 +11,8 @@ public sealed record EmailConfirmationRequestedEvent(
 public sealed record UserSuspendedEvent(
     Guid UserId,
     DateTimeOffset SuspendedAt);
+
+/// <summary>Publié par Identity quand une personne supprime son compte : chaque service efface ce qu'il sait d'elle.</summary>
+public sealed record UserDeletedEvent(
+    Guid UserId,
+    DateTimeOffset DeletedAt);

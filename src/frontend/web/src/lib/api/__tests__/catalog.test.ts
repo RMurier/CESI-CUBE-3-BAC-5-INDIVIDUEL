@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { createArticle, createShop, getArticle, getShop, listMyShops, listParcelSizes, listPublishedArticles } from "../catalog";
+import { createArticle, createShop, getArticle, getSellerName, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, publishArticle } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -19,13 +19,12 @@ describe("catalog api", () => {
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 
-  it("liste, article et boutique renvoient le JSON", async () => {
+  it("liste, article et tailles renvoient le JSON", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "x" }) });
     await expect(listPublishedArticles()).resolves.toEqual({ id: "x" });
     await expect(getArticle("a")).resolves.toEqual({ id: "x" });
-    await expect(getShop("s")).resolves.toEqual({ id: "x" });
     await expect(listParcelSizes()).resolves.toEqual({ id: "x" });
-    expect(fetchMock.mock.calls[3][0]).toContain("/parcel-sizes");
+    expect(fetchMock.mock.calls[2][0]).toContain("/parcel-sizes");
   });
 
   it("createShop envoie un Bearer et description null si vide", async () => {
@@ -48,6 +47,16 @@ describe("catalog api", () => {
     await createArticle("tok", "s1", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: ["AAAA"] });
     expect(fetchMock.mock.calls[0][0]).toContain("/shops/s1/articles");
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toEqual(["AAAA"]);
+  });
+
+  it("vend sans boutique, liste ses articles et lit le nom du vendeur", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ shopName: "Camille" }) });
+    await publishArticle("tok", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: [] });
+    await listMyArticles("tok");
+    await expect(getSellerName("a1")).resolves.toBe("Camille");
+    const urls: string[] = fetchMock.mock.calls.map((call: [string]) => new URL(call[0]).pathname);
+    expect(urls).toEqual(["/articles", "/articles/mine", "/articles/a1/seller"]);
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer tok");
   });
 
   it("utilise le message d'erreur de l'API, sinon le message par défaut", async () => {

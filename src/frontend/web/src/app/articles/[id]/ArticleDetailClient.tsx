@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArticleStatus, getArticle, type Article } from "@/lib/api/catalog";
+import { ArticleStatus, getArticle, getSellerName, type Article } from "@/lib/api/catalog";
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
@@ -15,6 +15,7 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeS
 export function ArticleDetailClient({ id }: { id: string }) {
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sellerName, setSellerName] = useState<string | null>(null);
   const commissionRate: number | null = useCommissionRate();
   const myShopIds: ReadonlySet<string> = useMyShopIds();
 
@@ -22,6 +23,13 @@ export function ArticleDetailClient({ id }: { id: string }) {
     getArticle(id)
       .then(setArticle)
       .catch((err: Error) => setError(err.message));
+  }, [id]);
+
+  // Le nom du vendeur est un complément : la page reste utilisable sans lui.
+  useEffect(() => {
+    getSellerName(id)
+      .then(setSellerName)
+      .catch(() => setSellerName(null));
   }, [id]);
 
   if (error) return <p className="alert">{error}</p>;
@@ -56,6 +64,11 @@ export function ArticleDetailClient({ id }: { id: string }) {
         <div className="flex flex-col items-start gap-3">
           <StatusBadge status={article.status} />
           <h1 className="title">{article.title}</h1>
+          {sellerName && (
+            <p className="text-sm text-muted">
+              Vendu par <span className="font-semibold text-foreground">{sellerName}</span>, vendeur particulier
+            </p>
+          )}
         </div>
 
         <p className="text-3xl font-bold">

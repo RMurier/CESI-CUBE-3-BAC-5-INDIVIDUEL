@@ -79,6 +79,14 @@ public static class CatalogSchemaUpgrades
                 );
             END
 
+            IF OBJECT_ID(N'[DeletedUsers]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [DeletedUsers] (
+                    [UserId] uniqueidentifier NOT NULL CONSTRAINT [PK_DeletedUsers] PRIMARY KEY,
+                    [DeletedAt] datetimeoffset NOT NULL
+                );
+            END
+
             IF OBJECT_ID(N'[Categories]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [Categories] (

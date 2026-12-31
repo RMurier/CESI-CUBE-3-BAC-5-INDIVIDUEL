@@ -44,6 +44,7 @@ builder.Services.AddHostedService<OrderShippedConsumer>();
 builder.Services.AddHostedService<OrderReceivedConsumer>();
 builder.Services.AddHostedService<EmailConfirmationRequestedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
+builder.Services.AddHostedService<UserDeletedConsumer>();
 // Smtp:Host absent (local dev, tests) = stub de log, comme Stripe/Omnia (voir IEmailSender.cs).
 if (!string.IsNullOrWhiteSpace(builder.Configuration["Smtp:Host"]))
 {
@@ -114,6 +115,31 @@ app.MapPost("/subscriptions", async (CreateSubscriptionRequest request, ClaimsPr
     db.Subscriptions.Add(subscription);
     await db.SaveChangesAsync();
     return Results.Created($"/subscriptions/{subscription.Id}", subscription);
+}).RequireAuthorization();
+
+app.MapGet("/subscriptions", async (ClaimsPrincipal principal, NotificationDbContext db) =>
+{
+    Guid userId = CurrentUserId(principal);
+    return await db.Subscriptions.AsNoTracking().Where(s => s.UserId == userId).OrderBy(s => s.Keyword).ToListAsync();
+}).RequireAuthorization();
+
+app.MapDelete("/subscriptions/{id:guid}", async (Guid id, ClaimsPrincipal principal, NotificationDbContext db) =>
+{
+    Guid userId = CurrentUserId(principal);
+    int deleted = await db.Subscriptions.Where(s => s.Id == id && s.UserId == userId).ExecuteDeleteAsync();
+    return deleted == 1 ? Results.NoContent() : Results.NotFound();
+}).RequireAuthorization();
+
+// RGPD : copie des données de la personne connectée.
+app.MapGet("/me/data", async (ClaimsPrincipal principal, NotificationDbContext db) =>
+{
+    Guid userId = CurrentUserId(principal);
+    return Results.Ok(new
+    {
+        subscriptions = await db.Subscriptions.Where(s => s.UserId == userId).Select(s => s.Keyword).ToListAsync(),
+        notifications = await db.Notifications.Where(n => n.UserId == userId).OrderBy(n => n.CreatedAt)
+            .Select(n => new { n.Message, n.Read, n.CreatedAt }).ToListAsync(),
+    });
 }).RequireAuthorization();
 
 // Route conservée pour le frontend, mais limitée aux notifications de l'appelant.

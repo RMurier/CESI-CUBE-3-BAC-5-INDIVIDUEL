@@ -26,7 +26,7 @@ export function useCommissionRate(): number | null {
   return rate;
 }
 
-/** Identifiants des boutiques de l'utilisateur connecté, pour reconnaître ses propres articles. */
+/** Identifiants sous lesquels sont rangés les articles de l'utilisateur connecté, pour reconnaître ses propres articles. */
 export function useMyShopIds(): ReadonlySet<string> {
   const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const userId: string | undefined = auth?.userId;
