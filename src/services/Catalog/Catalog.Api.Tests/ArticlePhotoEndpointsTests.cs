@@ -156,7 +156,7 @@ public sealed class CatalogSchemaUpgradesTests(CatalogApiFactory factory) : ICla
         db.Orders.Add(order);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
-        await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Orders] DROP COLUMN [ShippedAt], [ReceivedAt], [TransferId];");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Orders] DROP COLUMN [ShippedAt], [ReceivedAt], [TransferId], [PaymentFee];");
 
         await db.EnsureCreatedAndUpToDateAsync();
         await db.EnsureCreatedAndUpToDateAsync();

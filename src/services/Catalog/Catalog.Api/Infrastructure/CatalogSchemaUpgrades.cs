@@ -64,6 +64,11 @@ public static class CatalogSchemaUpgrades
                 COMMIT;
             END
 
+            IF COL_LENGTH(N'Orders', N'PaymentFee') IS NULL
+            BEGIN
+                ALTER TABLE [Orders] ADD [PaymentFee] decimal(10,2) NULL;
+            END
+
             IF OBJECT_ID(N'[SellerPayoutAccounts]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [SellerPayoutAccounts] (

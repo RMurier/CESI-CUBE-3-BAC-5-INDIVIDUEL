@@ -257,6 +257,7 @@ flowchart TB
 2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : boutiques virtuelles (1 vendeur → N
    boutiques), articles avec photos (`POST /shops`, `GET /shops/mine`, `POST /shops/{id}/articles`, `GET /articles` catalogue public,
    `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
+   `GET /commission-rate` (le vendeur voit ce qu'il gagne avant de vendre),
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
    publication des événements `ArticleSubmittedEvent` / `ArticlePublishedEvent` / `PriceChangedEvent` /
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
@@ -696,6 +697,7 @@ qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline f
 - [x] Grafana avec dashboards provisionnés (p95, taux d'erreur, req/s, CPU/RAM pods, files RabbitMQ), ~100-150 Mo, `infra/grafana` (chart dédié, dashboards dans `dashboards/`, mot de passe admin dans Infisical `/monitoring`)
 - [x] `metrics-server` (fourni par k3s) pour l'HPA
 - [x] Intégration des logs vers Omnia : `AddOmniaLogging()` (Collector.Observability) transfère les logs `ILogger` >= Warning des 5 services vers `POST /api/log`, via une file bornée (1000) et un plafond de 60 envois/min (`Omnia:LogMinLevel`, `Omnia:MaxLogsPerMinute`) ; les logs jetés sont résumés en un seul log de synthèse
+- [x] Dashboard Grafana « Argent des ventes » (`collector-ventes.json`) : total payé, reversé aux vendeurs, gardé en attendant la réception, frais de port, frais Stripe et ce qui reste à Collector (`collector_sales_euros`, relu en base par Catalog).
 - [x] **kube-state-metrics** (`infra/kube-state-metrics`), cAdvisor et `remote-write` k6 dans Prometheus -> dashboard Grafana « Scalabilité » (charge k6, CPU/request vs seuil HPA, réplicas demandés/prêts, pods par état, latence p95)
 - [x] **Headlamp** (`infra/headlamp`) : interface Kubernetes en lecture seule pour voir pods, HPA et événements en direct (jeton `view`)
 

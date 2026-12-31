@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ArticleStatus, getArticle, type Article } from "@/lib/api/catalog";
+import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
 import { ContactSellerButton } from "@/components/ContactSellerButton";
+import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
 
 const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -13,6 +15,8 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeS
 export function ArticleDetailClient({ id }: { id: string }) {
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const commissionRate: number | null = useCommissionRate();
+  const myShopIds: ReadonlySet<string> = useMyShopIds();
 
   useEffect(() => {
     getArticle(id)
@@ -68,6 +72,10 @@ export function ArticleDetailClient({ id }: { id: string }) {
           </div>
         )}
       </div>
+
+      {commissionRate !== null && article.status !== ArticleStatus.Rejected && myShopIds.has(article.shopId) && (
+        <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
+      )}
 
       {article.status === ArticleStatus.Published && <BuyButton articleId={article.id} />}
       {(article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold) && (

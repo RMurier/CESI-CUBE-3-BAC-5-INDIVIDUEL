@@ -14,6 +14,7 @@ jest.mock("@/lib/api/catalog", () => ({
   createArticle: jest.fn(),
   listCategories: jest.fn(),
   listParcelSizes: jest.fn(),
+  getCommissionRate: jest.fn(async () => 0.05),
 }));
 
 const shop = {
@@ -54,6 +55,18 @@ describe("ShopDetailClient", () => {
     expect(await screen.findByText("Ma boutique")).toBeInTheDocument();
     expect(screen.getByText("Objet")).toBeInTheDocument();
     expect(screen.queryByText("Publier un article")).not.toBeInTheDocument();
+  });
+
+  it("montre au vendeur ce qu'il gagnera, pendant la saisie et sur ses articles", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: { token: "t", userId: "u1" }, getToken: async () => "t" });
+    (getShop as jest.Mock).mockResolvedValue(shop);
+    render(<ShopDetailClient shopId="s1" />);
+    expect(await screen.findByText(/Vous gagnez 4,70/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/Indiquez le prix/);
+    await screen.findByText(/Moyen, 40/);
+    type(/Prix/, "100");
+    fireEvent.change(screen.getByLabelText(/Taille du colis/), { target: { value: "medium" } });
+    expect(screen.getByRole("status")).toHaveTextContent(/Vous gagnez 94,60.*moins 5,40.*5 %/);
   });
 
   it("affiche un message si aucun article", async () => {

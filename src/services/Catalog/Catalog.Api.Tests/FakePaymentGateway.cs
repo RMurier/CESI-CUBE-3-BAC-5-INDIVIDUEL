@@ -65,6 +65,14 @@ public sealed class FakePaymentGateway : IPaymentGateway
         return Task.FromResult($"tr_test_{request.OrderId:N}");
     }
 
+    public const decimal PaymentFee = 1.75m;
+
+    public Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing();
+        return Task.FromResult<decimal?>(PaymentFee);
+    }
+
     public Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken)
     {
         ThrowIfFailing();

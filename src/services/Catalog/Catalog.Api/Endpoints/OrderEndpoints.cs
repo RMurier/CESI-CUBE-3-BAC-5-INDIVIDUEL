@@ -203,7 +203,7 @@ public static class OrderEndpoints
 
     /// <summary>L'acheteur confirme avoir reçu le colis : l'argent est versé au vendeur.</summary>
     private static async Task<IResult> ConfirmReception(
-        Guid id, ClaimsPrincipal principal, CatalogDbContext db, IEventBus eventBus, SellerPaymentReleaser releaser, CancellationToken cancellationToken)
+        Guid id, ClaimsPrincipal principal, CatalogDbContext db, IEventBus eventBus, SellerPaymentReleaser releaser, PaymentFeeRecorder fees, CancellationToken cancellationToken)
     {
         Guid buyerId = UserId(principal);
         Order? order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(o => o.Id == id && o.BuyerId == buyerId, cancellationToken);
@@ -222,6 +222,7 @@ public static class OrderEndpoints
             await eventBus.PublishAsync(
                 new OrderReceivedEvent(id, received.ArticleTitle, received.SellerId, received.SellerAmount, now), CancellationToken.None);
         }
+        await fees.RecordAsync(id);
 
         return Results.Ok(OrderResponse.From(received));
     }
@@ -231,6 +232,7 @@ public static class OrderEndpoints
         IPaymentGateway payments,
         CatalogDbContext db,
         IEventBus eventBus,
+        PaymentFeeRecorder fees,
         ILogger<Order> logger,
         CancellationToken cancellationToken)
     {
@@ -274,6 +276,7 @@ public static class OrderEndpoints
                 await eventBus.PublishAsync(new OrderPaidEvent(
                     order.Id, order.ArticleId, order.ArticleTitle, order.BuyerId, order.SellerId,
                     order.TotalAmount, order.CommissionAmount, order.PaidAt.Value, order.ItemPrice, order.ShippingCost, order.SellerAmount), CancellationToken.None);
+                await fees.RecordAsync(order.Id);
                 break;
 
             case PaymentWebhookKind.Expired when order.Status == OrderStatus.Pending:

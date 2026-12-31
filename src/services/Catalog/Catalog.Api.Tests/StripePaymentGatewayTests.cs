@@ -180,6 +180,16 @@ public sealed class StripePaymentGatewayTests
         VerifyNoTransfer();
     }
 
+    [Fact]
+    public async Task GetPaymentFeeAsync_reads_the_real_fee_and_accepts_that_it_is_not_known_yet()
+    {
+        SetupPayment(new PaymentIntent { LatestCharge = new Charge { BalanceTransaction = new BalanceTransaction { Fee = 352 } } });
+        Assert.Equal(3.52m, await _gateway.GetPaymentFeeAsync(_transfer.CheckoutSessionId, default));
+
+        SetupPayment(new PaymentIntent { LatestCharge = new Charge() });
+        Assert.Null(await _gateway.GetPaymentFeeAsync(_transfer.CheckoutSessionId, default));
+    }
+
     private void VerifyNoTransfer() =>
         _transferService.Verify(s => s.CreateAsync(It.IsAny<TransferCreateOptions>(), It.IsAny<RequestOptions>(), default), Times.Never);
 

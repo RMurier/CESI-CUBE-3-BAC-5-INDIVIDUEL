@@ -55,6 +55,9 @@ public sealed class Order
     /// <summary>Versement au vendeur chez le prestataire de paiement. Null : Collector garde encore l'argent.</summary>
     public string? TransferId { get; set; }
 
+    /// <summary>Frais pris par le prestataire de paiement, à la charge de Collector. Null tant qu'ils sont inconnus.</summary>
+    public decimal? PaymentFee { get; set; }
+
     /// <summary>Commandes d'avant la confirmation de réception : versées au vendeur dès le paiement, port compris.</summary>
     public const string TransferredAtPayment = "at_payment";
 

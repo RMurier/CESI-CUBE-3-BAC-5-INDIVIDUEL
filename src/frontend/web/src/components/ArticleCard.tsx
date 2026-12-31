@@ -1,10 +1,12 @@
 import Link from "next/link";
 import type { Article } from "@/lib/api/catalog";
 import { ArticlePhotoImage } from "./ArticlePhotoImage";
+import { SellerGain } from "./SellerGain";
 
 const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 
-export function ArticleCard({ article }: { article: Article }) {
+/** @param commissionRate Fourni seulement quand l'article est à l'utilisateur : affiche ce qu'il gagnera. */
+export function ArticleCard({ article, commissionRate = null }: Readonly<{ article: Article; commissionRate?: number | null }>) {
   return (
     <Link
       href={`/articles/${article.id}`}
@@ -25,6 +27,7 @@ export function ArticleCard({ article }: { article: Article }) {
         <span className="text-xl font-semibold">{currency.format(article.price)}</span>
         <span className="text-xs text-zinc-500">+ {currency.format(article.shippingCost)} de port</span>
       </div>
+      {commissionRate !== null && <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />}
     </Link>
   );
 }

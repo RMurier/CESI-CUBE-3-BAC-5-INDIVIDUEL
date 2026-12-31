@@ -27,8 +27,9 @@ jest.mock("@/lib/api/catalog", () => ({
   listPublishedArticles: jest.fn(),
   listCategories: jest.fn(),
   getArticle: jest.fn(),
+  getCommissionRate: jest.fn(async () => 0.05),
   createShop: jest.fn(),
-  listMyShops: jest.fn(),
+  listMyShops: jest.fn(async () => []),
   createCategory: jest.fn(),
 }));
 jest.mock("@/lib/api/orders", () => ({
@@ -143,6 +144,7 @@ const chatMessage: AdminChatMessage = {
 beforeEach(() => {
   jest.clearAllMocks();
   localStorage.clear();
+  (useAuth as jest.Mock).mockReturnValue({ auth: null, loading: false, getToken: async () => "t" });
   (listCategories as jest.Mock).mockResolvedValue([category]);
   (listPublishedArticles as jest.Mock).mockResolvedValue([article]);
   (getArticle as jest.Mock).mockResolvedValue(article);

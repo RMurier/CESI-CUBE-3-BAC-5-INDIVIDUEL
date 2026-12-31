@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
-import { createArticle, getShop, listCategories, listParcelSizes, type Category, type ParcelSize, type ShopDetail } from "@/lib/api/catalog";
+import { ArticleStatus, createArticle, getShop, listCategories, listParcelSizes, type Category, type ParcelSize, type ShopDetail } from "@/lib/api/catalog";
 import { MAX_PHOTOS, preparePhoto } from "@/lib/photo";
+import { commission, sellerGain, useCommissionRate } from "@/lib/seller-gain";
+import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
 
 const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
@@ -51,6 +53,13 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
       .then(setParcelSizes)
       .catch((err: Error) => setFormError(`${err.message} Rechargez la page.`));
   }, []);
+
+  const commissionRate: number | null = useCommissionRate();
+  const selectedSize: ParcelSize | undefined = parcelSizes.find((size: ParcelSize) => size.code === parcelSize);
+  const gain: number | null =
+    commissionRate !== null && selectedSize && Number(price) > 0
+      ? sellerGain(Number(price), selectedSize.shippingCost, commissionRate)
+      : null;
 
   const isOwner = auth && shop && auth.userId === shop.sellerId;
 
@@ -189,6 +198,20 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 className="rounded-lg border border-black/[.08] bg-transparent px-3 py-2 dark:border-white/[.145]"
               />
             </label>
+            <div role="status" className="rounded-lg bg-black/[.03] p-4 text-sm dark:bg-white/[.06] sm:col-span-2">
+              {gain === null || commissionRate === null || !selectedSize ? (
+                <p>Indiquez le prix et la taille du colis pour voir combien vous gagnez.</p>
+              ) : (
+                <>
+                  <p className="text-lg font-semibold">Vous gagnez {currency.format(gain)}</p>
+                  <p className="text-zinc-600 dark:text-zinc-400">
+                    {currency.format(Number(price))} moins {currency.format(commission(Number(price), selectedSize.shippingCost, commissionRate))} de commission (
+                    {(commissionRate * 100).toLocaleString("fr-FR")} % sur l&apos;article et le port). L&apos;acheteur paie le port en
+                    plus.
+                  </p>
+                </>
+              )}
+            </div>
             {formError && <p className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">{formError}</p>}
             <button
               type="submit"
@@ -215,6 +238,9 @@ export function ShopDetailClient({ shopId }: { shopId: string }) {
                 <div>
                   <p className="font-medium">{article.title}</p>
                   <p className="text-sm text-zinc-500">{currency.format(article.price)}</p>
+                  {isOwner && commissionRate !== null && article.status !== ArticleStatus.Rejected && (
+                    <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
+                  )}
                 </div>
                 <StatusBadge status={article.status} />
               </li>

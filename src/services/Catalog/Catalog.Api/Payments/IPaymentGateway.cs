@@ -94,6 +94,9 @@ public interface IPaymentGateway
     /// <summary>Verse au vendeur sa part d'une commande et renvoie l'identifiant du versement. Sans risque si on l'appelle deux fois.</summary>
     Task<string> TransferToSellerAsync(SellerTransferRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Frais pris par le prestataire sur un paiement réglé, ou null s'il ne les connaît pas encore.</summary>
+    Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken);
+
     /// <summary>Crée le compte Connect du vendeur (sans accès à Stripe) et renvoie son identifiant.</summary>
     Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken);
 

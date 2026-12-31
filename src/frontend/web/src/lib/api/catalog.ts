@@ -105,6 +105,12 @@ export function listParcelSizes(): Promise<ParcelSize[]> {
   );
 }
 
+/** Part gardée par Collector, sur l'article et le port (0,05 pour 5 %). */
+export async function getCommissionRate(): Promise<number> {
+  const res: Response = await fetch(`${apiConfig.catalog}/commission-rate`, { cache: "no-store" });
+  return (await parseOrThrow<{ rate: number }>(res, "Impossible de charger la commission.")).rate;
+}
+
 export function createCategory(token: string, name: string): Promise<Category> {
   return fetch(`${apiConfig.catalog}/categories`, {
     method: "POST",

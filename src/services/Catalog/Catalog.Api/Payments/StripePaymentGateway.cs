@@ -162,10 +162,7 @@ public sealed class StripePaymentGateway : IPaymentGateway
             () => _transferService.ListAsync(new TransferListOptions { TransferGroup = group, Limit = 1 }, cancellationToken: cancellationToken), cancellationToken);
         if (existing.Data.Count > 0) return existing.Data[0].Id;
 
-        SessionGetOptions withFees = new() { Expand = ["payment_intent.latest_charge.balance_transaction"] };
-        Session session = await CallAsync(
-            () => _sessionService.GetAsync(request.CheckoutSessionId, withFees, cancellationToken: cancellationToken), cancellationToken);
-        PaymentIntent payment = session.PaymentIntent;
+        PaymentIntent payment = (await GetSessionWithFeesAsync(request.CheckoutSessionId, cancellationToken)).PaymentIntent;
 
         // Session ouverte par l'ancienne version pendant un déploiement : le vendeur a été payé avec l'achat.
         if (payment.TransferData is not null) return Order.TransferredAtPayment;
@@ -200,6 +197,18 @@ public sealed class StripePaymentGateway : IPaymentGateway
 
         await RecordCollectorShareAsync(payment, request, cancellationToken);
         return transfer.Id;
+    }
+
+    public async Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        Session session = await GetSessionWithFeesAsync(sessionId, cancellationToken);
+        return session.PaymentIntent?.LatestCharge?.BalanceTransaction is { } transaction ? ToEuros(transaction.Fee) : null;
+    }
+
+    private Task<Session> GetSessionWithFeesAsync(string sessionId, CancellationToken cancellationToken)
+    {
+        SessionGetOptions withFees = new() { Expand = ["payment_intent.latest_charge.balance_transaction"] };
+        return CallAsync(() => _sessionService.GetAsync(sessionId, withFees, cancellationToken: cancellationToken), cancellationToken);
     }
 
     /// <summary>Complète le détail du paiement dans le tableau de bord : frais Stripe et ce qui reste vraiment à Collector.</summary>
@@ -442,6 +451,9 @@ public sealed class DisabledPaymentGateway : IPaymentGateway
     public Task<bool> CloseCheckoutSessionAsync(string sessionId, CancellationToken cancellationToken) => Task.FromResult(true);
 
     public Task<string> TransferToSellerAsync(SellerTransferRequest request, CancellationToken cancellationToken) =>
+        throw new PaymentsNotConfiguredException();
+
+    public Task<decimal?> GetPaymentFeeAsync(string sessionId, CancellationToken cancellationToken) =>
         throw new PaymentsNotConfiguredException();
 
     public Task<string> CreateSellerAccountAsync(Guid sellerId, SellerAccountTokens tokens, CancellationToken cancellationToken) =>

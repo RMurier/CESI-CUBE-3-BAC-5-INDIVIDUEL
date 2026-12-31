@@ -125,6 +125,13 @@ public sealed class OrderEndpointsTests(CatalogApiFactory factory) : IClassFixtu
         SellerTransferRequest transfer = Assert.Single(factory.Payments.Transfers, t => t.OrderId == created.OrderId);
         Assert.Equal((94.50m, $"acct_test_{sellerId:N}"), (transfer.Amount, transfer.SellerAccountId));
         Assert.Single(factory.EventBus.PublishedOf<OrderReceivedEvent>(), e => e.OrderId == created.OrderId && e.SellerAmount == 94.50m);
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        Assert.Equal(FakePaymentGateway.PaymentFee, (await db.Orders.FindAsync(created.OrderId))!.PaymentFee);
+        SalesBreakdown sales = await SalesMetrics.ReadAsync(db, CancellationToken.None);
+        Assert.True(sales.PaidToSellers >= 94.50m && sales.Shipping >= 10m);
+        Assert.Equal(sales.Total, sales.PaidToSellers + sales.HeldForSellers + sales.Shipping + sales.PaymentFees + sales.Kept);
     }
 
     [Fact]

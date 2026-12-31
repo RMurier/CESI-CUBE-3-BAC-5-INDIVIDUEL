@@ -49,6 +49,7 @@ builder.Services.AddHostedService<ModerationResultConsumer>();
 builder.Services.AddHostedService<UserSuspendedConsumer>();
 builder.Services.AddScoped<PendingOrderCanceller>();
 builder.Services.AddScoped<SellerPaymentReleaser>();
+builder.Services.AddScoped<PaymentFeeRecorder>();
 
 var jwtSigningKey = builder.Configuration["Jwt:SigningKey"]
     ?? throw new InvalidOperationException("Configuration 'Jwt:SigningKey' manquante.");
@@ -95,6 +96,11 @@ using (var scope = app.Services.CreateScope())
     await db.EnsureCreatedAndUpToDateAsync();
 }
 
+if (metricsPort is not null)
+{
+    app.Services.CollectSalesMetrics(app.Logger);
+}
+
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
@@ -138,6 +144,9 @@ app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
 // --- Articles ---
 
 app.MapGet("/parcel-sizes", () => ParcelSize.All);
+
+// Le site annonce au vendeur ce qu'il gagnera : même taux que celui figé sur la commande.
+app.MapGet("/commission-rate", () => new { rate = Order.CommissionRate });
 
 app.MapPost("/shops/{shopId:guid}/articles", async (
     Guid shopId,

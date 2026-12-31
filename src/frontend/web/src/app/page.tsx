@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { listCategories, listPublishedArticles, type Article, type Category } from "@/lib/api/catalog";
+import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticleCard } from "@/components/ArticleCard";
 
 export default function CataloguePage() {
@@ -9,6 +10,8 @@ export default function CataloguePage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
+  const commissionRate: number | null = useCommissionRate();
+  const myShopIds: ReadonlySet<string> = useMyShopIds();
 
   useEffect(() => {
     listCategories()
@@ -76,7 +79,11 @@ export default function CataloguePage() {
       {articles !== null && articles.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {articles.map((article) => (
-            <ArticleCard key={article.id} article={article} />
+            <ArticleCard
+              key={article.id}
+              article={article}
+              commissionRate={myShopIds.has(article.shopId) ? commissionRate : null}
+            />
           ))}
         </div>
       )}
