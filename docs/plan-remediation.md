@@ -67,7 +67,7 @@ fondé sur le code et les résultats ci-dessous ; aucun test d'intrusion n'a ét
 | `npm audit` du 2027-01-01 | 1 vulnérabilité modérée (`semver`, GHSA-rfgr-cjwv-66j6), la même que le 2026-12-26 | Sous le seuil bloquant, suivie par Dependabot |
 | SonarQube du 2027-01-01 | 0 vulnérabilité, 0 bug, couverture 89,1 %, 14 défauts graves | Défauts graves corrigés, et bloquants dans le pipeline. L'analyse statique ne voit ni les secrets trop partagés ni L12 : revue d'architecture nécessaire |
 | Expérimentation RabbitMQ du 2026-12-27 | Frontend refusé par le broker ; publication en échec si le broker est absent | NetworkPolicy confirmée ; L2 confirmée |
-| Test de charge k6 du 2027-01-01, 50 visiteurs sur dev | p95 de 194 ms, 0 erreur sur 34 984 requêtes, réponse la plus lente 2,8 s | Objectif tenu ; les pires temps restent à analyser |
+| Test de charge k6 du 2027-01-01, 50 visiteurs sur dev | Premier passage : p95 de 194 ms, 0 erreur sur 34 984 requêtes, réponse la plus lente 2,8 s. Second, après le réglage du CPU : 468 ms, 0 erreur sur 28 085, 4,4 s | Objectif tenu deux fois, mais avec peu de marge au second : cause à analyser |
 
 **Déjà en place** : TLS, jetons courts avec rotation et détection de rejeu, limitation de débit sur `/auth/*`,
 webhooks Stripe signés, NetworkPolicies, conteneurs sans root, scans bloquants et SBOM (README, section 8).

@@ -32,8 +32,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_deployment_status_replicas_available{namespace=\"$namespace\",deployment=\"$deployment\"}",
-          "legendFormat": "",
+          "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=\"$deployment\"}",
+          "legendFormat": "{{namespace}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -74,8 +74,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "",
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
+          "legendFormat": "{{namespace}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -116,8 +116,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "",
+          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
+          "legendFormat": "{{namespace}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -363,8 +363,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"})",
-          "legendFormat": "{{pod}}",
+          "expr": "100 * sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"})",
+          "legendFormat": "{{pod}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -372,8 +372,8 @@
         },
         {
           "refId": "B",
-          "expr": "avg(100 * sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"}))",
-          "legendFormat": "moyenne (cible du HPA)",
+          "expr": "avg by (namespace) (100 * sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"}))",
+          "legendFormat": "moyenne (cible du HPA) ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -429,8 +429,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "demandés (desired)",
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
+          "legendFormat": "demandés (desired) ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -438,8 +438,8 @@
         },
         {
           "refId": "B",
-          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "créés (current)",
+          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
+          "legendFormat": "créés (current) ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -447,8 +447,8 @@
         },
         {
           "refId": "C",
-          "expr": "kube_deployment_status_replicas_available{namespace=\"$namespace\",deployment=\"$deployment\"}",
-          "legendFormat": "prêts (available)",
+          "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=\"$deployment\"}",
+          "legendFormat": "prêts (available) ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -456,8 +456,8 @@
         },
         {
           "refId": "D",
-          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "maximum",
+          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
+          "legendFormat": "maximum ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -507,8 +507,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (phase) (kube_pod_status_phase{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"})",
-          "legendFormat": "{{phase}}",
+          "expr": "sum by (phase, namespace) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"})",
+          "legendFormat": "{{phase}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -611,8 +611,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"})",
-          "legendFormat": "{{pod}}",
+          "expr": "sum by (pod, namespace) (container_memory_working_set_bytes{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"})",
+          "legendFormat": "{{pod}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -658,8 +658,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pod) (increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[5m]))",
-          "legendFormat": "{{pod}}",
+          "expr": "sum by (pod, namespace) (increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[5m]))",
+          "legendFormat": "{{pod}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -706,8 +706,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service) (rate(http_requests_received_total{namespace=\"$namespace\"}[1m]))",
-          "legendFormat": "{{service}}",
+          "expr": "sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\"}[1m]))",
+          "legendFormat": "{{service}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -729,17 +729,26 @@
     "list": [
       {
         "name": "namespace",
-        "label": "Environnement (namespace)",
+        "label": "Environnement",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
         "query": "label_values(kube_deployment_status_replicas_available, namespace)",
+        "regex": "/^(?<value>collector-(?<text>dev|uat|prod))$/",
         "refresh": 2,
+        "sort": 1,
+        "includeAll": true,
+        "allValue": "collector-(dev|uat|prod)",
+        "multi": true,
         "current": {
-          "text": "collector-dev",
-          "value": "collector-dev"
+          "text": [
+            "dev"
+          ],
+          "value": [
+            "collector-dev"
+          ]
         }
       },
       {
@@ -750,7 +759,7 @@
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "query": "label_values(kube_deployment_status_replicas_available{namespace=\"$namespace\"}, deployment)",
+        "query": "label_values(kube_deployment_status_replicas_available{namespace=~\"$namespace\"}, deployment)",
         "refresh": 2,
         "current": {
           "text": "collector-catalog",

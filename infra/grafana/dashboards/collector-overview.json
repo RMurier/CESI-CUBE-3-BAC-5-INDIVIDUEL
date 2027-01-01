@@ -160,8 +160,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pod) (rate(process_cpu_seconds_total{namespace=~\"$namespace\"}[1m]))",
-          "legendFormat": "{{pod}}",
+          "expr": "sum by (pod, namespace) (rate(process_cpu_seconds_total{namespace=~\"$namespace\"}[1m]))",
+          "legendFormat": "{{pod}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -192,8 +192,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (pod) (process_working_set_bytes{namespace=~\"$namespace\"})",
-          "legendFormat": "{{pod}}",
+          "expr": "sum by (pod, namespace) (process_working_set_bytes{namespace=~\"$namespace\"})",
+          "legendFormat": "{{pod}} ({{namespace}})",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -270,20 +270,27 @@
     "list": [
       {
         "name": "namespace",
+        "label": "Environnement",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
         "query": "label_values(up, namespace)",
+        "regex": "/^(?<value>collector-(?<text>dev|uat|prod))$/",
         "refresh": 2,
+        "sort": 1,
         "includeAll": true,
+        "allValue": "collector-(dev|uat|prod)",
         "multi": true,
         "current": {
-          "text": "All",
-          "value": "$__all"
-        },
-        "allValue": ".*"
+          "text": [
+            "dev"
+          ],
+          "value": [
+            "collector-dev"
+          ]
+        }
       }
     ]
   }

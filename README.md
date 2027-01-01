@@ -513,7 +513,7 @@ Il n'y a pas de contrôle avant commit : le premier contrôle automatique est la
 | Couverture de tests | Fiabilité, maintenabilité | ≥ 80 % | **89,1 %** (83,5 % le 2026-12-13) | Quality Gate, bloquant |
 | Défauts graves ouverts (SonarQube : bloquants et critiques) | Maintenabilité | 0 | **14** le 2027-01-01 (3 bloquants, 11 critiques), corrigés le jour même | Job `sonar`, bloquant dès 1 |
 | Vulnérabilités High ou Critical | Sécurité | 0 | **0** | NuGet, `npm audit` et Trivy, bloquants |
-| p95 du catalogue à 50 utilisateurs | Efficacité | < 500 ms, moins de 1 % d'erreurs | **194 ms**, 0 erreur sur 34 984 requêtes (149 par seconde, 2027-01-01, sur dev) | k6 (`load-tests/demo.sh`), hors pipeline |
+| p95 du catalogue à 50 utilisateurs | Efficacité | < 500 ms, moins de 1 % d'erreurs | **468 ms**, 0 erreur sur 28 085 requêtes (119 par seconde, 2027-01-01, sur dev). Premier passage, avant le nouveau réglage du CPU : 194 ms | k6 (`load-tests/demo.sh`), hors pipeline |
 
 **Pourquoi pas le ratio de dette de SonarQube ?** Il divise le temps de correction des code smells par le temps d'écriture,
 estimé à 30 min par ligne. Ici : 0,3 %. Le chiffre est flatteur, car ces 30 min ne valent pas pour un projet écrit avec
@@ -843,7 +843,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2027-01-01 | **Popup d'offre, recommandations, modification d'article** (demandes utilisateur) : « Faire une offre » ouvre une fenêtre, depuis l'article ou la conversation ; rangée « Pour vous » ; « Modifier » et « Retirer » dans « Mes articles » ; `load-tests/demo.sh` pour montrer la montée en charge. |
 | 2027-01-01 | **Choix des notifications** (demande utilisateur) : email immédiat, résumé quotidien ou rien, par sujet ; une offre de prix prévient l'autre personne sur le site et par email ; les notifications mènent à la page concernée. |
 | 2027-01-01 | **Site en français et en anglais** (demande utilisateur) : toutes les pages, messages d'erreur et notifications, prix et dates au format de la langue. Un test échoue si un texte du site n'a pas sa traduction. Publicité ciblée gardée pour le PMV2. |
-| 2027-01-01 | **Test de charge et défauts graves** : 50 visiteurs sur dev, p95 de 194 ms, 0 erreur ; `requests` CPU de Catalog relevé à 250m en dev, égal à sa limite : 100 % est tout le CPU alloué au pod. L'indicateur « ratio de dette » est remplacé par le nombre de défauts graves ; les 14 ouverts sont corrigés et le pipeline bloque dès qu'il y en a un. |
+| 2027-01-01 | **Test de charge et défauts graves** : 50 visiteurs sur dev, p95 de 194 ms, 0 erreur ; `requests` CPU de Catalog relevé à 250m en dev, égal à sa limite : 100 % est tout le CPU alloué au pod. Second passage avec ce réglage : p95 de 468 ms, 0 erreur. Grafana : filtre par environnement sur les trois tableaux. L'indicateur « ratio de dette » est remplacé par le nombre de défauts graves ; les 14 ouverts sont corrigés et le pipeline bloque dès qu'il y en a un. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*
