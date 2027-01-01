@@ -319,7 +319,7 @@
     },
     {
       "id": 11,
-      "title": "2. CPU rapporté au request : la valeur que le HPA surveille",
+      "title": "2. CPU utilisé, en % du CPU alloué au pod",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -343,6 +343,7 @@
             }
           },
           "min": 0,
+          "max": 100,
           "thresholds": {
             "mode": "absolute",
             "steps": [
@@ -362,7 +363,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod) (kube_pod_container_resource_requests{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"})",
+          "expr": "100 * sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"})",
           "legendFormat": "{{pod}}",
           "datasource": {
             "type": "prometheus",
@@ -371,7 +372,7 @@
         },
         {
           "refId": "B",
-          "expr": "avg(100 * sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod) (kube_pod_container_resource_requests{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"}))",
+          "expr": "avg(100 * sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod) (kube_pod_container_resource_limits{namespace=\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"}))",
           "legendFormat": "moyenne (cible du HPA)",
           "datasource": {
             "type": "prometheus",
@@ -397,7 +398,7 @@
           "mode": "multi"
         }
       },
-      "description": "Usage CPU réel / requests CPU du pod : 100 % est le CPU réservé au pod (0,2 cœur pour Catalog en dev), pas un cœur entier. Un pod peut donc dépasser 100 %, jusqu'à sa limite. Le HPA ajoute des pods quand la moyenne dépasse son seuil (70 %)."
+      "description": "100 % = le pod utilise tout le CPU qui lui est alloué (0,25 cœur pour Catalog en dev). Le HPA ajoute des pods quand la moyenne dépasse son seuil (70 %)."
     },
     {
       "id": 12,

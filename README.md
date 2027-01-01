@@ -728,7 +728,7 @@ qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline f
 - [x] **Headlamp** (`infra/headlamp`) : interface Kubernetes en lecture seule pour voir pods, HPA et événements en direct (jeton `view`)
 
 ### Étape 3 : Scalabilité démontrable (critère #5)
-- [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), HPA et limite de mémoire réduite en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur ; `requests` CPU à 50m (200m pour Catalog en dev), contrainte du nœud partagé (voir [plan de remédiation](docs/plan-remediation.md), L8)
+- [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), HPA et limite de mémoire réduite en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur ; `requests` CPU à 50m (250m pour Catalog en dev), contrainte du nœud partagé (voir [plan de remédiation](docs/plan-remediation.md), L8)
 - [x] **k6** dans `load-tests/` : scénarios `catalog-read` (`GET /articles`, lecture seule) et `browse` (catalogue + détail), seuils `p(95)<500ms` et `http_req_failed<1%`, lancés via l'interface `load-tests/ui`
 - [x] Documenter dans le plan de remédiation que les limites dev sont réduites volontairement ([docs/plan-remediation.md](docs/plan-remediation.md), L8)
 
@@ -843,7 +843,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2027-01-01 | **Popup d'offre, recommandations, modification d'article** (demandes utilisateur) : « Faire une offre » ouvre une fenêtre, depuis l'article ou la conversation ; rangée « Pour vous » ; « Modifier » et « Retirer » dans « Mes articles » ; `load-tests/demo.sh` pour montrer la montée en charge. |
 | 2027-01-01 | **Choix des notifications** (demande utilisateur) : email immédiat, résumé quotidien ou rien, par sujet ; une offre de prix prévient l'autre personne sur le site et par email ; les notifications mènent à la page concernée. |
 | 2027-01-01 | **Site en français et en anglais** (demande utilisateur) : toutes les pages, messages d'erreur et notifications, prix et dates au format de la langue. Un test échoue si un texte du site n'a pas sa traduction. Publicité ciblée gardée pour le PMV2. |
-| 2027-01-01 | **Test de charge et défauts graves** : 50 visiteurs sur dev, p95 de 194 ms, 0 erreur ; `requests` CPU de Catalog relevé à 200m en dev, car trop bas pour que l'autoscaling se stabilise. L'indicateur « ratio de dette » est remplacé par le nombre de défauts graves ; les 14 ouverts sont corrigés et le pipeline bloque dès qu'il y en a un. |
+| 2027-01-01 | **Test de charge et défauts graves** : 50 visiteurs sur dev, p95 de 194 ms, 0 erreur ; `requests` CPU de Catalog relevé à 250m en dev, égal à sa limite : 100 % est tout le CPU alloué au pod. L'indicateur « ratio de dette » est remplacé par le nombre de défauts graves ; les 14 ouverts sont corrigés et le pipeline bloque dès qu'il y en a un. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

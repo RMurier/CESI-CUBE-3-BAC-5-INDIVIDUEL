@@ -95,4 +95,4 @@ curl -I https://dev.collector.romainmurier.com              # 200
 ## À revoir ensuite dans le dépôt
 
 - Les commentaires de `pipeline.yml` et le plan de remédiation (L8) décrivent l'ancien serveur.
-- Les `requests` CPU de 50m venaient de sa petite capacité. Catalog est passé à 200m en dev après le test de charge du 2027-01-01.
+- Les `requests` CPU de 50m venaient de sa petite capacité. Catalog est passé à 250m en dev après le test de charge du 2027-01-01.

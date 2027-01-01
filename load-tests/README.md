@@ -64,5 +64,5 @@ k6 run -e BASE_URL=https://dev.collector.romainmurier.com -e PEAK_VUS=50 -e RAMP
 kubectl -n collector-dev get hpa collector-catalog -w
 ```
 
-Le HPA de Catalog n'est actif qu'en **dev** (`values-dev.yaml`), avec un `requests` CPU de 200m :
-un pod passe à 100 % quand il consomme 0,2 cœur, et le HPA ajoute des pods au-delà de 70 %.
+Le HPA de Catalog n'est actif qu'en **dev** (`values-dev.yaml`), avec 250m de CPU alloués à chaque pod :
+100 % veut dire que le pod utilise tout, et le HPA ajoute des pods au-delà de 70 %.

@@ -87,6 +87,7 @@ réservait 1,9 cœur.
 - **Propre à dev** (`values-dev.yaml`) : Catalog est le seul service autoscalé, avec un HPA de 1 à
   3 pods au-delà de 70 % de ses `requests`, et une limite de mémoire plus basse (384 Mi) que la base.
 - **Corrigé le 2027-01-01** : à 50m, le test k6 à 50 visiteurs montrait chaque pod de Catalog à 200 ou 300 % de son
-  `requests`, donc un HPA bloqué à son maximum. Le `requests` de Catalog en dev passe à 200m, et sa limite de 250m à 500m.
+  `requests`, donc un HPA bloqué à son maximum. Le `requests` de Catalog en dev passe à 250m, égal à sa
+  limite : 100 % veut dire que le pod utilise tout le CPU qui lui est alloué.
 - **Conséquence** : un seuil de déclenchement ou une latence mesurés en dev ne valent pas pour une
   production sur un nœud dédié.

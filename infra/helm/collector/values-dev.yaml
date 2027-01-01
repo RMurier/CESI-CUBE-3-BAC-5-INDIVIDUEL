@@ -14,7 +14,7 @@ infisical:
 # En dev, tout tourne en 1 replica, ressources réduites : pas de PodDisruptionBudget.
 # Catalog est le SEUL service autoscalé. Le HPA compare le CPU au `requests`. Avec 50m, le test du
 # 2027-01-01 (50 visiteurs) montrait chaque pod à 200 ou 300 %, soit 100 à 150m, et le HPA bloqué à son
-# maximum. À 200m, un pod seul doit dépasser le seuil de 70 %, et trois pods repasser dessous.
+# maximum. Ici `requests` = `limits` : 100 % veut dire que le pod utilise tout le CPU qui lui est alloué.
 services:
   catalog:
     hpa:
@@ -24,5 +24,5 @@ services:
       targetCpuUtilization: 70
       scaleDownStabilizationSeconds: 60
     resources:
-      requests: { cpu: 200m, memory: 192Mi, ephemeral-storage: 128Mi }
-      limits: { cpu: 500m, memory: 384Mi, ephemeral-storage: 256Mi }
+      requests: { cpu: 250m, memory: 192Mi, ephemeral-storage: 128Mi }
+      limits: { cpu: 250m, memory: 384Mi, ephemeral-storage: 256Mi }
