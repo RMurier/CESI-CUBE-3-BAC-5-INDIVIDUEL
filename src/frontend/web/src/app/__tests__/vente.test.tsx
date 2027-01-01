@@ -1,8 +1,9 @@
 import { act, fireEvent, render, screen, waitFor, type RenderResult } from "@testing-library/react";
 import MyArticlesPage from "../mes-articles/page";
+import EditArticlePage from "../mes-articles/[id]/page";
 import SellPage from "../vendre/page";
 import { useAuth } from "@/lib/auth-context";
-import { listCategories, listMyArticles, listParcelSizes, publishArticle, type Article } from "@/lib/api/catalog";
+import { listCategories, listMyArticles, listParcelSizes, publishArticle, updateArticle, withdrawArticle, type Article } from "@/lib/api/catalog";
 import { expectNoSeriousViolations } from "@/test/axe";
 
 const push: jest.Mock = jest.fn();
@@ -15,6 +16,8 @@ jest.mock("@/lib/photo", () => ({
 jest.mock("@/lib/api/catalog", () => ({
   ...jest.requireActual("@/lib/api/catalog"),
   publishArticle: jest.fn(),
+  updateArticle: jest.fn(),
+  withdrawArticle: jest.fn(),
   listMyArticles: jest.fn(),
   listCategories: jest.fn(),
   listParcelSizes: jest.fn(),
@@ -119,6 +122,42 @@ describe("mes articles", () => {
     expect(screen.queryByRole("link", { name: "Refusé" })).not.toBeInTheDocument();
     expect(screen.getByText("Prix suspect")).toBeInTheDocument();
     await expectNoSeriousViolations(container);
+  });
+
+  it("retire un article après confirmation", async () => {
+    (withdrawArticle as jest.Mock).mockRejectedValueOnce(new Error("Déjà acheté")).mockResolvedValueOnce(undefined);
+    const { container }: RenderResult = render(<MyArticlesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Retirer Objet" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retirer Objet" }));
+    await expectNoSeriousViolations(container);
+    fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Déjà acheté");
+    fireEvent.click(screen.getByRole("button", { name: "Retirer" }));
+    await waitFor(() => expect(screen.queryByText("Objet")).not.toBeInTheDocument());
+    expect(withdrawArticle).toHaveBeenLastCalledWith("t", "a1");
+  });
+
+  it("modifie un article en gardant ses photos", async () => {
+    (listMyArticles as jest.Mock).mockResolvedValue([{ ...article, description: "Une longue description", shippingCost: 7.9 }]);
+    (updateArticle as jest.Mock).mockResolvedValue({});
+    const { container }: RenderResult = render(await EditArticlePage({ params: Promise.resolve({ id: "a1" }) } as never));
+    expect(await screen.findByLabelText(/Titre/)).toHaveValue("Objet");
+    await screen.findByText("Figurines");
+    await waitFor(() => expect(screen.getByLabelText(/Taille du colis/)).toHaveValue("medium"));
+    await expectNoSeriousViolations(container);
+    type(/Prix/, "4");
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/mes-articles"));
+    expect(updateArticle).toHaveBeenCalledWith("t", "a1", {
+      title: "Objet", description: "Une longue description", price: 4, parcelSize: "medium", categoryId: "c1", photos: [],
+    });
+  });
+
+  it("ne modifie pas l'article d'un autre", async () => {
+    render(await EditArticlePage({ params: Promise.resolve({ id: "autre" }) } as never));
+    expect(await screen.findByRole("alert")).toHaveTextContent("n'est pas à vous");
   });
 
   it("dit quand il n'y en a pas, et affiche une erreur", async () => {

@@ -1,5 +1,18 @@
 # Tests de charge (k6)
 
+## Pour la vidéo
+
+```bash
+bash load-tests/demo.sh essai   # la veille : vérifie que tout répond, presque sans charge
+bash load-tests/demo.sh         # pendant la vidéo : environ 4 minutes, jusqu'à 50 visiteurs
+```
+
+Ouvrir d'abord deux fenêtres, côte à côte :
+- **Headlamp**, Pods de `collector-dev` : les conteneurs `collector-catalog` apparaissent et disparaissent en direct ;
+- **Grafana « Scalabilité »** : la charge monte, le CPU passe le seuil de 70 %, le nombre de pods suit.
+
+Le script ne charge que **dev** et ne fait que lire le catalogue. Pas besoin d'Argo CD : il montre des déploiements, pas une montée en charge.
+
 ## Interface de lancement
 
 ```bash
@@ -42,7 +55,7 @@ Variables : `PORT` (défaut 4300), `K6_BIN`, `KUBECTL_BIN`, `KUBECONFIG`, `GRAFA
 | `browse.js` | Catalogue puis détail d'un article au hasard |
 
 Seuils (échec du run si dépassés) : p95 < 500 ms (800 ms pour `browse`), erreurs < 1 %.
-**On ne charge jamais le Checkout Stripe** : il est limité en débit côté Stripe et chaque appel crée des objets réels dans le compte de test.
+**On ne charge jamais le paiement** : Stripe limite le débit et chaque appel crée des objets réels dans le compte de test.
 
 ## Ligne de commande (sans interface)
 

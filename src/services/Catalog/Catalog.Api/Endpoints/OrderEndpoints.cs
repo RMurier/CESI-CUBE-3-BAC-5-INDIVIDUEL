@@ -133,6 +133,16 @@ public static class OrderEndpoints
                 return Results.Conflict(new { message = AlreadyInProgress });
             }
 
+            // Le vendeur a pu retirer ou modifier l'article pendant ces vérifications : rien n'est encore payé, on libère.
+            bool unchanged = await db.Articles.AnyAsync(a => a.Id == article.Id && a.Status == ArticleStatus.Published && a.Title == article.Title
+                && a.Price == article.Price && a.ShippingCost == article.ShippingCost, cancellationToken);
+            if (!unchanged)
+            {
+                order.Status = OrderStatus.Cancelled;
+                await db.SaveChangesAsync(CancellationToken.None);
+                return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
+            }
+
             string siteUrl = config["Cors:FrontendOrigin"]!.TrimEnd('/');
             try
             {

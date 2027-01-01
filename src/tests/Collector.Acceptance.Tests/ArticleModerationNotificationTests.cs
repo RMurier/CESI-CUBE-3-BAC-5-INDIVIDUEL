@@ -37,7 +37,7 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
         TestAccount buyer = await SubscribedBuyerAsync(run, keyword);
         string title = $"{keyword} Zelda";
 
-        Guid articleId = await SubmitArticleAsync(run, title, price: 40m);
+        (Guid articleId, _) = await SubmitArticleAsync(run, title, price: 40m);
 
         using HttpClient catalog = _env.Client(AcceptanceService.Catalog);
         ArticleView published = await AcceptanceEnvironment.WaitUntilAsync("publication", async () =>
@@ -60,9 +60,10 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
         string title = $"{keyword} rare";
 
         // Au-delà du prix maximal raisonnable de Moderation (50 000 €).
-        Guid articleId = await SubmitArticleAsync(run, title, price: 60_000m);
+        (Guid articleId, TestAccount seller) = await SubmitArticleAsync(run, title, price: 60_000m);
 
-        using HttpClient catalog = _env.Client(AcceptanceService.Catalog);
+        // Un article refusé n'est lisible que par son vendeur.
+        using HttpClient catalog = _env.Client(AcceptanceService.Catalog, seller.AccessToken);
         ArticleView moderated = await AcceptanceEnvironment.WaitUntilAsync("modération", async () =>
         {
             ArticleView? article = await catalog.GetFromJsonAsync<ArticleView>(
@@ -93,7 +94,7 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
         return buyer;
     }
 
-    private async Task<Guid> SubmitArticleAsync(string run, string title, decimal price)
+    private async Task<(Guid ArticleId, TestAccount Seller)> SubmitArticleAsync(string run, string title, decimal price)
     {
         TestAccount seller = await _env.CreateAccountAsync($"vendeur-{run}", becomeSeller: true);
         using HttpClient catalog = _env.Client(AcceptanceService.Catalog, seller.AccessToken);
@@ -118,7 +119,7 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
             },
             AcceptanceEnvironment.Json);
         await AcceptanceEnvironment.EnsureSuccessAsync(article, $"soumission de l'article « {title} »");
-        return (await article.Content.ReadFromJsonAsync<CreatedResource>(AcceptanceEnvironment.Json))!.Id;
+        return ((await article.Content.ReadFromJsonAsync<CreatedResource>(AcceptanceEnvironment.Json))!.Id, seller);
     }
 
     private static async Task<List<NotificationView>> NotificationsOfAsync(HttpClient notification, TestAccount account) =>

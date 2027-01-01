@@ -137,9 +137,9 @@ app.MapGet("/shops/mine", async (ClaimsPrincipal principal, CatalogDbContext db)
 }).RequireAuthorization();
 
 app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    // Les articles retirés (back-office, suspension du vendeur) ne sont plus jamais exposés publiquement.
+    // Public : ni article retiré, ni texte en attente de contrôle ou refusé.
     await db.Shops
-        .Include(s => s.Articles.Where(a => a.Status != ArticleStatus.Removed))
+        .Include(s => s.Articles.Where(a => a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold))
         .ThenInclude(a => a.Photos.OrderBy(p => p.Position))
         .SingleOrDefaultAsync(s => s.Id == id)
         is { } shop ? Results.Ok(shop) : Results.NotFound());
@@ -195,9 +195,27 @@ app.MapGet("/articles", async ([AsParameters] ArticleSearch search, CatalogDbCon
         .Include(a => a.Photos.OrderBy(p => p.Position))
         .ToListAsync(cancellationToken));
 
-app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id)
-        is { Status: not ArticleStatus.Removed } article ? Results.Ok(article) : Results.NotFound());
+// Centres d'intérêt de la personne, gardés par Notification et transmis par le site. Jamais ses propres articles.
+app.MapGet("/articles/recommended", async (string[] keywords, ClaimsPrincipal principal, CatalogDbContext db, CancellationToken cancellationToken) =>
+{
+    Guid userId = CurrentUserId(principal);
+    return await ArticleSearch.Recommended(db, keywords)
+        .Where(a => !db.Shops.Any(s => s.Id == a.ShopId && s.SellerId == userId))
+        .Include(a => a.Photos.OrderBy(p => p.Position))
+        .OrderByDescending(a => a.PublishedAt)
+        .Take(4)
+        .ToListAsync(cancellationToken);
+}).RequireAuthorization();
+
+// Un texte pas encore contrôlé, ou refusé, n'est lisible que par son vendeur.
+app.MapGet("/articles/{id:guid}", async (Guid id, ClaimsPrincipal principal, CatalogDbContext db) =>
+{
+    Guid? userId = principal.Identity?.IsAuthenticated == true ? CurrentUserId(principal) : null;
+    Article? article = await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id
+        && (a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold
+            || (a.Status != ArticleStatus.Removed && db.Shops.Any(s => s.Id == a.ShopId && s.SellerId == userId))));
+    return article is null ? Results.NotFound() : Results.Ok(article);
+});
 
 // Appelé par Chat pour savoir à qui adresser un message (et par la page de l'article : données publiques).
 app.MapGet("/articles/{id:guid}/seller", async (Guid id, CatalogDbContext db) =>
@@ -222,6 +240,9 @@ app.MapPut("/articles/{id:guid}/price", async (
     var owner = await db.Shops.Where(sh => sh.Id == article.ShopId).Select(sh => sh.SellerId).SingleAsync();
     if (owner != CurrentUserId(principal)) return Results.Forbid();
 
+    if (article.Status == ArticleStatus.Sold) return Results.Conflict(new { message = "Cet article est vendu." });
+    if (!MyArticleEndpoints.IsValidPrice(request.NewPrice)) return Results.BadRequest(new { message = "Prix invalide." });
+
     var previousPrice = article.Price;
     article.Price = request.NewPrice;
     await db.SaveChangesAsync();
@@ -242,6 +263,7 @@ app.MapPersonalDataEndpoints();
 app.MapReviewEndpoints();
 app.MapOfferEndpoints();
 app.MapSellerEndpoints();
+app.MapMyArticleEndpoints();
 
 await app.RunAsync();
 
@@ -274,16 +296,7 @@ static async Task<IResult> SubmitArticleAsync(Shop shop, CreateArticleRequest re
         ShippingCost = parcelSize.ShippingCost,
         CategoryId = request.CategoryId,
     };
-    foreach ((int position, byte[] data) in request.Photos!.Index())
-    {
-        ArticlePhoto photo = new()
-        {
-            Position = position,
-            ContentType = ArticlePhotoValidator.DetectContentType(data)!,
-        };
-        article.Photos.Add(photo);
-        db.ArticlePhotoContents.Add(new ArticlePhotoContent { PhotoId = photo.Id, Data = data });
-    }
+    db.AddPhotos(article, request.Photos!);
 
     db.Articles.Add(article);
     await db.SaveChangesAsync();

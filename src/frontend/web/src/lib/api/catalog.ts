@@ -155,6 +155,37 @@ export function publishArticle(token: string, input: CreateArticleInput): Promis
   }).then((res: Response) => parseOrThrow<Article>(res, "Impossible de soumettre l'article."));
 }
 
+/** Modifie son article. Sans photo, les photos actuelles sont gardées. */
+export async function updateArticle(token: string, id: string, input: CreateArticleInput): Promise<Article> {
+  const res: Response = await fetch(`${apiConfig.catalog}/articles/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ ...input, photos: input.photos.length > 0 ? input.photos : null }),
+  });
+  return parseOrThrow<Article>(res, "Impossible d'enregistrer l'article.");
+}
+
+/** Retire définitivement son article de la vente. */
+export async function withdrawArticle(token: string, id: string): Promise<void> {
+  const res: Response = await fetch(`${apiConfig.catalog}/articles/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (res.ok) return;
+  const body: { message?: string } | null = await res.json().catch(() => null);
+  throw new Error(body?.message ?? "Impossible de retirer l'article.");
+}
+
+/** Articles en vente qui contiennent au moins un des mots-clés, sans ceux de la personne connectée. */
+export async function listRecommendedArticles(token: string, keywords: string[]): Promise<Article[]> {
+  const query: string = new URLSearchParams(keywords.map((keyword: string) => ["keywords", keyword])).toString();
+  const res: Response = await fetch(`${apiConfig.catalog}/articles/recommended?${query}`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return parseOrThrow<Article[]>(res, "Impossible de charger vos recommandations.");
+}
+
 export function listMyArticles(token: string): Promise<Article[]> {
   return fetch(`${apiConfig.catalog}/articles/mine`, { cache: "no-store", headers: { Authorization: `Bearer ${token}` } }).then((res: Response) =>
     parseOrThrow<Article[]>(res, "Impossible de charger vos articles."),
@@ -179,7 +210,6 @@ export async function getSeller(articleId: string): Promise<Seller> {
   return parseOrThrow<Seller>(res, "Vendeur inconnu.");
 }
 
-/** Données de démonstration seulement : le site ne montre pas de boutique. */
 export interface SellerReview {
   rating: number;
   /** Article vendu, null quand la note a été reçue pour un achat. */

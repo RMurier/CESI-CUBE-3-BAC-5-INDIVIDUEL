@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BuyButton } from "@/components/BuyButton";
+import { MIN_OFFER, OfferDialog } from "@/components/OfferDialog";
 import type { Article } from "@/lib/api/catalog";
 import type { Conversation } from "@/lib/api/chat";
 import { answerOffer, getLatestOffer, makeOffer, type Offer } from "@/lib/api/offers";
@@ -18,11 +19,11 @@ function describe(offer: Offer | null, otherName: string): string | null {
   return offer.mine ? `Vous avez proposé ${amount}. En attente d'une réponse.` : `${otherName} propose ${amount}.`;
 }
 
-/** Dans la conversation, tant que l'article est en vente : acheter, proposer un prix, ou répondre à une offre. */
+/** À la fin du fil, tant que l'article est en vente : acheter, proposer un prix, ou répondre à une offre. */
 export function OfferPanel({ article, conversation, isSeller }: Readonly<{ article: Article; conversation: Conversation; isSeller: boolean }>) {
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [offer, setOffer] = useState<Offer | null>(null);
-  const [amount, setAmount] = useState<string>("");
+  const [proposing, setProposing] = useState<boolean>(false);
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const latestAction = useRef<number>(0);
@@ -46,34 +47,40 @@ export function OfferPanel({ article, conversation, isSeller }: Readonly<{ artic
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article.id, buyerId, conversation]);
 
-  async function run(action: (token: string) => Promise<Offer>): Promise<void> {
+  /** Renvoie le message d'erreur, ou null si tout s'est bien passé. */
+  async function run(action: (token: string) => Promise<Offer>): Promise<string | null> {
     setError(null);
     setPending(true);
     latestAction.current++;
     try {
       setOffer(await action(await getToken()));
-      setAmount("");
+      return null;
     } catch (err) {
       // L'offre a pu changer entre-temps : montrer la vraie.
       getToken()
         .then((token: string) => getLatestOffer(token, article.id, buyerId))
         .then(setOffer)
         .catch(() => undefined);
-      setError(err instanceof Error ? err.message : "Une erreur est survenue. Réessayez.");
+      return err instanceof Error ? err.message : "Une erreur est survenue. Réessayez.";
     } finally {
       setPending(false);
     }
   }
 
-  function handleOffer(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    void run((token: string) => makeOffer(token, article.id, buyerId, Number(amount)));
+  async function answer(offerId: string, choice: "accept" | "refuse"): Promise<void> {
+    setError(await run((token: string) => answerOffer(token, offerId, choice)));
+  }
+
+  async function propose(amount: number): Promise<void> {
+    const failure: string | null = await run((token: string) => makeOffer(token, article.id, buyerId, amount));
+    if (failure) throw new Error(failure);
+    setProposing(false);
   }
 
   const accepted: boolean = offer?.status === "Accepted";
   const toAnswer: Offer | null = offer?.status === "Pending" && !offer.mine ? offer : null;
   // Le vendeur ne peut que répondre à une offre reçue.
-  const canPropose: boolean = !accepted && (!isSeller || offer !== null);
+  const canPropose: boolean = !accepted && article.price > MIN_OFFER && (!isSeller || offer !== null);
   const text: string | null = describe(offer, otherName);
   if (isSeller && !offer) return null;
 
@@ -84,47 +91,35 @@ export function OfferPanel({ article, conversation, isSeller }: Readonly<{ artic
           {text}
         </p>
       )}
-      {toAnswer && (
-        <div className="flex flex-wrap gap-3">
-          <button type="button" disabled={pending} onClick={() => run((token: string) => answerOffer(token, toAnswer.id, "accept"))} className="btn">
-            Accepter
+      <div className="flex flex-wrap gap-3">
+        {toAnswer && (
+          <>
+            <button type="button" disabled={pending} onClick={() => answer(toAnswer.id, "accept")} className="btn">
+              Accepter
+            </button>
+            <button type="button" disabled={pending} onClick={() => answer(toAnswer.id, "refuse")} className="btn-quiet">
+              Refuser
+            </button>
+          </>
+        )}
+        {!isSeller && !toAnswer && (
+          <BuyButton
+            articleId={article.id}
+            label={accepted && offer ? `Acheter à ${currency.format(Math.min(offer.amount, article.price))}` : undefined}
+          />
+        )}
+        {canPropose && (
+          <button type="button" disabled={pending} onClick={() => setProposing(true)} className="btn-quiet">
+            {offer ? "Proposer un autre prix" : "Faire une offre"}
           </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => run((token: string) => answerOffer(token, toAnswer.id, "refuse"))}
-            className="btn-quiet"
-          >
-            Refuser
-          </button>
-        </div>
-      )}
-      {!isSeller && <BuyButton articleId={article.id} />}
-      {canPropose && (
-        <form onSubmit={handleOffer} aria-label="Offre de prix" className="flex flex-wrap items-end gap-3">
-          <label className="label">
-            {toAnswer || isSeller ? "Proposer un autre prix (€)" : "Proposer un prix (€)"}{" "}
-            <input
-              type="number"
-              required
-              min="1"
-              step="0.01"
-              max={(article.price - 0.01).toFixed(2)}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="field"
-            />
-          </label>
-          <button type="submit" disabled={pending} className="btn-quiet">
-            Faire une offre
-          </button>
-        </form>
-      )}
+        )}
+      </div>
       {error && (
         <p role="alert" className="alert">
           {error}
         </p>
       )}
+      {proposing && canPropose && <OfferDialog article={article} onSubmit={propose} onClose={() => setProposing(false)} />}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { listCategories, listPublishedArticles, type Article, type Category } from "@/lib/api/catalog";
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticleCard } from "@/components/ArticleCard";
+import { ForYou } from "@/components/ForYou";
 
 const SEARCH_DELAY_MS: number = 300;
 
@@ -61,6 +62,8 @@ export default function CataloguePage() {
         <h1 className="title">Catalogue</h1>
         <p className="mt-2 text-muted">Objets de collection entre particuliers. Le vendeur est payé quand vous avez reçu le colis.</p>
       </div>
+
+      {!filtered && <ForYou />}
 
       <div className="flex flex-col gap-4">
         <div role="search" className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">

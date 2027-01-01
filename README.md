@@ -143,6 +143,9 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Suivi de colis | **Numéro simulé** (`Order.TrackingNumber`), sans transporteur | 2026-12-31 | Hors sujet, utile à la démonstration. |
 | Offres de prix | **Dans la conversation** : l'acheteur propose, le vendeur accepte, refuse ou propose un autre prix. Un prix accepté ne vaut que pour cet acheteur et ne réserve pas l'article | 2027-01-01 | Demande utilisateur. Le prix reste décidé par Catalog, Chat ne fait que l'afficher. |
 | Tout effacer | **Bouton du back-office, dev seulement** (`dataReset` dans les valeurs Helm, `DataReset__Enabled`). Les comptes admin restent | 2027-01-01 | Demande utilisateur. Ailleurs, l'endpoint répond 404 et aucun service n'écoute l'évènement. |
+| Modifier ou retirer un article | Le vendeur change le prix ou le colis tout de suite ; **un texte ou des photos modifiés repassent par le contrôle automatique**. Impossible une fois l'article acheté | 2027-01-01 | Demande utilisateur. Sinon, il suffirait de publier une annonce correcte puis de la changer. |
+| Recommandations | **Rangée « Pour vous »** du catalogue, d'après les centres d'intérêt (mots-clés) gardés par Notification | 2027-01-01 | Demandé par le sujet. Le site transmet les mots-clés à Catalog : aucun service ne lit la base d'un autre. |
+| Favoris | **Reportés au PMV2** | 2027-01-01 | Utiles mais pas indispensables au PMV1. |
 | Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
@@ -266,7 +269,7 @@ flowchart TB
    `GET /articles` catalogue public ; la boutique reste un rangement interne, et le site n'appelle plus que `/shops/mine`),
    `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
    `GET /commission-rate` (le vendeur voit ce qu'il gagne avant de vendre),
-   `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
+   `PUT /articles/{id}/price`, `PUT` et `DELETE /articles/{id}` (modifier, retirer), `GET /articles/recommended` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
    publication des événements `ArticleSubmittedEvent` / `ArticlePublishedEvent` / `PriceChangedEvent` /
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
    **Commandes et paiement** : `POST /orders` (réserve l'article, commission 5 % retenue), `GET /orders/mine`, `GET /orders/sales`,
@@ -827,6 +830,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2026-12-31 | **Pas de boutique à l'écran, RGPD, livraison dans les messages** (demandes utilisateur). Un vendeur publie un article sans créer de boutique (ADR 0033). Chacun peut copier ses données et supprimer son compte ; `UserDeletedEvent` fait effacer le reste par Catalog, Chat et Notification (ADR 0034). Chat écoute les événements de commande et écrit chaque étape dans la conversation. |
 | 2026-12-31 | **Notes, profil, recherche** (demandes utilisateur) : notes de 1 à 5 après réception, mot de passe oublié, changement de nom et de mot de passe, recherche par mots, prix et catégorie, numéro de suivi simulé, commission sur l'article seul, mentions légales. Pas de bouton de réclamation : absent du sujet. |
 | 2027-01-01 | **Offres, page du vendeur, remise à zéro** (demandes utilisateur) : achat et offres de prix dans les messages, page publique du vendeur (`/vendeurs/[id]`) avec ses notes et ses articles, bouton « Tout effacer » du back-office en dev, photos sans cadre clair. |
+| 2027-01-01 | **Popup d'offre, recommandations, modification d'article** (demandes utilisateur) : « Faire une offre » ouvre une fenêtre, depuis l'article ou la conversation ; rangée « Pour vous » ; « Modifier » et « Retirer » dans « Mes articles » ; `load-tests/demo.sh` pour montrer la montée en charge. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

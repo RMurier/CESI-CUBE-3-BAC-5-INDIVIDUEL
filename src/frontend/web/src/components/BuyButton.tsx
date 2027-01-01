@@ -7,7 +7,7 @@ import { openConversation } from "@/lib/api/chat";
 import { createOrder } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 
-export function BuyButton({ articleId }: { articleId: string }) {
+export function BuyButton({ articleId, label = "Acheter" }: Readonly<{ articleId: string; label?: string }>) {
   const { auth, getToken } = useAuth();
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -47,9 +47,9 @@ export function BuyButton({ articleId }: { articleId: string }) {
         disabled={pending}
         className="btn"
       >
-        {pending ? "Un instant…" : "Acheter"}
+        {pending ? "Un instant…" : label}
       </button>
-      {error && <p className="alert">{error}</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
     </div>
   );
 }

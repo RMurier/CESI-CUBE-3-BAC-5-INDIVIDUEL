@@ -14,10 +14,10 @@ const HOLD = __ENV.HOLD || "2m";
 
 export const options = {
   stages: [
-    { duration: "30s", target: Math.ceil(PEAK_VUS / 4) }, // échauffement
+    { duration: __ENV.WARMUP || "30s", target: Math.ceil(PEAK_VUS / 4) }, // échauffement
     { duration: RAMP, target: PEAK_VUS },                 // rampe -> déclenche l'autoscaling
     { duration: HOLD, target: PEAK_VUS },                 // palier : les pods supplémentaires démarrent
-    { duration: "30s", target: 0 },                       // descente
+    { duration: __ENV.COOLDOWN || "30s", target: 0 },                      // descente
   ],
   // Les seuils font échouer k6 (code de sortie 99) : réutilisable comme gate de non-régression.
   thresholds: {

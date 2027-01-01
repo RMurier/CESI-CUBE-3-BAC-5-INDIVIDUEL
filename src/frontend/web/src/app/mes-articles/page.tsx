@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Dialog } from "@/components/Dialog";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
-import { ArticleStatus, listMyArticles, type Article } from "@/lib/api/catalog";
+import { ArticleStatus, listMyArticles, withdrawArticle, type Article } from "@/lib/api/catalog";
 import { useAuth } from "@/lib/auth-context";
 import { useCommissionRate } from "@/lib/seller-gain";
 
@@ -20,7 +21,47 @@ function onSaleOrSold(article: Article): boolean {
   return article.status === ArticleStatus.Published || article.status === ArticleStatus.Sold;
 }
 
-function MyArticle({ article, rate }: Readonly<{ article: Article; rate: number | null }>) {
+function WithdrawDialog({ article, onDone, onClose }: Readonly<{ article: Article; onDone: () => void; onClose: () => void }>) {
+  const { getToken }: ReturnType<typeof useAuth> = useAuth();
+  const [pending, setPending] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function confirm(): Promise<void> {
+    setError(null);
+    setPending(true);
+    try {
+      await withdrawArticle(await getToken(), article.id);
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Impossible de retirer l'article.");
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog title="Retirer cet article ?" busy={pending} onClose={onClose}>
+      <div className="flex flex-col gap-4">
+        <p>« {article.title} » ne sera plus en vente. Pour le vendre à nouveau, il faudra le remettre en ligne.</p>
+        {error && (
+          <p role="alert" className="alert">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-3">
+          <button type="button" disabled={pending} onClick={onClose} className="btn-quiet">
+            Annuler
+          </button>
+          <button type="button" disabled={pending} onClick={confirm} className="btn">
+            {pending ? "Un instant…" : "Retirer"}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function MyArticle({ article, rate, onWithdraw }: Readonly<{ article: Article; rate: number | null; onWithdraw: () => void }>) {
+  const editable: boolean = article.status === ArticleStatus.Published || article.status === ArticleStatus.Rejected;
   const visible: boolean = onSaleOrSold(article);
   return (
     <li className="row flex items-center justify-between gap-4">
@@ -42,6 +83,18 @@ function MyArticle({ article, rate }: Readonly<{ article: Article; rate: number 
         {rate !== null && article.status !== ArticleStatus.Rejected && (
           <SellerGain price={article.price} rate={rate} />
         )}
+        {article.status !== ArticleStatus.Sold && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {editable && (
+              <Link href={`/mes-articles/${article.id}`} aria-label={`Modifier ${article.title}`} className="btn-quiet btn-small">
+                Modifier
+              </Link>
+            )}
+            <button type="button" aria-label={`Retirer ${article.title}`} onClick={onWithdraw} className="btn-quiet btn-small">
+              Retirer
+            </button>
+          </div>
+        )}
       </div>
       <StatusBadge status={article.status} />
     </li>
@@ -53,6 +106,8 @@ export default function MyArticlesPage() {
   const router: ReturnType<typeof useRouter> = useRouter();
   const [articles, setArticles] = useState<Article[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const withdrawnIds = useRef<Set<string>>(new Set());
+  const [withdrawing, setWithdrawing] = useState<Article | null>(null);
   const rate: number | null = useCommissionRate();
   const userId: string | undefined = auth?.userId;
 
@@ -74,7 +129,8 @@ export default function MyArticlesPage() {
       try {
         const loaded: Article[] = await listMyArticles(await latestGetToken.current());
         if (!active) return;
-        setArticles(loaded);
+        // Une lecture lancée avant le retrait contient encore l'article.
+        setArticles(loaded.filter((a: Article) => !withdrawnIds.current.has(a.id)));
         setError(null);
       } catch (err) {
         if (active) setError(err instanceof Error ? err.message : "Impossible de charger vos articles.");
@@ -106,9 +162,20 @@ export default function MyArticlesPage() {
       {articles && articles.length > 0 && (
         <ul className="flex flex-col gap-2">
           {articles.map((article: Article) => (
-            <MyArticle key={article.id} article={article} rate={rate} />
+            <MyArticle key={article.id} article={article} rate={rate} onWithdraw={() => setWithdrawing(article)} />
           ))}
         </ul>
+      )}
+      {withdrawing && (
+        <WithdrawDialog
+          article={withdrawing}
+          onClose={() => setWithdrawing(null)}
+          onDone={() => {
+            withdrawnIds.current.add(withdrawing.id);
+            setArticles((shown: Article[] | null) => shown?.filter((a: Article) => a.id !== withdrawing.id) ?? null);
+            setWithdrawing(null);
+          }}
+        />
       )}
     </div>
   );

@@ -30,16 +30,13 @@ function StepLine({ message, author }: Readonly<{ message: ChatMessage; author: 
   );
 }
 
-/** L'article dont on parle et, s'il est acheté, où en est la livraison et quoi faire. */
-function Summary({ conversation, userId }: Readonly<{ conversation: Conversation; userId: string }>) {
-  const { getToken }: ReturnType<typeof useAuth> = useAuth();
+/** L'article de la conversation, null tant qu'il charge ou s'il n'est plus consultable. */
+function useArticle(conversation: Conversation | null): Article | null {
   const [article, setArticle] = useState<Article | null>(null);
-  const [order, setOrder] = useState<Order | null>(null);
-  const { articleId, articleTitle, orderId, orderStep, sellerId }: Conversation = conversation;
-  const isSeller: boolean = sellerId === userId;
+  const articleId: string | undefined = conversation?.articleId;
 
   useEffect(() => {
-    // Un article retiré n'est plus consultable : on garde alors son titre seul.
+    if (!articleId) return;
     let active: boolean = true;
     getArticle(articleId)
       .then((loaded: Article) => active && setArticle(loaded))
@@ -49,6 +46,20 @@ function Summary({ conversation, userId }: Readonly<{ conversation: Conversation
       active = false;
     };
   }, [articleId, conversation]); // relu avec le fil : l'article peut être vendu entre-temps
+
+  return article;
+}
+
+/** L'article dont on parle et, s'il est acheté, où en est la livraison et quoi faire. */
+function Summary({
+  conversation,
+  article,
+  userId,
+}: Readonly<{ conversation: Conversation; article: Article | null; userId: string }>) {
+  const { getToken }: ReturnType<typeof useAuth> = useAuth();
+  const [order, setOrder] = useState<Order | null>(null);
+  const { articleId, articleTitle, orderId, orderStep, sellerId }: Conversation = conversation;
+  const isSeller: boolean = sellerId === userId;
 
   useEffect(() => {
     if (!orderId) return;
@@ -91,9 +102,6 @@ function Summary({ conversation, userId }: Readonly<{ conversation: Conversation
           )}
         </div>
       </div>
-      {!orderId && article?.status === ArticleStatus.Published && (
-        <OfferPanel article={article} conversation={conversation} isSeller={isSeller} />
-      )}
       {orderId && (
         <section aria-label="Livraison" className="flex flex-col gap-4">
           {order && (
@@ -134,6 +142,7 @@ function Bubble({ message, mine, otherName }: Readonly<{ message: ChatMessage; m
 export function ConversationClient({ id }: Readonly<{ id: string }>) {
   const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const [conversation, setConversation] = useState<Conversation | null>(null);
+  const article: Article | null = useArticle(conversation);
   const [draft, setDraft] = useState<string>("");
   const [sending, setSending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -210,7 +219,7 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
       {!conversation && !error && <p className="text-sm text-muted">Chargement…</p>}
       {conversation && auth && (
         <>
-          <Summary conversation={conversation} userId={auth.userId} />
+          <Summary conversation={conversation} article={article} userId={auth.userId} />
           {conversation.messages.length === 0 && (
             <p className="text-sm text-muted">Posez votre question sur cet article.</p>
           )}
@@ -223,6 +232,9 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
               ),
             )}
           </ul>
+          {!conversation.orderId && article?.status === ArticleStatus.Published && (
+            <OfferPanel article={article} conversation={conversation} isSeller={conversation.sellerId === auth.userId} />
+          )}
           <form onSubmit={handleSubmit} aria-label="Écrire un message" className="flex flex-col gap-2">
             <label className="label">
               Votre message{" "}

@@ -1,5 +1,5 @@
 // Parcours visiteur : catalogue, puis détail d'un article au hasard. Lecture seule (aucune écriture,
-// aucun appel Stripe : on ne charge jamais le Checkout, il est rate-limité côté Stripe).
+// aucun appel Stripe : on ne charge jamais le paiement, Stripe limite le débit).
 //
 //   k6 run -e BASE_URL=https://dev.collector.romainmurier.com load-tests/browse.js
 import http from "k6/http";

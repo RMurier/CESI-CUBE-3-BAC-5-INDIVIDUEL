@@ -25,29 +25,24 @@ public sealed class ModerationResultConsumer(
         var db = scopedServices.GetRequiredService<CatalogDbContext>();
         var eventBus = scopedServices.GetRequiredService<IEventBus>();
 
-        var article = await db.Articles.SingleOrDefaultAsync(a => a.Id == message.ArticleId, cancellationToken);
-        // Seul un article encore en attente prend le verdict : un article retiré entre-temps par un
-        // admin (ou suite à la suspension du vendeur) ne doit pas être remis en ligne.
-        if (article is null || article.Status != ArticleStatus.PendingReview)
+        // Conditionnel : seul un article encore en attente prend le verdict. Un article retiré entre-temps par un admin, son
+        // vendeur ou une suspension ne revient pas en ligne.
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        IQueryable<Article> waiting = db.Articles.Where(a => a.Id == message.ArticleId && a.Status == ArticleStatus.PendingReview);
+        if (!message.Approved)
         {
+            await waiting.ExecuteUpdateAsync(
+                a => a.SetProperty(x => x.Status, ArticleStatus.Rejected).SetProperty(x => x.RejectionReason, message.RejectionReason), cancellationToken);
             return;
         }
 
-        if (message.Approved)
-        {
-            article.Status = ArticleStatus.Published;
-            article.PublishedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(cancellationToken);
+        int published = await waiting.ExecuteUpdateAsync(
+            a => a.SetProperty(x => x.Status, ArticleStatus.Published).SetProperty(x => x.PublishedAt, x => x.PublishedAt ?? now), cancellationToken);
+        if (published == 0) return;
 
-            await eventBus.PublishAsync(
-                new ArticlePublishedEvent(article.Id, article.ShopId, article.Title, article.Price, article.PublishedAt.Value),
-                cancellationToken);
-        }
-        else
-        {
-            article.Status = ArticleStatus.Rejected;
-            article.RejectionReason = message.RejectionReason;
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        Article article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == message.ArticleId, cancellationToken);
+        // Une annonce modifiée puis contrôlée à nouveau n'est pas une nouveauté : on ne prévient personne une deuxième fois.
+        if (article.PublishedAt != now) return;
+        await eventBus.PublishAsync(new ArticlePublishedEvent(article.Id, article.ShopId, article.Title, article.Price, now), cancellationToken);
     }
 }

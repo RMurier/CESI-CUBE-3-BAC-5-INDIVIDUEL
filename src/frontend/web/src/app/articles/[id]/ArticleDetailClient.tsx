@@ -7,6 +7,7 @@ import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
 import { ContactSellerButton } from "@/components/ContactSellerButton";
+import { MakeOfferButton } from "@/components/MakeOfferButton";
 import { Rating } from "@/components/Rating";
 import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -93,6 +94,7 @@ export function ArticleDetailClient({ id }: { id: string }) {
         {showPhotos && !isMine && (
           <div className="flex flex-wrap items-start gap-3">
             {article.status === ArticleStatus.Published && <BuyButton articleId={article.id} />}
+            {article.status === ArticleStatus.Published && <MakeOfferButton article={article} />}
             <ContactSellerButton articleId={article.id} />
           </div>
         )}

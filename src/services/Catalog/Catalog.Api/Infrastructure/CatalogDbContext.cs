@@ -10,6 +10,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
 
     public DbSet<Shop> Shops => Set<Shop>();
     public DbSet<Article> Articles => Set<Article>();
+    public DbSet<ArticlePhoto> ArticlePhotos => Set<ArticlePhoto>();
     public DbSet<ArticlePhotoContent> ArticlePhotoContents => Set<ArticlePhotoContent>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Order> Orders => Set<Order>();
@@ -17,6 +18,25 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
     public DbSet<Review> Reviews => Set<Review>();
     public DbSet<DeletedUser> DeletedUsers => Set<DeletedUser>();
     public DbSet<SellerPayoutAccount> SellerPayoutAccounts => Set<SellerPayoutAccount>();
+
+    /// <summary>Ajoute les photos, déjà vérifiées, dans l'ordre d'envoi.</summary>
+    public void AddPhotos(Article article, IReadOnlyList<byte[]> photos)
+    {
+        foreach ((int position, byte[] data) in photos.Index())
+        {
+            ArticlePhoto photo = new()
+            {
+                ArticleId = article.Id,
+                Position = position,
+                ContentType = ArticlePhotoValidator.DetectContentType(data)!,
+            };
+            // Ajout explicite : un identifiant déjà rempli ferait croire à EF que la photo existe.
+            ArticlePhotos.Add(photo);
+            // Déjà rattachée par EF si l'article est suivi.
+            if (!article.Photos.Contains(photo)) article.Photos.Add(photo);
+            ArticlePhotoContents.Add(new ArticlePhotoContent { PhotoId = photo.Id, Data = data });
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

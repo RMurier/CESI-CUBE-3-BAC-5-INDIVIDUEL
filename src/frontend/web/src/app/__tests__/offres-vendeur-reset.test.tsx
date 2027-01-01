@@ -2,14 +2,18 @@ import { fireEvent, render, screen, waitFor, type RenderResult } from "@testing-
 import { SellerClient } from "../vendeurs/[id]/SellerClient";
 import SellerPage from "../vendeurs/[id]/page";
 import { DataResetPanel } from "@/components/DataResetPanel";
+import { MakeOfferButton } from "@/components/MakeOfferButton";
+import { discounted } from "@/components/OfferDialog";
 import { OfferPanel } from "@/components/OfferPanel";
 import { isDataResetEnabled, resetAllData } from "@/lib/api/admin";
 import { getSellerProfile, type Article, type SellerProfile } from "@/lib/api/catalog";
-import type { Conversation } from "@/lib/api/chat";
+import { openConversation, type Conversation } from "@/lib/api/chat";
 import { answerOffer, getLatestOffer, makeOffer, type Offer } from "@/lib/api/offers";
 import { expectNoSeriousViolations } from "@/test/axe";
 
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
+const mockPush: jest.Mock = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
+jest.mock("@/lib/api/chat");
 jest.mock("@/lib/auth-context", () => ({ useAuth: () => ({ auth: { userId: "u1" }, loading: false, getToken: async () => "t" }) }));
 jest.mock("@/lib/api/offers");
 jest.mock("@/lib/api/admin");
@@ -33,12 +37,18 @@ describe("offres dans la conversation", () => {
     const { container }: RenderResult = render(<OfferPanel article={article} conversation={conversation} isSeller={false} />);
     expect(screen.getByRole("button", { name: "Acheter" })).toBeInTheDocument();
     await expectNoSeriousViolations(container);
-    fireEvent.change(screen.getByLabelText(/Proposer un prix/), { target: { value: "70" } });
     fireEvent.click(screen.getByRole("button", { name: "Faire une offre" }));
+    expect(screen.getByRole("dialog", { name: "Proposer un prix" })).toBeInTheDocument();
+    await expectNoSeriousViolations(container);
+    fireEvent.click(screen.getByRole("button", { name: /-10 %/ }));
+    expect(screen.getByLabelText(/Votre prix/)).toHaveValue(90);
+    fireEvent.change(screen.getByLabelText(/Votre prix/), { target: { value: "70" } });
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer l'offre" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Trop bas");
-    fireEvent.click(screen.getByRole("button", { name: "Faire une offre" }));
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer l'offre" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/Vous avez proposé 70,00.*En attente/);
     expect(makeOffer).toHaveBeenLastCalledWith("t", "a1", "u1", 70);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("le vendeur accepte l'offre reçue", async () => {
@@ -47,7 +57,9 @@ describe("offres dans la conversation", () => {
     render(<OfferPanel article={article} conversation={conversation} isSeller />);
     expect(await screen.findByText(/Camille propose 70,00/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Acheter" })).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/Proposer un autre prix/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Proposer un autre prix" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annuler" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Accepter" }));
     expect(await screen.findByText(/Prix accepté : 70,00/)).toBeInTheDocument();
     expect(answerOffer).toHaveBeenCalledWith("t", "o1", "accept");
@@ -60,7 +72,29 @@ describe("offres dans la conversation", () => {
     render(<OfferPanel article={article} conversation={conversation} isSeller={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Refuser" }));
     expect(await screen.findByText(/70,00.*a été refusée/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Faire une offre" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Proposer un autre prix" })).toBeInTheDocument();
+  });
+
+  it("le bouton d'achat annonce le prix accepté", async () => {
+    (getLatestOffer as jest.Mock).mockResolvedValue({ ...offer, status: "Accepted" });
+    render(<OfferPanel article={article} conversation={conversation} isSeller={false} />);
+    expect(await screen.findByRole("button", { name: /Acheter à 70,00/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /prix|offre/ })).not.toBeInTheDocument();
+  });
+
+  it("depuis l'article, l'offre ouvre la conversation", async () => {
+    (makeOffer as jest.Mock).mockResolvedValue(offer);
+    (openConversation as jest.Mock).mockResolvedValueOnce("c1").mockRejectedValueOnce(new Error("KO"));
+    render(<MakeOfferButton article={article} />);
+    fireEvent.click(screen.getByRole("button", { name: "Faire une offre" }));
+    fireEvent.click(screen.getByRole("button", { name: /-5 %/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer l'offre" }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/messages/c1"));
+    expect(makeOffer).toHaveBeenCalledWith("t", "a1", "u1", 95);
+  });
+
+  it("arrondit les prix suggérés", () => {
+    expect([discounted(33, 10), discounted(9.9, 10)]).toEqual([30, 8.91]);
   });
 
   it("le vendeur ne voit rien sans offre", async () => {

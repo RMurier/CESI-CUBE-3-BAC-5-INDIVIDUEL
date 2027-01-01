@@ -1,19 +1,30 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, type RenderResult } from "@testing-library/react";
 import CataloguePage from "../page";
 import { ArticleDetailClient } from "../articles/[id]/ArticleDetailClient";
 import ArticleDetailPage from "../articles/[id]/page";
-import { getArticle, getCommissionRate, listCategories, listMyShops, listPublishedArticles, type Article } from "@/lib/api/catalog";
+import {
+  getArticle,
+  getCommissionRate,
+  listCategories,
+  listMyShops,
+  listPublishedArticles,
+  listRecommendedArticles,
+  type Article,
+} from "@/lib/api/catalog";
+import { listSubscriptions } from "@/lib/api/notification";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock("@/lib/api/catalog", () => ({
   ...jest.requireActual("@/lib/api/catalog"),
   listPublishedArticles: jest.fn(),
+  listRecommendedArticles: jest.fn(),
   listCategories: jest.fn(),
   getArticle: jest.fn(),
   getCommissionRate: jest.fn(async () => 0.05),
   listMyShops: jest.fn(),
   getSeller: jest.fn(async () => ({ sellerId: "v1", shopName: "Camille", reputation: { average: 4.5, count: 2 } })),
 }));
+jest.mock("@/lib/api/notification", () => ({ listSubscriptions: jest.fn(async () => []) }));
 const mockAuth: { auth: { userId: string } | null; getToken: () => Promise<string> } = { auth: null, getToken: async () => "t" };
 jest.mock("@/lib/auth-context", () => ({ useAuth: () => mockAuth }));
 
@@ -61,6 +72,39 @@ describe("gain du vendeur", () => {
     render(<ArticleDetailClient id="a1" />);
     expect(await screen.findByText("Figurine rare")).toBeInTheDocument();
     expect(screen.queryByText(/Vous gagnez/)).not.toBeInTheDocument();
+  });
+});
+
+describe("pour vous", () => {
+  beforeEach(() => {
+    mockAuth.auth = { userId: "u1" };
+    (listCategories as jest.Mock).mockResolvedValue([]);
+    (listMyShops as jest.Mock).mockResolvedValue([]);
+    (listPublishedArticles as jest.Mock).mockResolvedValue([]);
+  });
+  afterEach(() => {
+    mockAuth.auth = null;
+  });
+
+  it("montre les articles des centres d'intérêt, et les cache pendant une recherche", async () => {
+    (listSubscriptions as jest.Mock).mockResolvedValueOnce([{ id: "i1", keyword: "figurine" }]);
+    (listRecommendedArticles as jest.Mock).mockResolvedValueOnce([article]);
+    render(<CataloguePage />);
+    expect(await screen.findByRole("region", { name: "Pour vous" })).toHaveTextContent("Figurine rare");
+    expect(listRecommendedArticles).toHaveBeenCalledWith("t", ["figurine"]);
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "vinyle" } });
+    expect(screen.queryByRole("region", { name: "Pour vous" })).not.toBeInTheDocument();
+  });
+
+  it("invite à choisir ses centres d'intérêt, et se tait si rien ne correspond", async () => {
+    const { unmount }: RenderResult = render(<CataloguePage />);
+    expect(await screen.findByRole("link", { name: "Choisissez vos centres d'intérêt" })).toHaveAttribute("href", "/notifications");
+    unmount();
+    (listSubscriptions as jest.Mock).mockResolvedValueOnce([{ id: "i1", keyword: "rien" }]);
+    (listRecommendedArticles as jest.Mock).mockResolvedValueOnce([]);
+    render(<CataloguePage />);
+    await screen.findByText(/Aucun article en ligne/);
+    expect(screen.queryByText(/centres d'intérêt/)).not.toBeInTheDocument();
   });
 });
 

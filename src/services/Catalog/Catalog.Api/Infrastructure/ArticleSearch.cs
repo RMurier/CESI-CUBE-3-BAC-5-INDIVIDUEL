@@ -11,12 +11,23 @@ public sealed record ArticleSearch(Guid? CategoryId, string? Q, decimal? MinPric
     /// <summary>Plus grand prix que la colonne decimal(10,2) accepte : au-delà, SQL Server refuse la requête.</summary>
     private const decimal PriceLimit = 99_999_999.99m;
 
+    private const int MaxKeywords = 20;
     private const int MaxWords = 6;
     private const int MaxLength = 100;
 
     public IReadOnlyList<string> Words() =>
         (Q is { Length: > MaxLength } ? Q[..MaxLength] : Q ?? string.Empty)
             .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxWords).ToList();
+
+    /// <summary>Articles dont le titre, la description ou la catégorie contient au moins un des mots-clés.</summary>
+    public static IQueryable<Article> Recommended(CatalogDbContext db, IReadOnlyCollection<string> keywords)
+    {
+        string[] words = keywords.Select(k => k.Trim()).Where(k => k.Length is > 1 and <= MaxLength).Distinct().Take(MaxKeywords).ToArray();
+        return db.Articles.Where(a => a.Status == ArticleStatus.Published && words.Any(word =>
+            EF.Functions.Collate(a.Title, IgnoreCaseAndAccents).Contains(word)
+            || EF.Functions.Collate(a.Description, IgnoreCaseAndAccents).Contains(word)
+            || db.Categories.Any(c => c.Id == a.CategoryId && EF.Functions.Collate(c.Name, IgnoreCaseAndAccents).Contains(word))));
+    }
 
     public IQueryable<Article> Apply(IQueryable<Article> articles)
     {

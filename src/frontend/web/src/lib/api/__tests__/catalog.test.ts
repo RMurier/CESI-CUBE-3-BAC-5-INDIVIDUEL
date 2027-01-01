@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { getArticle, getSeller, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, publishArticle } from "../catalog";
+import { getArticle, getSeller, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, listRecommendedArticles, publishArticle, updateArticle, withdrawArticle } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -32,6 +32,19 @@ describe("catalog api", () => {
     await expect(listMyShops("tok")).resolves.toEqual([]);
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/shops\/mine$/);
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
+  });
+
+  it("modifie, retire et recommande", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
+    const input = { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: [] };
+    await updateArticle("tok", "a1", input);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toBeNull();
+    await withdrawArticle("tok", "a1");
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+    await listRecommendedArticles("tok", ["game boy", "vinyle"]);
+    expect(new URL(fetchMock.mock.calls[2][0]).search).toBe("?keywords=game+boy&keywords=vinyle");
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ message: "Déjà acheté" }) });
+    await expect(withdrawArticle("tok", "a1")).rejects.toThrow("Déjà acheté");
   });
 
   it("n'envoie que les filtres remplis", async () => {
