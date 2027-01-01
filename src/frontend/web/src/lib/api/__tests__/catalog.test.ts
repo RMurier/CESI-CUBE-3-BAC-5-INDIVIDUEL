@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { createArticle, createShop, getArticle, getSeller, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, publishArticle } from "../catalog";
+import { getArticle, getSeller, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, publishArticle } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -27,26 +27,11 @@ describe("catalog api", () => {
     expect(fetchMock.mock.calls[2][0]).toContain("/parcel-sizes");
   });
 
-  it("createShop envoie un Bearer et description null si vide", async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "s" }) });
-    await createShop("tok", "Ma boutique", "");
-    const init = fetchMock.mock.calls[0][1];
-    expect(init.headers.Authorization).toBe("Bearer tok");
-    expect(JSON.parse(init.body)).toEqual({ name: "Ma boutique", description: null });
-  });
-
   it("listMyShops envoie le jeton du vendeur", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
     await expect(listMyShops("tok")).resolves.toEqual([]);
     expect(fetchMock.mock.calls[0][0]).toMatch(/\/shops\/mine$/);
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
-  });
-
-  it("createArticle poste sur la boutique", async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "a" }) });
-    await createArticle("tok", "s1", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: ["AAAA"] });
-    expect(fetchMock.mock.calls[0][0]).toContain("/shops/s1/articles");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toEqual(["AAAA"]);
   });
 
   it("n'envoie que les filtres remplis", async () => {

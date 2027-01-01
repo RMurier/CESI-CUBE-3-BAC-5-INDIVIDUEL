@@ -32,6 +32,7 @@ ses notes et ses articles en vente. Bouton du back-office qui efface toutes les 
 - Un paiement commencé avant l'accord est annulé et refait au prix accepté.
 - La page du vendeur ne montre jamais ce qu'il a acheté.
 - `DataResetRequestedEvent` : consumer enregistré seulement si `DataReset:Enabled`. Les comptes de test créés chez Stripe y restent.
+- Données de démonstration : un seul nom par vendeur, articles publiés comme tout le monde (`POST /articles`).
 
 ## Review Triage Log
 

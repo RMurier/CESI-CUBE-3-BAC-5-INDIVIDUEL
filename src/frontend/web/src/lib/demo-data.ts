@@ -1,5 +1,5 @@
 import { listAdminArticles, type AdminArticle } from "./api/admin";
-import { createArticle, createCategory, createShop, listCategories, listMyShops, type Category, type MyShop } from "./api/catalog";
+import { createCategory, listCategories, publishArticle, type Category } from "./api/catalog";
 import { getPayoutStatus, savePayoutAccount, type PayoutStatus } from "./api/orders";
 import { apiConfig } from "./config";
 import { decodeJwt } from "./jwt";
@@ -21,15 +21,9 @@ export interface DemoArticle {
   photos: string[];
 }
 
-export interface DemoShop {
-  name: string;
-  description: string;
-  articles: DemoArticle[];
-}
-
 export interface DemoSeller {
   name: string;
-  shops: DemoShop[];
+  articles: DemoArticle[];
 }
 
 export interface DemoCatalogue {
@@ -194,21 +188,17 @@ async function fillSite(options: DemoOptions): Promise<number> {
     }
 
     const sellerId: string | undefined = decodeJwt(token)?.sub;
-    const myShops: Map<string, string> = new Map((await listMyShops(token)).map((s: MyShop) => [s.name, s.id]));
-    for (const shop of seller.shops) {
-      const inShop: AdminArticle[] = existing.filter((a: AdminArticle) => a.sellerId === sellerId && a.shopName === shop.name);
-      const titles: Set<string> = new Set(inShop.filter((a: AdminArticle) => a.status !== "Removed").map((a: AdminArticle) => a.title));
-      const missing: DemoArticle[] = shop.articles.filter((article: DemoArticle) => !titles.has(article.title));
-      const shopId: string = myShops.get(shop.name) ?? (await createShop(token, shop.name, shop.description)).id;
-      for (const { category, photos, ...article } of missing) {
-        await createArticle(token, shopId, {
-          ...article,
-          categoryId: categoryIds.get(category.toLowerCase()) ?? "",
-          photos: await Promise.all(photos.map(loadPhoto)),
-        });
-      }
-      onProgress(`« ${shop.name} » : ${missing.length} article(s) créé(s), ${shop.articles.length - missing.length} déjà là`);
+    const mine: AdminArticle[] = existing.filter((a: AdminArticle) => a.sellerId === sellerId && a.status !== "Removed");
+    const titles: Set<string> = new Set(mine.map((a: AdminArticle) => a.title));
+    const missing: DemoArticle[] = seller.articles.filter((article: DemoArticle) => !titles.has(article.title));
+    for (const { category, photos, ...article } of missing) {
+      await publishArticle(token, {
+        ...article,
+        categoryId: categoryIds.get(category.toLowerCase()) ?? "",
+        photos: await Promise.all(photos.map(loadPhoto)),
+      });
     }
+    onProgress(`${seller.name} : ${missing.length} article(s) créé(s), ${seller.articles.length - missing.length} déjà là`);
   }
   return notReady;
 }

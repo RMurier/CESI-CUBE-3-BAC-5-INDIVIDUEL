@@ -263,7 +263,7 @@ flowchart TB
    sur `/auth/*`. Tout compte est acheteur par défaut, le switch de rôle acheteur ↔ vendeur se fait via
    `become-seller`. `POST /internal/maintenance/purge-refresh-tokens` (clé de maintenance, appelé par Airflow).
 2. **Catalog & Shop** (`src/services/Catalog/Catalog.Api`) : articles avec photos (`POST /articles`, `GET /articles/mine`,
-   `GET /articles` catalogue public ; la boutique reste un rangement interne, `/shops` ne sert plus qu'aux données de démonstration),
+   `GET /articles` catalogue public ; la boutique reste un rangement interne, et le site n'appelle plus que `/shops/mine`),
    `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
    `GET /commission-rate` (le vendeur voit ce qu'il gagne avant de vendre),
    `PUT /articles/{id}/price` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),

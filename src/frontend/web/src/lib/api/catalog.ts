@@ -44,14 +44,6 @@ export interface ParcelSize {
   shippingCost: number;
 }
 
-export interface ShopSummary {
-  id: string;
-  sellerId: string;
-  name: string;
-  description: string | null;
-  createdAt: string;
-}
-
 export interface MyShop {
   id: string;
   name: string;
@@ -143,14 +135,6 @@ export function listMyShops(token: string): Promise<MyShop[]> {
   );
 }
 
-export function createShop(token: string, name: string, description: string): Promise<ShopSummary> {
-  return fetch(`${apiConfig.catalog}/shops`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ name, description: description || null }),
-  }).then((res) => parseOrThrow(res, "Impossible de créer la boutique."));
-}
-
 export interface CreateArticleInput {
   title: string;
   description: string;
@@ -196,14 +180,6 @@ export async function getSeller(articleId: string): Promise<Seller> {
 }
 
 /** Données de démonstration seulement : le site ne montre pas de boutique. */
-export function createArticle(token: string, shopId: string, input: CreateArticleInput): Promise<Article> {
-  return fetch(`${apiConfig.catalog}/shops/${shopId}/articles`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-    body: JSON.stringify(input),
-  }).then((res) => parseOrThrow(res, "Impossible de soumettre l'article."));
-}
-
 export interface SellerReview {
   rating: number;
   /** Article vendu, null quand la note a été reçue pour un achat. */
