@@ -1,5 +1,6 @@
 import { listAdminArticles, type AdminArticle } from "./api/admin";
 import { createCategory, listCategories, publishArticle, type Category } from "./api/catalog";
+import { getPreferences, listSubscriptions, savePreferences, subscribe, type NotificationPreferences, type Subscription } from "./api/notification";
 import { getPayoutStatus, savePayoutAccount, type PayoutStatus } from "./api/orders";
 import { apiConfig } from "./config";
 import { decodeJwt } from "./jwt";
@@ -44,6 +45,7 @@ export interface DemoOptions {
 /** Limite de GET /admin/articles : au-delà, on ne sait plus ce qui existe déjà. */
 const ADMIN_ARTICLES_LIMIT: number = 500;
 const RETRY_DELAY_MS: number = 20_000;
+const BUYER_INTERESTS: readonly string[] = ["Game Boy", "vinyle"];
 const MAX_RETRIES: number = 8;
 const VERIFICATION_DELAY_MS: number = 3_000;
 const VERIFICATION_ATTEMPTS: number = 10;
@@ -128,6 +130,16 @@ async function loadPhoto(name: string): Promise<string> {
   return preparePhoto(new File([await res.blob()], name, { type: "image/jpeg" }));
 }
 
+/** Donne à l'acheteur des centres d'intérêt, pour montrer la rangée « Pour vous ». Un résumé par jour : sinon il reçoit un email par article. */
+async function setUpInterests(token: string): Promise<void> {
+  const known: string[] = (await listSubscriptions(token)).map((s: Subscription) => s.keyword);
+  if (known.length === 0) {
+    const preferences: NotificationPreferences = await getPreferences(token);
+    await savePreferences(token, { ...preferences, interests: { ...preferences.interests, email: "Daily" } });
+  }
+  for (const keyword of BUYER_INTERESTS.filter((k: string) => !known.includes(k))) await subscribe(token, keyword);
+}
+
 let running: boolean = false;
 
 /**
@@ -164,7 +176,8 @@ async function fillSite(options: DemoOptions): Promise<number> {
 
   const at: number = adminEmail.lastIndexOf("@");
   const demoEmail = (alias: string): string => `${adminEmail.slice(0, at).split("+")[0]}+${alias}${adminEmail.slice(at)}`;
-  await openAccount(demoEmail("acheteur"), catalogue.buyer, options);
+  const buyer: Session = await openAccount(demoEmail("acheteur"), catalogue.buyer, options);
+  await setUpInterests(buyer.accessToken);
   onProgress(`Compte acheteur : ${demoEmail("acheteur")}`);
 
   let notReady: number = 0;

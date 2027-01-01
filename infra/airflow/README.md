@@ -30,6 +30,7 @@ Même convention qu'`omnia-airflow` et `porty-airflow` (voir leur `CLAUDE.md`) :
 | `collector_commission_report.py` | DAG `collector_commission_report` |
 | `collector_purge_confirmation_tokens.py` | DAG `collector_purge_confirmation_tokens` |
 | `collector_purge_password_reset_tokens.py` | DAG `collector_purge_password_reset_tokens` |
+| `collector_send_notification_digests.py` | DAG `collector_send_notification_digests` |
 | `collector_release.json` | Marqueur de release (SHA court) écrit par le déploiement ; repris en tag `release:<sha>` de chaque DAG |
 | `collector_environments.json` | Environnements pilotés par l'instance (copié depuis `environments/<instance>.json`) |
 
@@ -45,6 +46,7 @@ Les horaires (cron) sont en UTC, comme pour les autres DAGs.
 | `collector_commission_report` | tous les jours 01:00 UTC | Rapprochement : commissions encaissées la veille (log + XCom) |
 | `collector_purge_confirmation_tokens` | tous les jours 03:00 UTC | Supprime les jetons de confirmation d'email expirés (48 h de validité) |
 | `collector_purge_password_reset_tokens` | tous les jours 03:00 UTC | Supprime les liens « mot de passe oublié » expirés (15 min de validité) |
+| `collector_send_notification_digests` | tous les jours 06:00 UTC | Envoie le résumé quotidien des notifications aux personnes qui l'ont choisi ; ignoré (« skipped ») sur un environnement qui n'a pas encore cette version |
 
 ## CI/CD
 

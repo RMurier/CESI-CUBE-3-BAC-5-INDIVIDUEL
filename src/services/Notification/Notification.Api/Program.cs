@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Notification.Api.Domain;
+using Notification.Api.Endpoints;
 using Notification.Api.Infrastructure;
 using Notification.Api.Messaging;
 
@@ -45,6 +46,9 @@ builder.Services.AddHostedService<OrderReceivedConsumer>();
 builder.Services.AddHostedService<EmailConfirmationRequestedConsumer>();
 builder.Services.AddHostedService<PasswordResetRequestedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
+builder.Services.AddHostedService<OfferChangedConsumer>();
+builder.Services.AddScoped<Notifier>();
+builder.Services.AddScoped<DigestSender>();
 builder.Services.AddHostedService<UserDeletedConsumer>();
 if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();
 // Smtp:Host absent (local dev, tests) = stub de log, comme Stripe/Omnia (voir IEmailSender.cs).
@@ -96,7 +100,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
-    await db.Database.EnsureCreatedAsync();
+    await db.EnsureCreatedAndUpToDateAsync();
 }
 
 app.UseCorrelationId();
@@ -113,7 +117,10 @@ app.MapHealthChecks("/health/ready");
 // L'utilisateur vient toujours du jeton (revendication "sub"), jamais du corps ni de l'URL.
 app.MapPost("/subscriptions", async (CreateSubscriptionRequest request, ClaimsPrincipal principal, NotificationDbContext db) =>
 {
-    InterestSubscription subscription = new InterestSubscription { UserId = CurrentUserId(principal), Keyword = request.Keyword };
+    string keyword = request.Keyword?.Trim() ?? "";
+    // Un mot vide correspondrait à tous les articles.
+    if (keyword.Length is < 2 or > 100) return Results.BadRequest(new { message = "Choisissez un mot de 2 à 100 caractères." });
+    InterestSubscription subscription = new InterestSubscription { UserId = CurrentUserId(principal), Keyword = keyword };
     db.Subscriptions.Add(subscription);
     await db.SaveChangesAsync();
     return Results.Created($"/subscriptions/{subscription.Id}", subscription);
@@ -141,6 +148,9 @@ app.MapGet("/me/data", async (ClaimsPrincipal principal, NotificationDbContext d
         subscriptions = await db.Subscriptions.Where(s => s.UserId == userId).Select(s => s.Keyword).ToListAsync(),
         notifications = await db.Notifications.Where(n => n.UserId == userId).OrderBy(n => n.CreatedAt)
             .Select(n => new { n.Message, n.Read, n.CreatedAt }).ToListAsync(),
+        waitingForDigest = await db.PendingDigestItems.Where(i => i.UserId == userId).OrderBy(i => i.CreatedAt)
+            .Select(i => new { i.Message, i.CreatedAt }).ToListAsync(),
+        preferences = PreferencesView.From(await db.Preferences.FindAsync(userId) ?? new NotificationPreference { UserId = userId }),
     });
 }).RequireAuthorization();
 
@@ -166,6 +176,9 @@ app.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrincipal pri
     await db.SaveChangesAsync();
     return Results.NoContent();
 }).RequireAuthorization();
+
+app.MapPreferenceEndpoints();
+app.MapMaintenanceEndpoints();
 
 await app.RunAsync();
 

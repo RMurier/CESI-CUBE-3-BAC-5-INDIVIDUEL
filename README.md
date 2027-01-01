@@ -146,6 +146,7 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Modifier ou retirer un article | Le vendeur change le prix ou le colis tout de suite ; **un texte ou des photos modifiés repassent par le contrôle automatique**. Impossible une fois l'article acheté | 2027-01-01 | Demande utilisateur. Sinon, il suffirait de publier une annonce correcte puis de la changer. |
 | Recommandations | **Rangée « Pour vous »** du catalogue, d'après les centres d'intérêt (mots-clés) gardés par Notification | 2027-01-01 | Demandé par le sujet. Le site transmet les mots-clés à Catalog : aucun service ne lit la base d'un autre. |
 | Favoris | **Reportés au PMV2** | 2027-01-01 | Utiles mais pas indispensables au PMV1. |
+| Notifications | Par sujet (centres d'intérêt, offres de prix) : **sur le site ou non, et email tout de suite, un résumé par jour ou jamais**. Commandes et sécurité du compte : toujours | 2027-01-01 | Demande utilisateur et du sujet. Le résumé part d'Airflow (`collector_send_notification_digests`), pas d'un scheduler dans le service. |
 | Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
@@ -285,7 +286,8 @@ flowchart TB
    SignalR entre pods. Historique persistant, **filtrage automatique email/téléphone** dans les messages
    (anti-contournement du paiement, `PersonalDataFilter`).
 4. **Notification** (`src/services/Notification/Notification.Api`) : `POST /subscriptions` (centres
-   d'intérêt acheteur), consomme `ArticlePublishedEvent` et notifie (in-app + email stub via
+   d'intérêt acheteur), `GET` et `PUT /preferences` (choix de la personne),
+   `POST /internal/maintenance/send-digests` (résumé quotidien, appelé par Airflow), consomme `ArticlePublishedEvent` et notifie (in-app + email stub via
    `IEmailSender`, fournisseur SMTP réel à brancher plus tard) les acheteurs dont un mot-clé matche ;
    consomme aussi `OrderPaidEvent` (confirmation à l'acheteur, « article vendu » au vendeur).
 5. **Moderation/Fraud** (`src/services/Moderation/Moderation.Api`) : consomme `ArticleSubmittedEvent`
@@ -831,6 +833,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2026-12-31 | **Notes, profil, recherche** (demandes utilisateur) : notes de 1 à 5 après réception, mot de passe oublié, changement de nom et de mot de passe, recherche par mots, prix et catégorie, numéro de suivi simulé, commission sur l'article seul, mentions légales. Pas de bouton de réclamation : absent du sujet. |
 | 2027-01-01 | **Offres, page du vendeur, remise à zéro** (demandes utilisateur) : achat et offres de prix dans les messages, page publique du vendeur (`/vendeurs/[id]`) avec ses notes et ses articles, bouton « Tout effacer » du back-office en dev, photos sans cadre clair. |
 | 2027-01-01 | **Popup d'offre, recommandations, modification d'article** (demandes utilisateur) : « Faire une offre » ouvre une fenêtre, depuis l'article ou la conversation ; rangée « Pour vous » ; « Modifier » et « Retirer » dans « Mes articles » ; `load-tests/demo.sh` pour montrer la montée en charge. |
+| 2027-01-01 | **Choix des notifications** (demande utilisateur) : email immédiat, résumé quotidien ou rien, par sujet ; une offre de prix prévient l'autre personne sur le site et par email ; les notifications mènent à la page concernée. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

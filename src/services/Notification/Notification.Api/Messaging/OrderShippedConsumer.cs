@@ -23,6 +23,7 @@ public sealed class OrderShippedConsumer(
         {
             UserId = order.BuyerId,
             Message = $"Votre colis « {order.ArticleTitle} » est parti. Confirmez la réception dès que vous l'avez.",
+            Link = $"/commandes/{order.OrderId}",
         });
         await db.SaveChangesAsync(cancellationToken);
 

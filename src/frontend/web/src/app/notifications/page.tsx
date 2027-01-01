@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { NotificationPreferences } from "@/components/NotificationPreferences";
 import { useAuth } from "@/lib/auth-context";
 import {
   listNotifications,
@@ -91,8 +93,7 @@ export default function NotificationsPage() {
       <div>
         <h1 className="title">Notifications</h1>
         <p className="mt-2 text-sm text-muted">
-          Paramétrez vos centres d&apos;intérêt : vous serez averti ici (et par email) quand un article
-          publié correspond à un mot-clé.
+          Choisissez vos centres d&apos;intérêt : vous êtes prévenu quand un article correspond, et le catalogue vous en propose.
         </p>
       </div>
 
@@ -141,6 +142,8 @@ export default function NotificationsPage() {
         )}
       </section>
 
+      <NotificationPreferences key={auth.userId} />
+
       <section className="flex flex-col gap-3">
         <h2 className="subtitle">Mes notifications</h2>
         {error && <p className="alert">{error}</p>}
@@ -157,7 +160,17 @@ export default function NotificationsPage() {
                 }`}
               >
                 <div>
-                  <p className="text-sm">{notification.message}</p>
+                  {notification.link ? (
+                    <Link
+                      href={notification.link}
+                      onClick={() => !notification.read && void handleMarkRead(notification.id)}
+                      className="text-sm hover:underline"
+                    >
+                      {notification.message}
+                    </Link>
+                  ) : (
+                    <p className="text-sm">{notification.message}</p>
+                  )}
                   <p className="text-xs text-muted">{dateFormat.format(new Date(notification.createdAt))}</p>
                 </div>
                 {!notification.read && (

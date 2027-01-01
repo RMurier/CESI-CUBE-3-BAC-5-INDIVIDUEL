@@ -29,11 +29,13 @@ public sealed class OrderPaidConsumer(
         {
             UserId = order.BuyerId,
             Message = $"Paiement confirmé : {order.ArticleTitle} ({total}). Le vendeur va préparer l'envoi.",
+            Link = $"/commandes/{order.OrderId}",
         });
         db.Notifications.Add(new UserNotification
         {
             UserId = order.SellerId,
             Message = $"Votre article « {order.ArticleTitle} » est vendu. Envoyez le colis puis confirmez l'envoi : vous recevrez {sellerAmount}.",
+            Link = $"/commandes/{order.OrderId}",
         });
         await db.SaveChangesAsync(cancellationToken);
 

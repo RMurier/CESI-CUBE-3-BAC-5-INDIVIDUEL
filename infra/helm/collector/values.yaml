@@ -113,6 +113,7 @@ services:
       - Omnia__ProjectId
       - Omnia__Version
       - Omnia__Secret
+    maintenance: true   # expose /internal/* (résumé quotidien appelé par Airflow)
     ingress:
       enabled: true
       pathPrefix: /api/notifications

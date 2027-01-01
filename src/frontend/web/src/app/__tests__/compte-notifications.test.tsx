@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { expectNoSeriousViolations } from "@/test/axe";
 import AccountPage from "../compte/page";
 import NotificationsPage from "../notifications/page";
 import { useAuth } from "@/lib/auth-context";
 import { deleteMyAccount, exportMyData } from "@/lib/api/personal-data";
-import { listNotifications, listSubscriptions, markRead, subscribe, unsubscribe } from "@/lib/api/notification";
+import { getPreferences, listNotifications, listSubscriptions, markRead, savePreferences, subscribe, unsubscribe } from "@/lib/api/notification";
 
 const push = jest.fn();
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -12,12 +13,15 @@ jest.mock("@/lib/api/orders", () => ({ getMyReputation: jest.fn(async () => ({ a
 jest.mock("@/lib/api/personal-data", () => ({ deleteMyAccount: jest.fn(), exportMyData: jest.fn() }));
 jest.mock("@/lib/api/notification", () => ({
   listNotifications: jest.fn(),
+  getPreferences: jest.fn(),
+  savePreferences: jest.fn(),
   markRead: jest.fn(),
   subscribe: jest.fn(),
   listSubscriptions: jest.fn(),
   unsubscribe: jest.fn(),
 }));
 
+const preferences = { interests: { onSite: true, email: "Immediate" }, offers: { onSite: true, email: "Immediate" } };
 const buyer = { token: "t", userId: "u1", email: "a@b.c", displayName: "Alice", roles: ["Buyer"] };
 const seller = { ...buyer, roles: ["Buyer", "Seller"] };
 
@@ -26,6 +30,7 @@ beforeEach(() => {
   localStorage.clear();
   jest.clearAllMocks();
   (listSubscriptions as jest.Mock).mockResolvedValue([]);
+  (getPreferences as jest.Mock).mockResolvedValue(preferences);
 });
 
 describe("AccountPage", () => {
@@ -161,6 +166,33 @@ describe("NotificationsPage", () => {
     fireEvent.change(input, { target: { value: "k" } });
     fireEvent.click(submit);
     expect(await screen.findByText("Impossible de créer l'abonnement.")).toBeInTheDocument();
+  });
+
+  it("choisit un résumé par jour pour un seul sujet", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
+    (listNotifications as jest.Mock).mockResolvedValue([]);
+    (savePreferences as jest.Mock).mockRejectedValueOnce(new Error("Choix KO")).mockResolvedValueOnce(undefined);
+    const { container } = render(<NotificationsPage />);
+    const offers: HTMLElement = await screen.findByRole("group", { name: "Offres de prix" });
+    await expectNoSeriousViolations(container);
+    fireEvent.change(within(offers).getByLabelText(/Par email/), { target: { value: "Daily" } });
+    fireEvent.click(within(offers).getByLabelText("Sur le site"));
+    const save: HTMLElement = screen.getByRole("button", { name: "Enregistrer mes choix" });
+    fireEvent.click(save);
+    expect(await screen.findByText("Choix KO")).toBeInTheDocument();
+    fireEvent.click(save);
+    expect(await screen.findByText("Vos choix sont enregistrés.")).toBeInTheDocument();
+    expect(savePreferences).toHaveBeenLastCalledWith("t", { ...preferences, offers: { onSite: false, email: "Daily" } });
+  });
+
+  it("une notification mène à la page concernée et devient lue", async () => {
+    (useAuth as jest.Mock).mockReturnValue({ auth: buyer, loading: false, getToken: async () => "t" });
+    (listNotifications as jest.Mock).mockResolvedValue([{ ...notif("1", false), link: "/messages" }]);
+    render(<NotificationsPage />);
+    const link: HTMLElement = await screen.findByRole("link", { name: "msg-1" });
+    expect(link).toHaveAttribute("href", "/messages");
+    fireEvent.click(link);
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith("t", "1"));
   });
 
   it("retire un centre d'intérêt", async () => {

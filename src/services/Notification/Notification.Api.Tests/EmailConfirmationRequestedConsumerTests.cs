@@ -42,15 +42,4 @@ public sealed class EmailConfirmationRequestedConsumerTests(NotificationApiFacto
         Assert.Equal(expectedEmails, emails.Sent.Count);
         Assert.All(emails.Sent, e => Assert.EndsWith("/nouveau-mot-de-passe#opaque-token", e.ButtonUrl));
     }
-
-    private sealed class RecordingEmailSender : IEmailSender
-    {
-        public List<EmailContent> Sent { get; } = [];
-
-        public Task SendAsync(Guid userId, EmailContent content, CancellationToken cancellationToken = default)
-        {
-            Sent.Add(content);
-            return Task.CompletedTask;
-        }
-    }
 }

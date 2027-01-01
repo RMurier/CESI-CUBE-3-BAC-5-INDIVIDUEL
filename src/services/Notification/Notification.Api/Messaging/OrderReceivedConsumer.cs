@@ -24,6 +24,7 @@ public sealed class OrderReceivedConsumer(
         {
             UserId = order.SellerId,
             Message = $"« {order.ArticleTitle} » a été reçu : {amount} arrivent dans votre portefeuille.",
+            Link = "/portefeuille",
         });
         await db.SaveChangesAsync(cancellationToken);
 

@@ -17,6 +17,8 @@ public sealed class DataResetConsumer(
     {
         NotificationDbContext db = scopedServices.GetRequiredService<NotificationDbContext>();
         await db.Notifications.ExecuteDeleteAsync(cancellationToken);
+        await db.PendingDigestItems.ExecuteDeleteAsync(cancellationToken);
+        await db.Preferences.ExecuteDeleteAsync(cancellationToken);
         await db.Subscriptions.ExecuteDeleteAsync(cancellationToken);
     }
 }

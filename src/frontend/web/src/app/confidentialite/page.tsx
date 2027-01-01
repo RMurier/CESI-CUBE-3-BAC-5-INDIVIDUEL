@@ -57,7 +57,7 @@ const USAGES: readonly Usage[] = [
   {
     data: "Centres d'intérêt",
     why: "Vous prévenir quand un article correspond",
-    basis: "Consentement, retirable dans Notifications",
+    basis: "Consentement, retirable dans Notifications, où vous choisissez aussi la fréquence des emails",
     kept: "Jusqu'au retrait ou à la suppression du compte",
   },
   {

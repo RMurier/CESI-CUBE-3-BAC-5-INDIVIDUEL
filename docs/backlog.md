@@ -76,6 +76,7 @@ humaine **afin de** n'afficher que des articles conformes.
 | **US8.** En tant qu'admin, je veux retirer un article ou suspendre un vendeur hors charte | S | fait | `Admin_removes_a_published_article_which_disappears_from_the_catalog`, `Suspending_a_seller_removes_their_articles_on_sale_but_keeps_sold_ones`, `A_non_admin_cannot_use_the_back_office` |
 | **US9.** En tant qu'acheteur, je veux des articles recommandés selon mes centres d'intérêt | C | fait | Rangée « Pour vous » du catalogue : `Recommendations_follow_the_interests_and_skip_my_own_articles`, `montre les articles des centres d'intérêt, et les cache pendant une recherche` (Jest) |
 | **US11.** En tant que vendeur, je veux modifier ou retirer mon article | S | fait | `A_new_price_or_parcel_applies_at_once_and_is_announced`, `New_content_goes_back_through_the_control_without_announcing_the_article_twice`, `The_seller_withdraws_an_article_unless_it_is_bought` |
+| **US13.** En tant qu'utilisateur, je veux choisir comment je suis prévenu | S | fait | `Each_topic_follows_its_own_choice`, `The_daily_digest_groups_everything_in_one_email_and_is_sent_once`, `An_offer_reaches_the_other_person` |
 | **US12.** En tant qu'acheteur, je veux garder des articles en favoris | C | à faire | PMV2 : utile, mais pas indispensable au PMV1 |
 
 ## Exigences transverses

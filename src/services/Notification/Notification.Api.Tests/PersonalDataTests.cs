@@ -50,6 +50,8 @@ public sealed class PersonalDataTests(NotificationApiFactory factory) : IClassFi
         {
             db.Subscriptions.Add(new InterestSubscription { UserId = userId, Keyword = "nes" });
             db.Notifications.Add(new UserNotification { UserId = userId, Message = "Bonjour" });
+            db.Preferences.Add(new NotificationPreference { UserId = userId });
+            db.PendingDigestItems.Add(new PendingDigestItem { UserId = userId, Topic = NotificationTopic.Offers, Message = "m", Link = "/messages" });
         }
         await db.SaveChangesAsync();
         UserDeletedConsumer consumer = new(
@@ -57,6 +59,8 @@ public sealed class PersonalDataTests(NotificationApiFactory factory) : IClassFi
 
         await ConsumerTestHelper.HandleAsync(consumer, new UserDeletedEvent(deleted, DateTimeOffset.UtcNow), scope.ServiceProvider);
 
+        Assert.Equal([other], await db.Preferences.Select(p => p.UserId).Where(id => id == deleted || id == other).ToListAsync());
+        Assert.Equal([other], await db.PendingDigestItems.Select(i => i.UserId).Where(id => id == deleted || id == other).ToListAsync());
         Assert.False(await db.Subscriptions.AnyAsync(s => s.UserId == deleted) || await db.Notifications.AnyAsync(n => n.UserId == deleted));
         Assert.True(await db.Subscriptions.AnyAsync(s => s.UserId == other) && await db.Notifications.AnyAsync(n => n.UserId == other));
     }
@@ -73,12 +77,15 @@ public sealed class DataResetTests(NotificationApiFactory factory) : IClassFixtu
         NotificationDbContext db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
         db.Subscriptions.Add(new InterestSubscription { UserId = Guid.NewGuid(), Keyword = "vinyle" });
         db.Notifications.Add(new UserNotification { UserId = Guid.NewGuid(), Message = "Bonjour" });
+        db.Preferences.Add(new NotificationPreference { UserId = Guid.NewGuid() });
+        db.PendingDigestItems.Add(new PendingDigestItem { UserId = Guid.NewGuid(), Topic = NotificationTopic.Offers, Message = "m", Link = "/messages" });
         await db.SaveChangesAsync();
         DataResetConsumer consumer = new(
             Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DataResetConsumer>.Instance);
 
         await ConsumerTestHelper.HandleAsync(consumer, new DataResetRequestedEvent(Guid.NewGuid(), DateTimeOffset.UtcNow), scope.ServiceProvider);
 
-        Assert.Equal(0, await db.Subscriptions.CountAsync() + await db.Notifications.CountAsync());
+        Assert.Equal(0, await db.Subscriptions.CountAsync() + await db.Notifications.CountAsync()
+            + await db.Preferences.CountAsync() + await db.PendingDigestItems.CountAsync());
     }
 }

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { listAdminArticles, type AdminArticle } from "../api/admin";
 import { createCategory, listCategories, publishArticle } from "../api/catalog";
+import { getPreferences, listSubscriptions, savePreferences, subscribe } from "../api/notification";
 import { getPayoutStatus, savePayoutAccount } from "../api/orders";
 import { createDemoData, type DemoArticle, type DemoCatalogue, type DemoSeller } from "../demo-data";
 import { createBankAccountToken, createIdentityToken } from "../stripe";
@@ -9,6 +10,12 @@ import { createBankAccountToken, createIdentityToken } from "../stripe";
 jest.mock("../api/admin", () => ({ listAdminArticles: jest.fn() }));
 jest.mock("../api/catalog", () => ({ listCategories: jest.fn(), createCategory: jest.fn(), publishArticle: jest.fn() }));
 jest.mock("../api/orders", () => ({ getPayoutStatus: jest.fn(), savePayoutAccount: jest.fn() }));
+jest.mock("../api/notification", () => ({
+  listSubscriptions: jest.fn(),
+  getPreferences: jest.fn(),
+  savePreferences: jest.fn(),
+  subscribe: jest.fn(),
+}));
 jest.mock("../stripe", () => ({ createIdentityToken: jest.fn(), createBankAccountToken: jest.fn() }));
 jest.mock("../photo", () => ({ preparePhoto: async (): Promise<string> => "cGhvdG8=" }));
 jest.mock("../jwt", () => ({ decodeJwt: (token: string): { sub: string } => ({ sub: token }) }));
@@ -44,6 +51,8 @@ describe("createDemoData", () => {
       return reply(200);
     });
     (listAdminArticles as jest.Mock).mockResolvedValue([]);
+    (listSubscriptions as jest.Mock).mockResolvedValue([]);
+    (getPreferences as jest.Mock).mockResolvedValue({ interests: { onSite: true, email: "Immediate" }, offers: { onSite: true, email: "Immediate" } });
     (listCategories as jest.Mock)
       .mockReset()
       .mockResolvedValueOnce([])
@@ -62,6 +71,9 @@ describe("createDemoData", () => {
     expect(await run()).toBe(0);
     expect(createCategory).toHaveBeenCalledTimes(catalogue.categories.length);
     expect(registered).toEqual(["moi+acheteur@exemple.fr", "moi+vendeur1@exemple.fr", "moi+vendeur2@exemple.fr", "moi+vendeur3@exemple.fr"]);
+    // Un email par article serait pénible : résumé quotidien avant de s'abonner.
+    expect(savePreferences).toHaveBeenCalledWith("buyer", { interests: { onSite: true, email: "Daily" }, offers: { onSite: true, email: "Immediate" } });
+    expect(subscribe).toHaveBeenCalledTimes(2);
     expect(publishArticle).toHaveBeenCalledTimes(articles.length);
     expect(publishArticle).toHaveBeenCalledWith(
       "moi+vendeur1@exemple.fr",
@@ -78,9 +90,12 @@ describe("createDemoData", () => {
       })),
     );
     existing[0].status = "Removed";
+    (listSubscriptions as jest.Mock).mockResolvedValue([{ id: "s", keyword: "vinyle" }]);
     (listAdminArticles as jest.Mock).mockResolvedValue(existing);
     await run();
 
+    expect(savePreferences).not.toHaveBeenCalled();
+    expect((subscribe as jest.Mock).mock.calls).toEqual([["buyer", "Game Boy"]]);
     expect(publishArticle).toHaveBeenCalledTimes(1);
     expect((publishArticle as jest.Mock).mock.calls[0][1].title).toBe(existing[0].title);
   });
