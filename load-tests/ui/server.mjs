@@ -16,6 +16,9 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+const execFileAsync = promisify(execFile);
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LOAD_TESTS_DIR = join(HERE, "..");
@@ -232,48 +235,48 @@ async function startRun(params) {
   return run;
 }
 
+function toPod({ metadata, spec, status }) {
+  const statuses = status.containerStatuses ?? [];
+  const waiting = statuses.map((c) => c.state?.waiting?.reason).find(Boolean);
+  return {
+    name: metadata.name,
+    service: metadata.labels?.["app.kubernetes.io/name"] ?? "?",
+    phase: metadata.deletionTimestamp ? "Terminating" : (waiting ?? status.phase),
+    ready: `${statuses.filter((c) => c.ready).length}/${spec.containers.length}`,
+    restarts: statuses.reduce((n, c) => n + c.restartCount, 0),
+    ageSeconds: Math.max(0, Math.round((Date.now() - new Date(metadata.creationTimestamp).getTime()) / 1000)),
+  };
+}
+
+function toHpa({ metadata, spec, status }) {
+  return {
+    name: metadata.name,
+    current: status.currentReplicas ?? 0,
+    desired: status.desiredReplicas ?? 0,
+    min: spec.minReplicas ?? 1,
+    max: spec.maxReplicas,
+    cpuPercent: status.currentMetrics?.find((m) => m.resource?.name === "cpu")?.resource.current.averageUtilization ?? null,
+  };
+}
+
+function kubectlError(err) {
+  return err.code === "ENOENT" ? "kubectl introuvable sur cette machine." : (err.stderr || err.message).toString().trim().slice(0, 300);
+}
+
 /** Pods + HPA d'un namespace, simplifiés pour l'affichage. */
-function kubectlSnapshot(namespace) {
-  return new Promise((resolve) => {
-    execFile(
-      KUBECTL_BIN,
-      ["get", "pods,hpa", "-n", namespace, "-o", "json"],
-      { timeout: 8000, maxBuffer: 5_000_000 },
-      (err, stdout) => {
-        if (err) {
-          const message = err.code === "ENOENT" ? "kubectl introuvable sur cette machine." : (err.stderr || err.message).toString().trim().slice(0, 300);
-          return resolve({ available: false, message });
-        }
-        const items = JSON.parse(stdout).items;
-        const now = Date.now();
-        const pods = items
-          .filter((i) => i.kind === "Pod")
-          .map((p) => {
-            const statuses = p.status.containerStatuses ?? [];
-            const waiting = statuses.map((c) => c.state?.waiting?.reason).find(Boolean);
-            return {
-              name: p.metadata.name,
-              service: p.metadata.labels?.["app.kubernetes.io/name"] ?? "?",
-              phase: p.metadata.deletionTimestamp ? "Terminating" : (waiting ?? p.status.phase),
-              ready: `${statuses.filter((c) => c.ready).length}/${p.spec.containers.length}`,
-              restarts: statuses.reduce((n, c) => n + c.restartCount, 0),
-              ageSeconds: Math.max(0, Math.round((now - new Date(p.metadata.creationTimestamp).getTime()) / 1000)),
-            };
-          });
-        const hpa = items
-          .filter((i) => i.kind === "HorizontalPodAutoscaler")
-          .map((h) => ({
-            name: h.metadata.name,
-            current: h.status.currentReplicas ?? 0,
-            desired: h.status.desiredReplicas ?? 0,
-            min: h.spec.minReplicas ?? 1,
-            max: h.spec.maxReplicas,
-            cpuPercent: h.status.currentMetrics?.find((m) => m.resource?.name === "cpu")?.resource.current.averageUtilization ?? null,
-          }));
-        resolve({ available: true, pods, hpa });
-      },
-    );
-  });
+async function kubectlSnapshot(namespace) {
+  let stdout;
+  try {
+    ({ stdout } = await execFileAsync(KUBECTL_BIN, ["get", "pods,hpa", "-n", namespace, "-o", "json"], { timeout: 8000, maxBuffer: 5_000_000 }));
+  } catch (err) {
+    return { available: false, message: kubectlError(err) };
+  }
+  const { items } = JSON.parse(stdout);
+  return {
+    available: true,
+    pods: items.filter((i) => i.kind === "Pod").map(toPod),
+    hpa: items.filter((i) => i.kind === "HorizontalPodAutoscaler").map(toHpa),
+  };
 }
 
 async function sendPage({ res }) {
