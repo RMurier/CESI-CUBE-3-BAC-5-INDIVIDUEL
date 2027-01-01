@@ -24,7 +24,7 @@ parcours d'inscription Stripe Connect Express. Révision du 2026-12-31, à la de
   demandées, y compris une pièce d'identité ou un justificatif de domicile si besoin.
 - **Circuit de l'argent** : Collector encaisse tout et garde l'argent. Le vendeur confirme l'envoi, l'acheteur
   confirme la réception, et c'est seulement là que Collector verse au vendeur le **prix de l'article moins la
-  commission** (*separate charges and transfers*). La commission reste de 5 % sur article et port
+  commission** (*separate charges and transfers*). La commission est de 5 % du prix de l'article, sans le port depuis le 2026-12-31
   (`Order.CommissionAmount`, figée sur la commande). Les **frais de port restent à Collector**, qui paie le
   transport. Une clé d'idempotence et une recherche préalable empêchent de payer deux fois ; un versement
   raté est réessayé à l'ouverture du portefeuille.

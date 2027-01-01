@@ -78,6 +78,7 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__Default: "Server=sql,1433;Database=identity;User Id=collector_identity;Password=${ACCEPTANCE_SQL_PASSWORD}_identity;TrustServerCertificate=True"
+      Catalog__InternalBaseUrl: "http://catalog:8080"
       # Compte admin de test : le test l'inscrit, confirme son email puis crée la catégorie.
       Admin__Emails: "admin.acceptance@collector.test"
       # Défaut 10/min par IP : tous les appels du test arrivent de la même IP.

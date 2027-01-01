@@ -24,33 +24,29 @@ public sealed class PriceChangedConsumer(
         CancellationToken cancellationToken)
     {
         NotificationDbContext db = scopedServices.GetRequiredService<NotificationDbContext>();
-        IEmailSender emailSender = scopedServices.GetRequiredService<IEmailSender>();
         IConfiguration configuration = scopedServices.GetRequiredService<IConfiguration>();
         string previousPrice = EmailContent.Euros(priceChange.PreviousPrice);
         string newPrice = EmailContent.Euros(priceChange.NewPrice);
+        string direction = priceChange.NewPrice < priceChange.PreviousPrice ? "baissé" : "augmenté";
+        string link = $"/articles/{priceChange.ArticleId}";
 
-        List<InterestSubscription> matchingSubscriptions = await db.Subscriptions
-            .Where(s => priceChange.Title.Contains(s.Keyword))
+        List<InterestSubscription> matching = await db.Subscriptions.AsNoTracking()
+            .Where(s => priceChange.Title.Contains(s.Keyword)).OrderBy(s => s.Keyword)
             .ToListAsync(cancellationToken);
 
-        foreach (InterestSubscription subscription in matchingSubscriptions)
-        {
-            string direction = priceChange.NewPrice < priceChange.PreviousPrice ? "baissé" : "augmenté";
-            string message = $"Le prix de « {priceChange.Title} » a {direction} : {previousPrice} → {newPrice}";
-
-            db.Notifications.Add(new UserNotification { UserId = subscription.UserId, Message = message });
-            EmailContent email = new(
+        List<Notice> notices = matching.DistinctBy(s => s.UserId).Select(subscription => new Notice(
+            subscription.UserId,
+            $"Le prix de « {priceChange.Title} » a {direction} : {previousPrice} → {newPrice}",
+            link,
+            new EmailContent(
                 $"Le prix de « {priceChange.Title} » a {direction}",
                 $"Le prix a {direction}",
                 $"Le prix de « {priceChange.Title} », qui correspond à votre centre d'intérêt « {subscription.Keyword} », a changé.",
                 "Voir l'article",
-                configuration.SiteUrl($"/articles/{priceChange.ArticleId}"))
+                configuration.SiteUrl(link))
             {
                 Summary = [("Ancien prix", previousPrice), ("Nouveau prix", newPrice)],
-            };
-            await emailSender.SendAsync(subscription.UserId, email, cancellationToken);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
+            })).ToList();
+        await scopedServices.GetRequiredService<Notifier>().NotifyAsync(NotificationTopic.Interests, notices, cancellationToken);
     }
 }

@@ -8,10 +8,10 @@ export function OrderProgress({ status }: Readonly<{ status: OrderStatus }>) {
   if (status === "Cancelled") return null;
   const reached: number = REACHED[status];
   return (
-    <div aria-hidden="true" className="grid grid-cols-3 gap-2 text-sm font-semibold">
+    <div aria-hidden="true" className="grid grid-cols-3 gap-2 text-sm font-medium">
       {STEPS.map((step: string, index: number) => (
         <div key={step} className={index < reached ? "text-foreground" : "text-muted"}>
-          <div className={`mb-2 h-3 rounded-full ${index < reached ? "bg-sun" : "bg-line"}`} />
+          <div className={`mb-2 h-1.5 rounded-full ${index < reached ? "bg-brand" : "bg-line"}`} />
           {step}
         </div>
       ))}

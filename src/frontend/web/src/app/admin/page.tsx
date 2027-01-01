@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { DataResetPanel } from "@/components/DataResetPanel";
 import { DemoDataPanel } from "@/components/DemoDataPanel";
 import { useAuth } from "@/lib/auth-context";
 import { isDemoDataEnabled } from "@/lib/demo-data";
@@ -132,8 +133,9 @@ export default function AdminPage() {
         {tab === "chat" && <ChatPanel run={run} />}
         {/* Gardé monté : changer d'onglet ne doit pas faire perdre l'avancement. */}
         {demoEnabled && (
-          <div hidden={tab !== "demo"}>
+          <div hidden={tab !== "demo"} className="space-y-6">
             <DemoDataPanel />
+            <DataResetPanel />
           </div>
         )}
       </div>
@@ -263,7 +265,7 @@ function ArticlesPanel({ run }: { run: Run }) {
         <thead>
           <tr className="text-muted">
             <th scope="col" className="py-2">Article</th>
-            <th scope="col">Boutique</th>
+            <th scope="col">Vendeur</th>
             <th scope="col">Prix</th>
             <th scope="col">Statut</th>
             <th scope="col"><span className="sr-only">Actions</span></th>

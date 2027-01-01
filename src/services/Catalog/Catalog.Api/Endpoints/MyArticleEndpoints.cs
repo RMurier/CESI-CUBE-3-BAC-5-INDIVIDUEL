@@ -1,0 +1,162 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Catalog.Api.Domain;
+using Catalog.Api.Infrastructure;
+using Catalog.Api.Payments;
+using Collector.Contracts.Events;
+using Collector.Messaging;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+
+namespace Catalog.Api.Endpoints;
+
+/// <summary>Le vendeur modifie ou retire son article.</summary>
+public static class MyArticleEndpoints
+{
+    public const decimal MaxPrice = 50_000m;
+    private const int MaxTitleLength = 200;
+    private const int MinDescriptionLength = 10;
+    private const int MaxDescriptionLength = 4000;
+    private const string BeingBought = "Un acheteur est en train de payer cet article, ou vient de l'acheter.";
+
+    public static void MapMyArticleEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapPut("/articles/{id:guid}", Update).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
+        app.MapDelete("/articles/{id:guid}", Withdraw).RequireAuthorization();
+    }
+
+    public static bool IsValidPrice(decimal price) => price is > 0m and <= MaxPrice && decimal.Round(price, 2) == price;
+
+    /// <summary>
+    /// Un texte, une catégorie ou des photos modifiés repassent par le contrôle automatique : sinon il suffirait de
+    /// publier une annonce correcte puis de la changer. Un nouveau prix ou un nouveau colis s'applique tout de suite.
+    /// </summary>
+    private static async Task<IResult> Update(
+        Guid id,
+        UpdateArticleRequest request,
+        ClaimsPrincipal principal,
+        CatalogDbContext db,
+        IEventBus eventBus,
+        PendingOrderCanceller orders,
+        ILogger<Article> logger,
+        CancellationToken cancellationToken)
+    {
+        Article? article = await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id, cancellationToken);
+        if (article is null or { Status: ArticleStatus.Removed }) return Results.NotFound();
+        Guid sellerId = UserId(principal);
+        if (!await db.Shops.AnyAsync(s => s.Id == article.ShopId && s.SellerId == sellerId, cancellationToken)) return Results.Forbid();
+        if (article.Status == ArticleStatus.Sold) return Results.Conflict(new { message = "Cet article est vendu." });
+        // Le verdict en route porte sur l'ancien contenu : il ne doit pas mettre en ligne le nouveau.
+        if (article.Status == ArticleStatus.PendingReview) return Results.Conflict(new { message = "Article en cours de contrôle. Réessayez dans un instant." });
+
+        string title = request.Title?.Trim() ?? "";
+        string description = request.Description?.Trim() ?? "";
+        ParcelSize? parcelSize = ParcelSize.Find(request.ParcelSize);
+        if (await FindErrorAsync(request, title, description, parcelSize, db, cancellationToken) is { } error)
+        {
+            return Results.BadRequest(new { message = error });
+        }
+
+        bool review = article.Status == ArticleStatus.Rejected || title != article.Title || description != article.Description
+            || request.CategoryId != article.CategoryId || request.Photos is not null;
+        if (review)
+        {
+            try
+            {
+                if (!await orders.TryReleaseArticleAsync(id, cancellationToken)) return Results.Conflict(new { message = BeingBought });
+            }
+            catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
+            {
+                return PayoutEndpoints.PaymentFailure(ex, logger);
+            }
+        }
+
+        await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        if (review)
+        {
+            // Conditionnel : ni achat commencé entre-temps, ni article retiré au même instant par un admin.
+            ArticleStatus seen = article.Status;
+            int claimed = await db.Articles
+                .Where(a => a.Id == id && a.Status == seen && !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
+                .ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, ArticleStatus.PendingReview), cancellationToken);
+            if (claimed == 0) return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
+        }
+
+        // Ancien titre : le nouveau n'a pas encore été contrôlé et part dans des emails.
+        PriceChangedEvent? priceChange = article.Status == ArticleStatus.Published && article.Price != request.Price
+            ? new(id, article.Title, article.Price, request.Price, DateTimeOffset.UtcNow)
+            : null;
+        article.Title = title;
+        article.Description = description;
+        article.Price = request.Price;
+        article.ShippingCost = parcelSize!.ShippingCost;
+        article.CategoryId = request.CategoryId;
+        if (request.Photos is not null)
+        {
+            db.RemoveRange(article.Photos);
+            article.Photos.Clear();
+            db.AddPhotos(article, request.Photos);
+        }
+        if (review)
+        {
+            article.Status = ArticleStatus.PendingReview;
+            article.RejectionReason = null;
+        }
+        await db.SaveChangesAsync(cancellationToken);
+
+        // Avant la validation : sans cette annonce, l'article resterait en contrôle pour toujours.
+        if (review)
+        {
+            await eventBus.PublishAsync(
+                new ArticleSubmittedEvent(id, article.ShopId, sellerId, title, description, article.Price, article.ShippingCost, DateTimeOffset.UtcNow),
+                CancellationToken.None);
+        }
+        if (priceChange is not null) await eventBus.PublishAsync(priceChange, CancellationToken.None);
+        await transaction.CommitAsync(CancellationToken.None);
+        return Results.Ok(article);
+    }
+
+    private static async Task<string?> FindErrorAsync(
+        UpdateArticleRequest request, string title, string description, ParcelSize? parcelSize, CatalogDbContext db, CancellationToken cancellationToken)
+    {
+        if (title.Length is 0 or > MaxTitleLength) return $"Donnez un titre de {MaxTitleLength} caractères au maximum.";
+        if (description.Length is < MinDescriptionLength or > MaxDescriptionLength)
+        {
+            return $"Écrivez une description de {MinDescriptionLength} à {MaxDescriptionLength} caractères.";
+        }
+        if (!IsValidPrice(request.Price)) return "Indiquez un prix entre 0,01 € et 50 000 €.";
+        if (parcelSize is null) return "Choisissez une taille de colis.";
+        if (request.Photos is not null && ArticlePhotoValidator.Validate(request.Photos) is { } photoError) return photoError;
+        return await db.Categories.AnyAsync(c => c.Id == request.CategoryId, cancellationToken) ? null : "Catégorie introuvable.";
+    }
+
+    private static async Task<IResult> Withdraw(
+        Guid id, ClaimsPrincipal principal, CatalogDbContext db, PendingOrderCanceller orders, ILogger<Article> logger, CancellationToken cancellationToken)
+    {
+        Guid sellerId = UserId(principal);
+        bool mine = await db.Articles.AnyAsync(
+            a => a.Id == id && a.Status != ArticleStatus.Removed && db.Shops.Any(s => s.Id == a.ShopId && s.SellerId == sellerId), cancellationToken);
+        if (!mine) return Results.NotFound();
+        try
+        {
+            if (!await orders.TryReleaseArticleAsync(id, cancellationToken)) return Results.Conflict(new { message = BeingBought });
+        }
+        catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
+        {
+            return PayoutEndpoints.PaymentFailure(ex, logger);
+        }
+
+        // Conditionnel : un achat lancé au même instant garde l'article.
+        int removed = await db.Articles
+            .Where(a => a.Id == id && a.Status != ArticleStatus.Sold && !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
+            .ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, ArticleStatus.Removed), cancellationToken);
+        return removed == 1 ? Results.NoContent() : Results.Conflict(new { message = BeingBought });
+    }
+
+    private static Guid UserId(ClaimsPrincipal principal) =>
+        Guid.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub)!);
+}
+
+/// <param name="Photos">Absent : les photos actuelles sont gardées. Sinon elles les remplacent toutes.</param>
+public sealed record UpdateArticleRequest(
+    string? Title, string? Description, decimal Price, string? ParcelSize, Guid CategoryId, IReadOnlyList<byte[]>? Photos = null);

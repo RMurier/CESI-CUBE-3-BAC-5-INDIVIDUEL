@@ -28,6 +28,10 @@ d'objets posées sur un fond clair uni. Toutes les pages et les emails suivent l
 
 ## Implementation Notes
 
+- Version sobre demandée après essai sur dev : ni photo sur la connexion et l'accueil, ni aplat jaune, titres normaux, un seul bleu d'accent.
+  L'approche ci-dessus (jaune, titres larges) est abandonnée ; les règles communes et la mise en page restent.
+- Demande du même jour : dev seulement, uat et prod restent en l'état.
+
 - Couleurs et styles communs (`btn`, `field`, `panel`, `row`, `chip`, `stage`) dans `app/globals.css` ; plus de couleur écrite en dur dans les pages.
 - Aucun changement de comportement, sauf : plus de bouton « Acheter » ni « Envoyer un message » sur son propre article.
 - Photos de l'accueil : `public/demo/photos`, domaine public ou CC0 (voir `CREDITS.md`).

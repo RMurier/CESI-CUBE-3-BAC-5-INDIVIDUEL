@@ -21,7 +21,16 @@ public sealed class PendingOrderCanceller(CatalogDbContext db, IPaymentGateway p
         List<Order> pending = await db.Orders
             .Where(o => articleIds.Contains(o.ArticleId) && o.Status == OrderStatus.Pending)
             .ToListAsync(cancellationToken);
+        await CancelAllAsync(pending, cancellationToken);
+    }
 
+    /// <summary>Même règle pour les achats en attente d'un compte supprimé.</summary>
+    public async Task CancelForBuyerAsync(Guid buyerId, CancellationToken cancellationToken) =>
+        await CancelAllAsync(
+            await db.Orders.Where(o => o.BuyerId == buyerId && o.Status == OrderStatus.Pending).ToListAsync(cancellationToken), cancellationToken);
+
+    private async Task CancelAllAsync(List<Order> pending, CancellationToken cancellationToken)
+    {
         foreach (Order order in pending)
         {
             try
@@ -34,6 +43,22 @@ public sealed class PendingOrderCanceller(CatalogDbContext db, IPaymentGateway p
                 order.Status = OrderStatus.Cancelled;
             }
         }
+    }
+
+    /// <summary>
+    /// Libère un article que son vendeur modifie ou retire. Faux s'il est payé, ou si un paiement est en train de s'ouvrir.
+    /// Enregistre l'annulation.
+    /// </summary>
+    public async Task<bool> TryReleaseArticleAsync(Guid articleId, CancellationToken cancellationToken)
+    {
+        List<Order> active = await db.Orders
+            .Where(o => o.ArticleId == articleId && o.Status != OrderStatus.Cancelled).ToListAsync(cancellationToken);
+        foreach (Order order in active)
+        {
+            if (order.Status == OrderStatus.Paid || order.CheckoutSessionId is null || !await TryCancelAsync(order, cancellationToken)) return false;
+        }
+        await db.SaveChangesAsync(CancellationToken.None);
+        return true;
     }
 
     /// <summary>Annule la commande, sauf si elle vient d'être réglée (renvoie alors false). N'appelle pas SaveChanges.</summary>

@@ -15,3 +15,11 @@
 - source_plan: `_bmad-output/initiative-soutenance-janvier/plan-envoi-reception-versement.md`
   summary: Réessayer par Airflow les versements au vendeur qui ont échoué.
   evidence: SellerPaymentReleaser n'est rappelé qu'à l'ouverture du portefeuille ; un vendeur qui ne se connecte pas attend.
+
+- source_plan: `_bmad-output/initiative-soutenance-janvier/plan-articles-rgpd-messages.md`
+  summary: Garantir la publication des événements (table outbox ou confirmations RabbitMQ), surtout UserDeletedEvent.
+  evidence: RabbitMqEventBus publie sans confirmation ; un message perdu laisse les données d'un compte supprimé dans Catalog, Chat et Notification.
+
+- source_plan: `_bmad-output/initiative-soutenance-janvier/plan-articles-rgpd-messages.md`
+  summary: Purger par Airflow les commandes de plus de 10 ans et réessayer la fermeture des comptes Stripe restants.
+  evidence: ADR 0034 ; aucune tâche planifiée ne le fait.

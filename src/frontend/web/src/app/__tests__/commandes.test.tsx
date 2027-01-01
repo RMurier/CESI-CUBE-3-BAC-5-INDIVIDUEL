@@ -35,7 +35,7 @@ const order: Order = {
   sellerId: "u2",
   sellerAmount: 94.5,
   shippedAt: null,
-  receivedAt: null,
+  receivedAt: null, trackingNumber: null,
 };
 const signedIn = { auth: { token: "t", userId: "u1" }, loading: false, getToken: async () => "t" };
 

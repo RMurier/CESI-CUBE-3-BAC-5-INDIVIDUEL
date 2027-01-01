@@ -71,6 +71,14 @@ export default function RegisterPage() {
 
         {error && <p className="alert">{error}</p>}
 
+        <p className="text-sm text-muted">
+          Votre email sert à votre compte et au suivi de vos commandes. Détails dans la{" "}
+          <Link href="/confidentialite" className="link">
+            politique de confidentialité
+          </Link>
+          .
+        </p>
+
         <button
           type="submit"
           disabled={submitting}

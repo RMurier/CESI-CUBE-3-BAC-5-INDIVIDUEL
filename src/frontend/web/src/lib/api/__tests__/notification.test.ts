@@ -1,4 +1,4 @@
-import { listNotifications, markRead, subscribe } from "../notification";
+import { getPreferences, savePreferences, listNotifications, markRead, subscribe } from "../notification";
 
 type FetchCall = [string, RequestInit & { headers: Record<string, string>; body?: string }];
 
@@ -19,7 +19,7 @@ describe("notification api", () => {
   });
 
   it("subscribe échoue si la réponse n'est pas ok", async () => {
-    fetchMock.mockResolvedValue({ ok: false });
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({}) });
     await expect(subscribe("tok", "x")).rejects.toThrow("abonnement");
   });
 
@@ -48,5 +48,17 @@ describe("notification api", () => {
   it("markRead échoue si la réponse n'est pas ok", async () => {
     fetchMock.mockResolvedValue({ ok: false });
     await expect(markRead("tok", "n1")).rejects.toThrow("lue");
+  });
+
+  it("lit et enregistre les choix de notification", async () => {
+    const choices = { interests: { onSite: true, email: "Daily" as const }, offers: { onSite: false, email: "Never" as const } };
+    const mock: jest.Mock = jest.fn().mockResolvedValue({ ok: true, json: async () => choices });
+    global.fetch = mock as unknown as typeof fetch;
+    await expect(getPreferences("t")).resolves.toEqual(choices);
+    await savePreferences("t", choices);
+    expect(mock.mock.calls[1][1]).toMatchObject({ method: "PUT", body: JSON.stringify(choices) });
+    mock.mockResolvedValue({ ok: false });
+    await expect(getPreferences("t")).rejects.toThrow("Impossible de charger");
+    await expect(savePreferences("t", choices)).rejects.toThrow("pas été enregistrés");
   });
 });

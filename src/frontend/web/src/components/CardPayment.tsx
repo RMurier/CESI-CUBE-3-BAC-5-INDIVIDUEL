@@ -109,7 +109,7 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
     >
       <h2 className="subtitle">Payer par carte</h2>
       {testMode && (
-        <p className="rounded-lg bg-sun px-4 py-3 text-sm font-medium text-ink">
+        <p className="rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
           Paiement de test, aucun argent réel. Carte 4000 0000 0000 0077 : le vendeur reçoit son argent dès la réception. Date
           future et code au choix.
         </p>

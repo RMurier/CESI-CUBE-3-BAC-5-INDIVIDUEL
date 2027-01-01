@@ -46,6 +46,12 @@ public static class ChatSchemaUpgrades
             END
             """);
 
+        await db.Database.ExecuteSqlRawAsync("""
+            IF COL_LENGTH(N'Messages', N'OrderStep') IS NULL ALTER TABLE [Messages] ADD [OrderStep] nvarchar(16) NULL;
+            IF COL_LENGTH(N'Conversations', N'OrderId') IS NULL ALTER TABLE [Conversations] ADD [OrderId] uniqueidentifier NULL;
+            IF COL_LENGTH(N'Conversations', N'OrderStep') IS NULL ALTER TABLE [Conversations] ADD [OrderStep] nvarchar(16) NULL;
+            """);
+
         // Le masquage peut allonger un message : 1000 caractères saisis en donnent jusqu'à environ 2300.
         // COL_LENGTH compte en octets, deux par caractère.
         await db.Database.ExecuteSqlRawAsync("""

@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArticleStatus, getArticle, type Article } from "@/lib/api/catalog";
+import { ArticleStatus, getArticle, getSeller, type Article, type Seller } from "@/lib/api/catalog";
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticlePhotoImage } from "@/components/ArticlePhotoImage";
 import { BuyButton } from "@/components/BuyButton";
 import { ContactSellerButton } from "@/components/ContactSellerButton";
+import { MakeOfferButton } from "@/components/MakeOfferButton";
+import { Rating } from "@/components/Rating";
 import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
 
@@ -15,6 +18,7 @@ const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeS
 export function ArticleDetailClient({ id }: { id: string }) {
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [seller, setSeller] = useState<Seller | null>(null);
   const commissionRate: number | null = useCommissionRate();
   const myShopIds: ReadonlySet<string> = useMyShopIds();
 
@@ -22,6 +26,13 @@ export function ArticleDetailClient({ id }: { id: string }) {
     getArticle(id)
       .then(setArticle)
       .catch((err: Error) => setError(err.message));
+  }, [id]);
+
+  // Le nom du vendeur est un complément : la page reste utilisable sans lui.
+  useEffect(() => {
+    getSeller(id)
+      .then(setSeller)
+      .catch(() => setSeller(null));
   }, [id]);
 
   if (error) return <p className="alert">{error}</p>;
@@ -36,12 +47,12 @@ export function ArticleDetailClient({ id }: { id: string }) {
       {showPhotos && article.photos.length > 0 ? (
         <ul className="grid grid-cols-3 gap-3 sm:gap-4">
           {article.photos.map((photo, index) => (
-            <li key={photo.id} className={`stage ${index === 0 ? "col-span-3 aspect-[4/3]" : "aspect-square"}`}>
+            <li key={photo.id} className={`stage ${index === 0 ? "col-span-3 mx-auto w-fit" : "aspect-square"}`}>
               <ArticlePhotoImage
                 article={article}
                 photo={photo}
                 alt={`${article.title}, photo ${index + 1} sur ${article.photos.length}`}
-                className={`h-full w-full object-contain ${index === 0 ? "p-4 sm:p-6" : "p-2"}`}
+                className={index === 0 ? "h-auto max-h-[70vh] w-auto max-w-full" : "h-full w-full object-cover"}
               />
             </li>
           ))}
@@ -56,15 +67,26 @@ export function ArticleDetailClient({ id }: { id: string }) {
         <div className="flex flex-col items-start gap-3">
           <StatusBadge status={article.status} />
           <h1 className="title">{article.title}</h1>
+          {seller && (
+            <p className="text-sm text-muted">
+              Vendu par <Link href={`/vendeurs/${seller.sellerId}`} className="link font-semibold">
+                {seller.shopName}
+              </Link>
+              , vendeur particulier{" "}
+              <span className="block">
+                <Rating reputation={seller.reputation} />
+              </span>
+            </p>
+          )}
         </div>
 
-        <p className="text-4xl font-extrabold">
+        <p className="text-3xl font-bold">
           {currency.format(article.price)}{" "}
           <span className="block text-base font-medium text-muted">+ {currency.format(article.shippingCost)} de frais de port</span>
         </p>
 
         {commissionRate !== null && article.status !== ArticleStatus.Rejected && isMine && (
-          <SellerGain price={article.price} shippingCost={article.shippingCost} rate={commissionRate} />
+          <SellerGain price={article.price} rate={commissionRate} />
         )}
 
         {article.rejectionReason && <p className="alert">Motif du rejet : {article.rejectionReason}</p>}
@@ -72,13 +94,14 @@ export function ArticleDetailClient({ id }: { id: string }) {
         {showPhotos && !isMine && (
           <div className="flex flex-wrap items-start gap-3">
             {article.status === ArticleStatus.Published && <BuyButton articleId={article.id} />}
+            {article.status === ArticleStatus.Published && <MakeOfferButton article={article} />}
             <ContactSellerButton articleId={article.id} />
           </div>
         )}
 
         <p className="max-w-prose whitespace-pre-line">{article.description}</p>
 
-        <dl className="grid grid-cols-2 gap-4 border-t-2 border-line pt-4 text-sm">
+        <dl className="grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm">
           <div>
             <dt className="text-muted">Soumis le</dt>
             <dd className="font-semibold">{dateFormat.format(new Date(article.submittedAt))}</dd>

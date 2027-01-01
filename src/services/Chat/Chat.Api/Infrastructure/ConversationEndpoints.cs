@@ -26,6 +26,21 @@ public static class ConversationEndpoints
         group.MapGet("/{id:guid}", Get);
         group.MapPost("/{id:guid}/messages", Send);
         group.MapPost("/{id:guid}/read", MarkRead);
+
+        // RGPD : copie des messages écrits par la personne connectée.
+        app.MapGet("/me/data", async (ClaimsPrincipal principal, ChatDbContext db, CancellationToken cancellationToken) =>
+        {
+            Guid userId = UserId(principal);
+            return Results.Ok(new
+            {
+                messages = await db.Conversations.Where(c => c.BuyerId == userId || c.SellerId == userId)
+                    .SelectMany(
+                        c => db.Messages.Where(m => m.ConversationId == c.Id.ToString() && m.SenderId == userId && m.OrderStep == null),
+                        (c, m) => new { c.ArticleTitle, m.Content, m.SentAt })
+                    .OrderBy(m => m.SentAt)
+                    .ToListAsync(cancellationToken),
+            });
+        }).RequireAuthorization();
     }
 
     /// <summary>Retrouve ou crée la conversation de l'acheteur connecté avec le vendeur de l'article.</summary>
@@ -104,7 +119,11 @@ public static class ConversationEndpoints
             conversation.ArticleId,
             conversation.ArticleTitle,
             userId == conversation.BuyerId ? conversation.ShopName : conversation.BuyerName,
-            [.. messages.Select(MessageResponse.From)]));
+            conversation.OrderId,
+            conversation.OrderStep,
+            [.. messages.Select(MessageResponse.From)],
+            conversation.BuyerId,
+            conversation.SellerId));
     }
 
     private static async Task<IResult> Send(
@@ -138,7 +157,7 @@ public static class ConversationEndpoints
     }
 
     /// <summary>Tout est déjà enregistré : une diffusion ratée ne doit pas faire croire à un échec (et à un renvoi en double).</summary>
-    private static async Task PushAsync(IHubContext<ChatHub> hub, IReadOnlyList<string> userIds, string name, object payload, ILogger logger)
+    internal static async Task PushAsync(IHubContext<ChatHub> hub, IReadOnlyList<string> userIds, string name, object payload, ILogger logger)
     {
         try
         {
@@ -193,7 +212,8 @@ public static class ConversationEndpoints
                 c.LastMessageAt!.Value,
                 db.Messages.Count(m => m.ConversationId == c.Id.ToString()
                     && m.SenderId != userId
-                    && m.SentAt > (c.BuyerId == userId ? c.BuyerReadAt : c.SellerReadAt))));
+                    && m.SentAt > (c.BuyerId == userId ? c.BuyerReadAt : c.SellerReadAt)),
+                c.OrderStep));
 
     private static IQueryable<ChatMessage> UnreadQuery(ChatDbContext db, Guid userId) =>
         db.Conversations
@@ -215,13 +235,16 @@ public sealed record SendMessageRequest(string? Content);
 public sealed record MarkReadRequest(Guid LastMessageId);
 public sealed record UnreadCountResponse(int Count);
 
-/// <param name="OtherName">Boutique vue par l'acheteur, nom de l'acheteur vu par le vendeur.</param>
-public sealed record ConversationSummary(Guid Id, string ArticleTitle, string OtherName, string LastMessage, DateTimeOffset LastMessageAt, int UnreadCount);
+/// <param name="OrderStep">Paid, Shipped ou Received ; null sans achat.</param>
+/// <param name="OtherName">Vendeur vu par l'acheteur, nom de l'acheteur vu par le vendeur.</param>
+public sealed record ConversationSummary(Guid Id, string ArticleTitle, string OtherName, string LastMessage, DateTimeOffset LastMessageAt, int UnreadCount, string? OrderStep);
 
-public sealed record ConversationResponse(Guid Id, Guid ArticleId, string ArticleTitle, string OtherName, IReadOnlyList<MessageResponse> Messages);
+public sealed record ConversationResponse(
+    Guid Id, Guid ArticleId, string ArticleTitle, string OtherName, Guid? OrderId, string? OrderStep, IReadOnlyList<MessageResponse> Messages,
+    Guid BuyerId, Guid SellerId);
 
-public sealed record MessageResponse(Guid Id, string ConversationId, Guid SenderId, string Content, DateTimeOffset SentAt, bool IsDeleted)
+public sealed record MessageResponse(Guid Id, string ConversationId, Guid SenderId, string Content, DateTimeOffset SentAt, bool IsDeleted, string? OrderStep)
 {
     public static MessageResponse From(ChatMessage m) => new(
-        m.Id, m.ConversationId, m.SenderId, m.DeletedAt is null ? m.Content : ChatMessage.DeletedPlaceholder, m.SentAt, m.DeletedAt is not null);
+        m.Id, m.ConversationId, m.SenderId, m.DeletedAt is null ? m.Content : ChatMessage.DeletedPlaceholder, m.SentAt, m.DeletedAt is not null, m.OrderStep);
 }

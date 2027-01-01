@@ -18,7 +18,7 @@ public sealed class SmtpEmailSender(
     IConfiguration configuration,
     ILogger<SmtpEmailSender> logger) : IEmailSender
 {
-    public async Task SendAsync(Guid userId, EmailContent content, CancellationToken cancellationToken = default)
+    public async Task<bool> SendAsync(Guid userId, EmailContent content, CancellationToken cancellationToken = default)
     {
         try
         {
@@ -26,7 +26,7 @@ public sealed class SmtpEmailSender(
             if (email is null)
             {
                 logger.LogWarning("Email introuvable pour l'utilisateur {UserId} (Identity injoignable ou utilisateur supprimé), envoi ignoré.", userId);
-                return;
+                return false;
             }
 
             // EnableSsl figé à true (pas de config override) : aucune raison légitime de désactiver TLS pour
@@ -47,10 +47,12 @@ public sealed class SmtpEmailSender(
             };
             message.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(content.ToHtml(), Encoding.UTF8, MediaTypeNames.Text.Html));
             await client.SendMailAsync(message, cancellationToken);
+            return true;
         }
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Échec d'envoi email à l'utilisateur {UserId}, ignoré (best-effort, voir OmniaExceptionLogging pour les erreurs non catchées).", userId);
+            return false;
         }
     }
 

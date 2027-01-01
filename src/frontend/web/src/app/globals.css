@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Univers des boîtes de jeux : jaune franc, bleu d'impression, noir, titres larges. */
+/* Sobre : blanc, gris et un seul bleu d'accent. La couleur vient des photos des articles. */
 :root {
   color-scheme: light dark;
   --background: #ffffff;
@@ -15,6 +15,8 @@
   --danger-soft: #fdecee;
   --success: #0b6b43;
   --success-soft: #e5f5ed;
+  --warning: #7a4d00;
+  --warning-soft: #fdf1d8;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,6 +33,8 @@
     --danger-soft: #3a1820;
     --success: #7fdcb0;
     --success-soft: #12322a;
+    --warning: #f3cd85;
+    --warning-soft: #3a2c12;
   }
 }
 
@@ -47,10 +51,11 @@
   --color-danger-soft: var(--danger-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
-  /* Identiques de jour et de nuit : aplats de marque et fond des photos détourées. */
-  --color-sun: #ffd03a;
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  /* Identique de jour et de nuit : fond des photos détourées, et texte posé dessus. */
   --color-ink: #17161c;
-  --color-stage: #eceaf3;
+  --color-stage: #f1f1f5;
   --font-sans: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -64,8 +69,7 @@
 
   h1,
   h2 {
-    font-stretch: 118%;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
 
@@ -77,11 +81,6 @@
   :focus-visible {
     outline: 3px solid var(--brand);
     outline-offset: 2px;
-  }
-
-  /* Le bleu clair du mode sombre ne se voit pas sur le jaune. */
-  .bg-sun :focus-visible {
-    outline-color: var(--color-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -96,11 +95,11 @@
 
 @layer components {
   .title {
-    @apply text-3xl leading-tight font-extrabold sm:text-4xl;
+    @apply text-2xl leading-tight font-semibold sm:text-3xl;
   }
 
   .subtitle {
-    @apply text-xl leading-snug font-bold;
+    @apply text-lg leading-snug font-semibold;
   }
 
   .btn,
@@ -113,7 +112,7 @@
   }
 
   .btn-quiet {
-    @apply border-2 border-line text-foreground enabled:hover:border-foreground [a&]:hover:border-foreground;
+    @apply border border-line text-foreground enabled:hover:border-foreground [a&]:hover:border-foreground;
   }
 
   .btn-small {
@@ -121,7 +120,7 @@
   }
 
   .field {
-    @apply min-h-11 w-full rounded-lg border-2 border-muted bg-background px-3 py-2 text-base text-foreground placeholder:text-muted hover:border-foreground focus:border-brand focus:outline-hidden;
+    @apply min-h-11 w-full rounded-lg border border-muted bg-background px-3 py-2 text-base text-foreground placeholder:text-muted hover:border-foreground focus:border-brand focus:outline-hidden;
   }
 
   .label {
@@ -145,7 +144,7 @@
   }
 
   .row {
-    @apply rounded-xl border-2 border-line px-4 py-3 transition-colors;
+    @apply rounded-xl border border-line px-4 py-3 transition-colors;
   }
 
   a.row {
@@ -153,7 +152,7 @@
   }
 
   .chip {
-    @apply min-h-10 rounded-full border-2 border-line px-4 py-1.5 text-sm font-semibold transition-colors hover:border-foreground;
+    @apply min-h-10 rounded-full border border-line px-4 py-1.5 text-sm font-semibold transition-colors hover:border-foreground;
   }
 
   .chip[aria-pressed="true"],
@@ -161,7 +160,7 @@
     @apply border-foreground bg-foreground text-background;
   }
 
-  /* Scène claire où le fond blanc des photos d'objets disparaît. */
+  /* La photo remplit la case : aucune marge claire autour, surtout en mode sombre. */
   .stage {
     @apply overflow-hidden rounded-xl bg-stage;
   }

@@ -83,3 +83,14 @@ export function listRecentMessages(token: string): Promise<AdminChatMessage[]> {
 export function deleteMessage(token: string, messageId: string): Promise<void> {
   return send<void>(`${apiConfig.chat}/admin/messages/${messageId}`, token, { method: "DELETE" }, "Suppression impossible.");
 }
+
+/** Efface tout sauf les comptes admin. Le serveur refuse hors de l'environnement de dev. */
+export function resetAllData(token: string, confirmation: string): Promise<{ deletedUsers: number }> {
+  const init: RequestInit = { method: "POST", body: JSON.stringify({ confirmation }) };
+  return send<{ deletedUsers: number }>(`${apiConfig.identity}/admin/reset`, token, init, "Les données n'ont pas été effacées.");
+}
+
+export async function isDataResetEnabled(): Promise<boolean> {
+  const res: Response = await fetch("/api/demo", { cache: "no-store" });
+  return res.ok && ((await res.json()) as { resetEnabled: boolean }).resetEnabled;
+}

@@ -21,6 +21,8 @@ interface AuthContextValue {
   becomeSeller: () => Promise<void>;
   /** Renvoie un access token valide, en le rafraîchissant (rotation) s'il expire dans moins de 30 s. */
   getToken: () => Promise<string>;
+  /** Après un changement de nom ou de mot de passe. Un jeton vide force son renouvellement au prochain appel. */
+  updateSession: (changes: Partial<Pick<AuthState, "token" | "refreshToken" | "displayName">>) => void;
   logout: () => void;
 }
 
@@ -184,7 +186,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (!res.ok) throw new Error("Impossible de devenir vendeur.");
     const data = await res.json();
-    persist({ ...(authRef.current ?? auth), roles: data.roles ?? auth.roles });
+    const current: AuthState = authRef.current ?? auth;
+    // Le jeton en cours ne porte pas encore le rôle vendeur : le vider force son renouvellement au prochain appel.
+    persist({ ...current, token: current.refreshToken ? "" : current.token, roles: data.roles ?? auth.roles });
   }
 
   async function getToken(): Promise<string> {
@@ -229,6 +233,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return refreshing.current;
   }
 
+  function updateSession(changes: Partial<AuthState>): void {
+    if (authRef.current) persist({ ...authRef.current, ...changes });
+  }
+
   function logout() {
     const refreshToken = auth?.refreshToken;
     if (refreshToken) {
@@ -243,7 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ auth, loading, login, register, becomeSeller, getToken, logout }}>
+    <AuthContext.Provider value={{ auth, loading, login, register, becomeSeller, getToken, updateSession, logout }}>
       {suspension && (
         <p role="alert" className="bg-red-700 px-4 py-3 text-center text-sm text-white">
           {suspension}

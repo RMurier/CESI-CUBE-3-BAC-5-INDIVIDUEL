@@ -10,7 +10,7 @@ describe("OrderProgress", () => {
     ["Received", 3],
   ])("pour %s, remplit %p étape(s)", (status: OrderStatus, reached: number) => {
     const { container }: RenderResult = render(<OrderProgress status={status} />);
-    expect(container.querySelectorAll(".bg-sun")).toHaveLength(reached);
+    expect(container.querySelectorAll(".bg-brand")).toHaveLength(reached);
   });
 
   it("ne montre rien pour une commande annulée", () => {

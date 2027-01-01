@@ -20,7 +20,7 @@ public static class OrderEndpoints
 
     public static void MapOrderEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapPost("/orders", CreateOrder).RequireAuthorization();
+        app.MapPost("/orders", CreateOrder).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
         app.MapGet("/orders/mine", async (ClaimsPrincipal principal, CatalogDbContext db) =>
         {
             var buyerId = UserId(principal);
@@ -86,13 +86,16 @@ public static class OrderEndpoints
                 return Results.Conflict(new { message = "Le vendeur n'a pas encore configuré ses paiements." });
             }
 
+            decimal itemPrice = await OfferEndpoints.PriceForAsync(db, article, buyerId, cancellationToken);
             Order? pending = await db.Orders
                 .Where(o => o.ArticleId == article.Id && o.Status == OrderStatus.Pending)
                 .OrderByDescending(o => o.CreatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
             if (pending is not null)
             {
-                if (pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
+                // Une offre acceptée depuis a baissé son prix : l'ancien paiement est annulé et refait au bon prix.
+                bool priceChanged = pending.BuyerId == buyerId && pending.CheckoutSessionId is not null && pending.ItemPrice > itemPrice;
+                if (!priceChanged && pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
                 {
                     // L'acheteur revient sur l'article : il retrouve sa commande au lieu d'être bloqué par elle.
                     return pending.BuyerId == buyerId && pending.CheckoutSessionId is not null
@@ -113,9 +116,9 @@ public static class OrderEndpoints
                 ArticleTitle = article.Title,
                 BuyerId = buyerId,
                 SellerId = shop.SellerId,
-                ItemPrice = article.Price,
+                ItemPrice = itemPrice,
                 ShippingCost = article.ShippingCost,
-                CommissionAmount = Order.ComputeCommission(article.Price + article.ShippingCost),
+                CommissionAmount = Order.ComputeCommission(itemPrice),
                 SellerAccountId = payoutAccount.StripeAccountId,
             };
 
@@ -128,6 +131,16 @@ public static class OrderEndpoints
             catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
             {
                 return Results.Conflict(new { message = AlreadyInProgress });
+            }
+
+            // Le vendeur a pu retirer ou modifier l'article pendant ces vérifications : rien n'est encore payé, on libère.
+            bool unchanged = await db.Articles.AnyAsync(a => a.Id == article.Id && a.Status == ArticleStatus.Published && a.Title == article.Title
+                && a.Price == article.Price && a.ShippingCost == article.ShippingCost, cancellationToken);
+            if (!unchanged)
+            {
+                order.Status = OrderStatus.Cancelled;
+                await db.SaveChangesAsync(CancellationToken.None);
+                return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
             }
 
             string siteUrl = config["Cors:FrontendOrigin"]!.TrimEnd('/');
@@ -193,12 +206,13 @@ public static class OrderEndpoints
         // Mise à jour conditionnelle : un double clic n'envoie pas deux emails.
         int updated = await db.Orders.Where(o => o.Id == id && o.ShippedAt == null)
             .ExecuteUpdateAsync(o => o.SetProperty(x => x.ShippedAt, now), cancellationToken);
+        Order shipped = await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id, CancellationToken.None);
         if (updated == 1)
         {
-            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now), CancellationToken.None);
+            await eventBus.PublishAsync(new OrderShippedEvent(id, order.ArticleTitle, order.BuyerId, now, order.ArticleId, order.SellerId, shipped.TrackingNumber), CancellationToken.None);
         }
 
-        return Results.Ok(OrderResponse.From(await db.Orders.AsNoTracking().SingleAsync(o => o.Id == id, cancellationToken)));
+        return Results.Ok(OrderResponse.From(shipped));
     }
 
     /// <summary>L'acheteur confirme avoir reçu le colis : l'argent est versé au vendeur.</summary>
@@ -220,7 +234,7 @@ public static class OrderEndpoints
         if (updated == 1)
         {
             await eventBus.PublishAsync(
-                new OrderReceivedEvent(id, received.ArticleTitle, received.SellerId, received.SellerAmount, now), CancellationToken.None);
+                new OrderReceivedEvent(id, received.ArticleTitle, received.SellerId, received.SellerAmount, now, received.ArticleId, received.BuyerId), CancellationToken.None);
         }
         await fees.RecordAsync(id);
 
@@ -301,7 +315,7 @@ public static class OrderEndpoints
 public sealed record OrderResponse(
     Guid Id, Guid ArticleId, string ArticleTitle, decimal ItemPrice, decimal ShippingCost,
     decimal TotalAmount, decimal CommissionAmount, string Status, DateTimeOffset CreatedAt, DateTimeOffset? PaidAt,
-    Guid SellerId, decimal SellerAmount, DateTimeOffset? ShippedAt, DateTimeOffset? ReceivedAt)
+    Guid SellerId, decimal SellerAmount, DateTimeOffset? ShippedAt, DateTimeOffset? ReceivedAt, string? TrackingNumber)
 {
     /// <summary>Pending, Paid, Shipped, Received ou Cancelled.</summary>
     public static string StatusOf(Order o) => o switch
@@ -314,5 +328,5 @@ public sealed record OrderResponse(
     public static OrderResponse From(Order o) => new(
         o.Id, o.ArticleId, o.ArticleTitle, o.ItemPrice, o.ShippingCost,
         o.TotalAmount, o.CommissionAmount, StatusOf(o), o.CreatedAt, o.PaidAt,
-        o.SellerId, o.SellerAmount, o.ShippedAt, o.ReceivedAt);
+        o.SellerId, o.SellerAmount, o.ShippedAt, o.ReceivedAt, o.TrackingNumber);
 }

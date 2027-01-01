@@ -2,6 +2,8 @@ using Prometheus;
 using System.Text;
 using Chat.Api.Hubs;
 using Chat.Api.Infrastructure;
+using Chat.Api.Messaging;
+using Collector.Messaging;
 using Collector.Observability;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.SignalR;
@@ -27,6 +29,16 @@ if (metricsPort is not null)
 
 builder.Services.AddDbContext<ChatDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+
+builder.Services.AddCollectorEventBus(builder.Configuration);
+builder.Services.AddScoped<OrderTimeline>();
+builder.Services.AddHostedService<OrderPaidConsumer>();
+builder.Services.AddHostedService<OrderShippedConsumer>();
+builder.Services.AddHostedService<OrderReceivedConsumer>();
+builder.Services.AddHostedService<OfferChangedConsumer>();
+builder.Services.AddHostedService<UserDeletedConsumer>();
+builder.Services.AddHostedService<UserRenamedConsumer>();
+if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();
 
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, SubjectUserIdProvider>();

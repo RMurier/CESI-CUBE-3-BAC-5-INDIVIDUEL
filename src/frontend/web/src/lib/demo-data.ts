@@ -1,5 +1,6 @@
 import { listAdminArticles, type AdminArticle } from "./api/admin";
-import { createArticle, createCategory, createShop, listCategories, listMyShops, type Category, type MyShop } from "./api/catalog";
+import { createCategory, listCategories, publishArticle, type Category } from "./api/catalog";
+import { getPreferences, listSubscriptions, savePreferences, subscribe, type NotificationPreferences, type Subscription } from "./api/notification";
 import { getPayoutStatus, savePayoutAccount, type PayoutStatus } from "./api/orders";
 import { apiConfig } from "./config";
 import { decodeJwt } from "./jwt";
@@ -21,15 +22,9 @@ export interface DemoArticle {
   photos: string[];
 }
 
-export interface DemoShop {
-  name: string;
-  description: string;
-  articles: DemoArticle[];
-}
-
 export interface DemoSeller {
   name: string;
-  shops: DemoShop[];
+  articles: DemoArticle[];
 }
 
 export interface DemoCatalogue {
@@ -50,6 +45,7 @@ export interface DemoOptions {
 /** Limite de GET /admin/articles : au-delà, on ne sait plus ce qui existe déjà. */
 const ADMIN_ARTICLES_LIMIT: number = 500;
 const RETRY_DELAY_MS: number = 20_000;
+const BUYER_INTERESTS: readonly string[] = ["Game Boy", "vinyle"];
 const MAX_RETRIES: number = 8;
 const VERIFICATION_DELAY_MS: number = 3_000;
 const VERIFICATION_ATTEMPTS: number = 10;
@@ -134,6 +130,16 @@ async function loadPhoto(name: string): Promise<string> {
   return preparePhoto(new File([await res.blob()], name, { type: "image/jpeg" }));
 }
 
+/** Donne à l'acheteur des centres d'intérêt, pour montrer la rangée « Pour vous ». Un résumé par jour : sinon il reçoit un email par article. */
+async function setUpInterests(token: string): Promise<void> {
+  const known: string[] = (await listSubscriptions(token)).map((s: Subscription) => s.keyword);
+  if (known.length === 0) {
+    const preferences: NotificationPreferences = await getPreferences(token);
+    await savePreferences(token, { ...preferences, interests: { ...preferences.interests, email: "Daily" } });
+  }
+  for (const keyword of BUYER_INTERESTS.filter((k: string) => !known.includes(k))) await subscribe(token, keyword);
+}
+
 let running: boolean = false;
 
 /**
@@ -170,7 +176,8 @@ async function fillSite(options: DemoOptions): Promise<number> {
 
   const at: number = adminEmail.lastIndexOf("@");
   const demoEmail = (alias: string): string => `${adminEmail.slice(0, at).split("+")[0]}+${alias}${adminEmail.slice(at)}`;
-  await openAccount(demoEmail("acheteur"), catalogue.buyer, options);
+  const buyer: Session = await openAccount(demoEmail("acheteur"), catalogue.buyer, options);
+  await setUpInterests(buyer.accessToken);
   onProgress(`Compte acheteur : ${demoEmail("acheteur")}`);
 
   let notReady: number = 0;
@@ -194,21 +201,17 @@ async function fillSite(options: DemoOptions): Promise<number> {
     }
 
     const sellerId: string | undefined = decodeJwt(token)?.sub;
-    const myShops: Map<string, string> = new Map((await listMyShops(token)).map((s: MyShop) => [s.name, s.id]));
-    for (const shop of seller.shops) {
-      const inShop: AdminArticle[] = existing.filter((a: AdminArticle) => a.sellerId === sellerId && a.shopName === shop.name);
-      const titles: Set<string> = new Set(inShop.filter((a: AdminArticle) => a.status !== "Removed").map((a: AdminArticle) => a.title));
-      const missing: DemoArticle[] = shop.articles.filter((article: DemoArticle) => !titles.has(article.title));
-      const shopId: string = myShops.get(shop.name) ?? (await createShop(token, shop.name, shop.description)).id;
-      for (const { category, photos, ...article } of missing) {
-        await createArticle(token, shopId, {
-          ...article,
-          categoryId: categoryIds.get(category.toLowerCase()) ?? "",
-          photos: await Promise.all(photos.map(loadPhoto)),
-        });
-      }
-      onProgress(`Boutique « ${shop.name} » : ${missing.length} article(s) créé(s), ${shop.articles.length - missing.length} déjà là`);
+    const mine: AdminArticle[] = existing.filter((a: AdminArticle) => a.sellerId === sellerId && a.status !== "Removed");
+    const titles: Set<string> = new Set(mine.map((a: AdminArticle) => a.title));
+    const missing: DemoArticle[] = seller.articles.filter((article: DemoArticle) => !titles.has(article.title));
+    for (const { category, photos, ...article } of missing) {
+      await publishArticle(token, {
+        ...article,
+        categoryId: categoryIds.get(category.toLowerCase()) ?? "",
+        photos: await Promise.all(photos.map(loadPhoto)),
+      });
     }
+    onProgress(`${seller.name} : ${missing.length} article(s) créé(s), ${seller.articles.length - missing.length} déjà là`);
   }
   return notReady;
 }

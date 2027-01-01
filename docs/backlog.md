@@ -14,11 +14,11 @@ Chaque critère cite le test qui le prouve, ou dit qu'il n'est pas couvert. Les 
 
 ### US1. Soumettre un article (M, fait)
 
-**En tant que** vendeur, **je veux** soumettre un article dans ma boutique **afin de** le vendre.
+**En tant que** vendeur, **je veux** soumettre un article **afin de** le vendre.
 
 | Critère d'acceptation | Preuve |
 |---|---|
-| Étant donné un vendeur et sa boutique, quand il soumet un article, alors l'article est en attente de contrôle et absent du catalogue public | `Creating_an_article_publishes_ArticleSubmittedEvent_and_keeps_it_out_of_the_public_catalog` |
+| Étant donné un vendeur, quand il soumet un article, alors l'article est en attente de contrôle et absent du catalogue public | `Creating_an_article_publishes_ArticleSubmittedEvent_and_keeps_it_out_of_the_public_catalog` |
 | Un vendeur ne peut pas publier dans la boutique d'un autre | `A_seller_cannot_publish_an_article_in_another_sellers_shop` |
 | Une catégorie inconnue est refusée | `Creating_an_article_with_an_unknown_category_is_rejected` |
 | Un article porte de une à cinq photos, affichées dans l'ordre d'envoi | `Submitted_photos_are_listed_in_order_and_served_with_their_real_type` |
@@ -74,7 +74,10 @@ humaine **afin de** n'afficher que des articles conformes.
 | **US10.** En tant qu'acheteur, je veux écrire au vendeur d'un article afin de lui poser une question avant d'acheter | S | fait | `Buyer_and_seller_exchange_messages_about_an_article`, `A_third_party_can_neither_read_nor_write_in_a_conversation`, `Messages_reach_the_other_participant_live_and_nobody_else` |
 | **US7.** En tant qu'acheteur, je veux être prévenu d'un changement de prix ; l'anti-fraude aussi | S | fait | `Updating_the_price_of_an_article_publishes_PriceChangedEvent`, `Large_variations_are_flagged_with_a_reason`, `Message_mentions_whether_the_price_went_up_or_down` |
 | **US8.** En tant qu'admin, je veux retirer un article ou suspendre un vendeur hors charte | S | fait | `Admin_removes_a_published_article_which_disappears_from_the_catalog`, `Suspending_a_seller_removes_their_articles_on_sale_but_keeps_sold_ones`, `A_non_admin_cannot_use_the_back_office` |
-| **US9.** En tant qu'acheteur, je veux des articles recommandés selon mes centres d'intérêt | C | partiel | Les abonnements par mot-clé notifient, mais le catalogue n'est pas personnalisé |
+| **US9.** En tant qu'acheteur, je veux des articles recommandés selon mes centres d'intérêt | C | fait | Rangée « Pour vous » du catalogue : `Recommendations_follow_the_interests_and_skip_my_own_articles`, `montre les articles des centres d'intérêt, et les cache pendant une recherche` (Jest) |
+| **US11.** En tant que vendeur, je veux modifier ou retirer mon article | S | fait | `A_new_price_or_parcel_applies_at_once_and_is_announced`, `New_content_goes_back_through_the_control_without_announcing_the_article_twice`, `The_seller_withdraws_an_article_unless_it_is_bought` |
+| **US13.** En tant qu'utilisateur, je veux choisir comment je suis prévenu | S | fait | `Each_topic_follows_its_own_choice`, `The_daily_digest_groups_everything_in_one_email_and_is_sent_once`, `An_offer_reaches_the_other_person` |
+| **US12.** En tant qu'acheteur, je veux garder des articles en favoris | C | à faire | PMV2 : utile, mais pas indispensable au PMV1 |
 
 ## Exigences transverses
 

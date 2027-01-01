@@ -9,7 +9,7 @@ public enum OrderStatus
 
 public sealed class Order
 {
-    /// <summary>Commission prélevée par Collector sur chaque transaction (règle métier, README section 1).</summary>
+    /// <summary>Commission prélevée par Collector sur le prix de l'article, sans les frais de port (règle métier, README section 1).</summary>
     public const decimal CommissionRate = 0.05m;
 
     public Guid Id { get; init; } = Guid.NewGuid();
@@ -38,8 +38,8 @@ public sealed class Order
     /// <summary>Le vendeur touche le prix de l'article moins la commission. Collector garde les frais de port, qui paient le colis.</summary>
     public decimal SellerAmount => Math.Max(0m, (TransferId == TransferredAtPayment ? TotalAmount : ItemPrice) - CommissionAmount);
 
-    public static decimal ComputeCommission(decimal totalAmount) =>
-        Math.Round(totalAmount * CommissionRate, 2, MidpointRounding.AwayFromZero);
+    public static decimal ComputeCommission(decimal itemPrice) =>
+        Math.Round(itemPrice * CommissionRate, 2, MidpointRounding.AwayFromZero);
 
     public OrderStatus Status { get; set; } = OrderStatus.Pending;
     public string? CheckoutSessionId { get; set; }
@@ -48,6 +48,12 @@ public sealed class Order
 
     /// <summary>Envoi confirmé par le vendeur.</summary>
     public DateTimeOffset? ShippedAt { get; set; }
+
+    /// <summary>
+    /// Numéro de suivi simulé, sans transporteur derrière : calculé à partir de la commande, donc toujours le même.
+    /// À remplacer par celui du transporteur le jour où il y en a un.
+    /// </summary>
+    public string? TrackingNumber => ShippedAt is null ? null : $"COL{BitConverter.ToUInt32(Id.ToByteArray()):D10}";
 
     /// <summary>Réception confirmée par l'acheteur : l'argent peut alors être versé au vendeur.</summary>
     public DateTimeOffset? ReceivedAt { get; set; }

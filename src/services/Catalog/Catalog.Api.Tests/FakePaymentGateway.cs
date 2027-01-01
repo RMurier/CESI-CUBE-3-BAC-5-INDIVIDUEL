@@ -81,6 +81,15 @@ public sealed class FakePaymentGateway : IPaymentGateway
         return Task.FromResult(accountId);
     }
 
+    public ConcurrentBag<string> DeletedAccounts { get; } = [];
+
+    public Task DeleteSellerAccountAsync(string accountId, CancellationToken cancellationToken)
+    {
+        ThrowIfFailing();
+        DeletedAccounts.Add(accountId);
+        return Task.CompletedTask;
+    }
+
     public Task UpdateSellerAccountAsync(string accountId, SellerAccountTokens tokens, CancellationToken cancellationToken)
     {
         ThrowIfFailing();

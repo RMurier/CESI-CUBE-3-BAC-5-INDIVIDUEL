@@ -15,6 +15,7 @@ global:
   imageTag: "latest"
   domain: "collector.romainmurier.com" # valeur par défaut = domaine prod ; dev/uat surchargent via values-*.yaml
   environment: dev                      # dev | uat | prod
+  dataReset: false                      # bouton « Tout effacer » du back-office ; true en dev SEULEMENT
   demoData: false                       # onglet « Données de démo » du back-office ; true en dev et uat seulement
 
 # Edition de l'instance SQL Server de l'environnement (ADR 0032).
@@ -79,6 +80,8 @@ services:
     db: true
     secrets:
       - Jwt__SigningKey
+      - RabbitMq__UserName
+      - RabbitMq__Password
       - Omnia__ProjectId
       - Omnia__Version
       - Omnia__Secret
@@ -110,6 +113,7 @@ services:
       - Omnia__ProjectId
       - Omnia__Version
       - Omnia__Secret
+    maintenance: true   # expose /internal/* (résumé quotidien appelé par Airflow)
     ingress:
       enabled: true
       pathPrefix: /api/notifications

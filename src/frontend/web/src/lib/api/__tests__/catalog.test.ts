@@ -10,7 +10,7 @@ describe("articleStatusLabel", () => {
   });
 });
 
-import { createArticle, createShop, getArticle, getShop, listMyShops, listParcelSizes, listPublishedArticles } from "../catalog";
+import { getArticle, getSeller, listMyArticles, listMyShops, listParcelSizes, listPublishedArticles, listRecommendedArticles, publishArticle, updateArticle, withdrawArticle } from "../catalog";
 
 describe("catalog api", () => {
   const fetchMock = jest.fn();
@@ -19,21 +19,12 @@ describe("catalog api", () => {
     global.fetch = fetchMock as unknown as typeof fetch;
   });
 
-  it("liste, article et boutique renvoient le JSON", async () => {
+  it("liste, article et tailles renvoient le JSON", async () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "x" }) });
     await expect(listPublishedArticles()).resolves.toEqual({ id: "x" });
     await expect(getArticle("a")).resolves.toEqual({ id: "x" });
-    await expect(getShop("s")).resolves.toEqual({ id: "x" });
     await expect(listParcelSizes()).resolves.toEqual({ id: "x" });
-    expect(fetchMock.mock.calls[3][0]).toContain("/parcel-sizes");
-  });
-
-  it("createShop envoie un Bearer et description null si vide", async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "s" }) });
-    await createShop("tok", "Ma boutique", "");
-    const init = fetchMock.mock.calls[0][1];
-    expect(init.headers.Authorization).toBe("Bearer tok");
-    expect(JSON.parse(init.body)).toEqual({ name: "Ma boutique", description: null });
+    expect(fetchMock.mock.calls[2][0]).toContain("/parcel-sizes");
   });
 
   it("listMyShops envoie le jeton du vendeur", async () => {
@@ -43,11 +34,33 @@ describe("catalog api", () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer tok");
   });
 
-  it("createArticle poste sur la boutique", async () => {
-    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ id: "a" }) });
-    await createArticle("tok", "s1", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: ["AAAA"] });
-    expect(fetchMock.mock.calls[0][0]).toContain("/shops/s1/articles");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toEqual(["AAAA"]);
+  it("modifie, retire et recommande", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
+    const input = { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: [] };
+    await updateArticle("tok", "a1", input);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).photos).toBeNull();
+    await withdrawArticle("tok", "a1");
+    expect(fetchMock.mock.calls[1][1].method).toBe("DELETE");
+    await listRecommendedArticles("tok", ["game boy", "vinyle"]);
+    expect(new URL(fetchMock.mock.calls[2][0]).search).toBe("?keywords=game+boy&keywords=vinyle");
+    fetchMock.mockResolvedValue({ ok: false, json: async () => ({ message: "Déjà acheté" }) });
+    await expect(withdrawArticle("tok", "a1")).rejects.toThrow("Déjà acheté");
+  });
+
+  it("n'envoie que les filtres remplis", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => [] });
+    await listPublishedArticles({ categoryId: "", q: "game boy", minPrice: " ", maxPrice: "80" });
+    expect(new URL(fetchMock.mock.calls[0][0]).search).toBe("?q=game+boy&maxPrice=80");
+  });
+
+  it("vend sans boutique, liste ses articles et lit le nom du vendeur", async () => {
+    fetchMock.mockResolvedValue({ ok: true, json: async () => ({ shopName: "Camille" }) });
+    await publishArticle("tok", { title: "t", description: "d", price: 1, parcelSize: "small", categoryId: "c1", photos: [] });
+    await listMyArticles("tok");
+    await expect(getSeller("a1")).resolves.toEqual({ shopName: "Camille" });
+    const urls: string[] = fetchMock.mock.calls.map((call: [string]) => new URL(call[0]).pathname);
+    expect(urls).toEqual(["/articles", "/articles/mine", "/articles/a1/seller"]);
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe("Bearer tok");
   });
 
   it("utilise le message d'erreur de l'API, sinon le message par défaut", async () => {

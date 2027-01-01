@@ -160,29 +160,29 @@ export default function WalletPage() {
 
       {wallet && (
         <>
-          <section className="flex flex-col gap-5 rounded-2xl bg-sun p-6 text-ink sm:p-8">
+          <section className="flex flex-col gap-5 panel">
             <h2 className="subtitle">Argent disponible</h2>
-            <p className="text-4xl font-extrabold [font-stretch:118%] sm:text-6xl">{currency.format(wallet.available)}</p>
+            <p className="text-4xl font-bold">{currency.format(wallet.available)}</p>
             <button
               type="button"
               onClick={handlePayout}
               disabled={pending || wallet.available < MINIMUM_PAYOUT}
-              className="inline-flex min-h-12 w-fit items-center rounded-lg bg-ink px-6 font-semibold text-white hover:bg-black disabled:opacity-50"
+              className="btn"
             >
               {pending ? "Virement en cours…" : "Virer vers mon RIB"}
             </button>
-            <dl className="grid gap-4 border-t-2 border-ink/20 pt-5 text-sm sm:grid-cols-3">
+            <dl className="grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
               <div>
                 <dt className="font-medium">Gardé par Collector jusqu&apos;à la réception</dt>
-                <dd className="text-xl font-extrabold">{currency.format(wallet.awaitingReception)}</dd>
+                <dd className="text-lg font-semibold">{currency.format(wallet.awaitingReception)}</dd>
               </div>
               <div>
                 <dt className="font-medium">Versé, bientôt disponible</dt>
-                <dd className="text-xl font-extrabold">{currency.format(wallet.pending)}</dd>
+                <dd className="text-lg font-semibold">{currency.format(wallet.pending)}</dd>
               </div>
               <div>
                 <dt className="font-medium">Total gagné, hors frais de port et commission déduite</dt>
-                <dd className="text-xl font-extrabold">{currency.format(wallet.totalEarned)}</dd>
+                <dd className="text-lg font-semibold">{currency.format(wallet.totalEarned)}</dd>
               </div>
             </dl>
             <p className="text-sm">

@@ -7,7 +7,7 @@ public enum ArticleStatus
     Rejected,
     Sold,
 
-    /// <summary>Retiré par un admin (back-office) ou suite à la suspension du vendeur. Ajouté en fin
+    /// <summary>Retiré par son vendeur, par un admin (back-office) ou suite à la suspension du vendeur. Ajouté en fin
     /// d'énumération : le statut est stocké en entier, les valeurs existantes ne bougent pas.</summary>
     Removed,
 }

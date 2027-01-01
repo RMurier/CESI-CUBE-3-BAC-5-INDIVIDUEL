@@ -103,6 +103,9 @@ public interface IPaymentGateway
     /// <summary>Complète ou remplace les informations du vendeur ; un jeton absent laisse la valeur actuelle.</summary>
     Task UpdateSellerAccountAsync(string accountId, SellerAccountTokens tokens, CancellationToken cancellationToken);
 
+    /// <summary>Ferme le compte du vendeur chez le prestataire. Sans effet s'il est déjà fermé.</summary>
+    Task DeleteSellerAccountAsync(string accountId, CancellationToken cancellationToken);
+
     /// <summary>État du compte, ou null si ce n'est pas un compte géré par Collector (ancien format Express).</summary>
     Task<SellerAccountStatus?> GetSellerAccountStatusAsync(string accountId, CancellationToken cancellationToken);
 

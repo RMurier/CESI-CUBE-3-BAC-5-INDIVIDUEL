@@ -24,6 +24,8 @@ jest.mock("@/lib/api/catalog", () => ({
   createCategory: jest.fn(),
 }));
 jest.mock("@/lib/api/admin", () => ({
+  isDataResetEnabled: jest.fn(async () => false),
+  resetAllData: jest.fn(),
   listUsers: jest.fn(),
   suspendUser: jest.fn(),
   reactivateUser: jest.fn(),

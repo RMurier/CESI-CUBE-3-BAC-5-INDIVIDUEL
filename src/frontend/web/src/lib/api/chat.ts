@@ -1,13 +1,17 @@
 import { apiConfig } from "../config";
 
+export type OrderStep = "Paid" | "Shipped" | "Received";
+
 export interface ConversationSummary {
   id: string;
   articleTitle: string;
-  /** Boutique vue par l'acheteur, nom de l'acheteur vu par le vendeur. */
+  /** Vendeur vu par l'acheteur, nom de l'acheteur vu par le vendeur. */
   otherName: string;
   lastMessage: string;
   lastMessageAt: string;
   unreadCount: number;
+  /** Étape de la commande, null sans achat. */
+  orderStep: OrderStep | null;
 }
 
 export interface ChatMessage {
@@ -17,6 +21,8 @@ export interface ChatMessage {
   content: string;
   sentAt: string;
   isDeleted: boolean;
+  /** Renseigné quand la ligne annonce une étape de la commande ou une offre de prix, au lieu d'un message écrit. */
+  orderStep: OrderStep | "Offer" | null;
 }
 
 export interface Conversation {
@@ -24,6 +30,10 @@ export interface Conversation {
   articleId: string;
   articleTitle: string;
   otherName: string;
+  buyerId: string;
+  sellerId: string;
+  orderId: string | null;
+  orderStep: OrderStep | null;
   messages: ChatMessage[];
 }
 

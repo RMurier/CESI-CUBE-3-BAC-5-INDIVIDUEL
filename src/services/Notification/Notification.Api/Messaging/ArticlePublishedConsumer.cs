@@ -19,32 +19,29 @@ public sealed class ArticlePublishedConsumer(
         IServiceProvider scopedServices,
         CancellationToken cancellationToken)
     {
-        var db = scopedServices.GetRequiredService<NotificationDbContext>();
-        var emailSender = scopedServices.GetRequiredService<IEmailSender>();
+        NotificationDbContext db = scopedServices.GetRequiredService<NotificationDbContext>();
         IConfiguration configuration = scopedServices.GetRequiredService<IConfiguration>();
         string price = EmailContent.Euros(publishedEvent.Price);
+        string link = $"/articles/{publishedEvent.ArticleId}";
 
-        var matchingSubscriptions = await db.Subscriptions
-            .Where(s => publishedEvent.Title.Contains(s.Keyword))
+        List<InterestSubscription> matching = await db.Subscriptions.AsNoTracking()
+            .Where(s => publishedEvent.Title.Contains(s.Keyword)).OrderBy(s => s.Keyword)
             .ToListAsync(cancellationToken);
 
-        foreach (var subscription in matchingSubscriptions)
-        {
-            string message = $"Nouvel article correspondant à votre intérêt « {subscription.Keyword} » : {publishedEvent.Title} ({price})";
-
-            db.Notifications.Add(new UserNotification { UserId = subscription.UserId, Message = message });
-            EmailContent email = new(
+        // Une seule fois par personne, même si plusieurs de ses mots-clés correspondent.
+        List<Notice> notices = matching.DistinctBy(s => s.UserId).Select(subscription => new Notice(
+            subscription.UserId,
+            $"Nouvel article correspondant à votre intérêt « {subscription.Keyword} » : {publishedEvent.Title} ({price})",
+            link,
+            new EmailContent(
                 $"Nouvel article : {publishedEvent.Title}",
                 publishedEvent.Title,
                 $"Cet article vient d'être mis en vente et correspond à votre centre d'intérêt « {subscription.Keyword} ».",
                 "Voir l'article",
-                configuration.SiteUrl($"/articles/{publishedEvent.ArticleId}"))
+                configuration.SiteUrl(link))
             {
                 Summary = [("Prix", price)],
-            };
-            await emailSender.SendAsync(subscription.UserId, email, cancellationToken);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
+            })).ToList();
+        await scopedServices.GetRequiredService<Notifier>().NotifyAsync(NotificationTopic.Interests, notices, cancellationToken);
     }
 }

@@ -68,3 +68,23 @@ public sealed class ConsumerTests(ModerationApiFactory factory) : IClassFixture<
         Assert.Equal(approved, decision.RejectionReason is null);
     }
 }
+
+/// <summary>Base dédiée : ce test efface tout.</summary>
+[Trait("Category", "Integration")]
+public sealed class DataResetTests(ModerationApiFactory factory) : IClassFixture<ModerationApiFactory>
+{
+    [Fact]
+    public async Task Reset_empties_every_table()
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        ModerationDbContext db = scope.ServiceProvider.GetRequiredService<ModerationDbContext>();
+        db.Decisions.Add(new Domain.ModerationDecision { ArticleId = Guid.NewGuid(), Approved = true });
+        await db.SaveChangesAsync();
+        DataResetConsumer consumer = new(
+            Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<DataResetConsumer>.Instance);
+
+        await ConsumerTestHelper.HandleAsync(consumer, new DataResetRequestedEvent(Guid.NewGuid(), DateTimeOffset.UtcNow), scope.ServiceProvider);
+
+        Assert.Equal(0, await db.Decisions.CountAsync());
+    }
+}

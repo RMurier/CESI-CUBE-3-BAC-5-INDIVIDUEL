@@ -14,6 +14,9 @@ public sealed record EmailContent(string Subject, string Title, string Text, str
     /// <summary>Lignes d'un récapitulatif (libellé, valeur) ; la dernière est mise en avant.</summary>
     public IReadOnlyList<(string Label, string Value)> Summary { get; init; } = [];
 
+    /// <summary>Liste de liens (résumé quotidien), avant le bouton.</summary>
+    public IReadOnlyList<(string Text, string Url)> Items { get; init; } = [];
+
     /// <summary>Précision en petits caractères.</summary>
     public string? Note { get; init; }
 
@@ -27,6 +30,8 @@ public sealed record EmailContent(string Subject, string Title, string Text, str
         text.Append(Title).Append("\n\n").Append(Text).Append("\n\n");
         foreach ((string label, string value) in Summary) text.Append(label).Append(" : ").Append(value).Append('\n');
         if (Summary.Count > 0) text.Append('\n');
+        foreach ((string item, string itemUrl) in Items) text.Append("- ").Append(item).Append("\n  ").Append(itemUrl).Append('\n');
+        if (Items.Count > 0) text.Append('\n');
         text.Append(ButtonLabel).Append(" : ").Append(ButtonUrl).Append('\n');
         if (Note is not null) text.Append('\n').Append(Note).Append('\n');
         return text.Append("\nCollector.shop, la vente d'objets de collection entre particuliers.\n").ToString();
@@ -56,11 +61,12 @@ public sealed record EmailContent(string Subject, string Title, string Text, str
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;">
                 <tr><td align="center" style="padding:32px 16px;">
                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e4e4e7;border-radius:16px;">
-                    <tr><td style="padding:24px 32px;background:#ffd03a;border-radius:16px 16px 0 0;font-size:22px;font-weight:bold;color:#17161c;">Collector.shop</td></tr>
+                    <tr><td style="padding:24px 32px;border-bottom:1px solid #e4e4e7;font-size:20px;font-weight:bold;color:#17161c;">Collector.shop</td></tr>
                     <tr><td style="padding:32px;">
                       <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#171717;">{Encode(Title)}</h1>
                       {paragraphs}
                       {SummaryHtml()}
+                      {ItemsHtml()}
                       <table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 0;">
                         <tr><td style="background:#1f3fd6;border-radius:8px;"><a href="{url}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">{Encode(ButtonLabel)}</a></td></tr>
                       </table>
@@ -78,6 +84,9 @@ public sealed record EmailContent(string Subject, string Title, string Text, str
             </html>
             """;
     }
+
+    private string ItemsHtml() => string.Concat(Items.Select(i =>
+        $"""<p style="margin:0;padding:12px 0;border-top:1px solid #e4e4e7;font-size:15px;line-height:1.5;"><a href="{Encode(i.Url)}" style="color:#1f3fd6;">{Encode(i.Text)}</a></p>"""));
 
     private string SummaryHtml()
     {

@@ -14,7 +14,7 @@ public sealed class IdentitySchemaUpgradesTests(IdentityApiFactory factory) : IC
     {
         using IServiceScope scope = factory.Services.CreateScope();
         IdentityDbContext db = scope.ServiceProvider.GetRequiredService<IdentityDbContext>();
-        await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Users] DROP COLUMN [IsSuspended], [SuspendedAt]");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE [Users] DROP COLUMN [IsSuspended], [SuspendedAt]; DROP TABLE [PasswordResetTokens];");
 
         await db.EnsureCreatedAndUpToDateAsync();
         await db.EnsureCreatedAndUpToDateAsync();
@@ -23,6 +23,7 @@ public sealed class IdentitySchemaUpgradesTests(IdentityApiFactory factory) : IC
         int? suspendedAt = await db.Database.SqlQueryRaw<int?>("SELECT CAST(COL_LENGTH(N'Users', N'SuspendedAt') AS int) AS [Value]").SingleAsync();
         Assert.NotNull(isSuspended);
         Assert.NotNull(suspendedAt);
+        Assert.Equal(0, await db.PasswordResetTokens.CountAsync(t => t.UserId == Guid.Empty && t.UsedAt != null));
         Assert.Equal(0, await db.Users.CountAsync(u => u.IsSuspended && u.Id == Guid.Empty));
     }
 }

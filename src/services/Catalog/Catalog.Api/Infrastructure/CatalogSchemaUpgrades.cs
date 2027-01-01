@@ -79,6 +79,28 @@ public static class CatalogSchemaUpgrades
                 );
             END
 
+            IF OBJECT_ID(N'[DeletedUsers]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [DeletedUsers] (
+                    [UserId] uniqueidentifier NOT NULL CONSTRAINT [PK_DeletedUsers] PRIMARY KEY,
+                    [DeletedAt] datetimeoffset NOT NULL
+                );
+            END
+
+            IF OBJECT_ID(N'[Reviews]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [Reviews] (
+                    [Id] uniqueidentifier NOT NULL CONSTRAINT [PK_Reviews] PRIMARY KEY,
+                    [OrderId] uniqueidentifier NOT NULL,
+                    [AuthorId] uniqueidentifier NOT NULL,
+                    [SubjectId] uniqueidentifier NOT NULL,
+                    [Rating] int NOT NULL,
+                    [CreatedAt] datetimeoffset NOT NULL
+                );
+                CREATE UNIQUE INDEX [IX_Reviews_OrderId_AuthorId] ON [Reviews] ([OrderId], [AuthorId]);
+                CREATE INDEX [IX_Reviews_SubjectId] ON [Reviews] ([SubjectId]);
+            END
+
             IF OBJECT_ID(N'[Categories]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [Categories] (
@@ -113,6 +135,22 @@ public static class CatalogSchemaUpgrades
                         CONSTRAINT [FK_ArticlePhotoContents_ArticlePhotos_PhotoId] REFERENCES [ArticlePhotos] ([Id]) ON DELETE CASCADE,
                     [Data] varbinary(max) NOT NULL
                 );
+            END
+
+            IF OBJECT_ID(N'[Offers]', N'U') IS NULL
+            BEGIN
+                CREATE TABLE [Offers] (
+                    [Id] uniqueidentifier NOT NULL CONSTRAINT [PK_Offers] PRIMARY KEY,
+                    [ArticleId] uniqueidentifier NOT NULL,
+                    [BuyerId] uniqueidentifier NOT NULL,
+                    [SellerId] uniqueidentifier NOT NULL,
+                    [AuthorId] uniqueidentifier NOT NULL,
+                    [Amount] decimal(10,2) NOT NULL,
+                    [Status] nvarchar(16) NOT NULL,
+                    [CreatedAt] datetimeoffset NOT NULL
+                );
+                CREATE UNIQUE INDEX [UX_Offers_ArticleId_BuyerId_Active] ON [Offers] ([ArticleId], [BuyerId])
+                    WHERE [Status] IN (N'Pending', N'Accepted');
             END
             """);
     }

@@ -47,6 +47,9 @@ else
 }
 builder.Services.AddHostedService<ModerationResultConsumer>();
 builder.Services.AddHostedService<UserSuspendedConsumer>();
+builder.Services.AddHostedService<UserDeletedConsumer>();
+builder.Services.AddHostedService<UserRenamedConsumer>();
+if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();
 builder.Services.AddScoped<PendingOrderCanceller>();
 builder.Services.AddScoped<SellerPaymentReleaser>();
 builder.Services.AddScoped<PaymentFeeRecorder>();
@@ -121,7 +124,7 @@ app.MapPost("/shops", async (CreateShopRequest request, ClaimsPrincipal principa
     db.Shops.Add(shop);
     await db.SaveChangesAsync();
     return Results.Created($"/shops/{shop.Id}", shop);
-}).RequireAuthorization();
+}).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
 
 app.MapGet("/shops/mine", async (ClaimsPrincipal principal, CatalogDbContext db) =>
 {
@@ -134,9 +137,9 @@ app.MapGet("/shops/mine", async (ClaimsPrincipal principal, CatalogDbContext db)
 }).RequireAuthorization();
 
 app.MapGet("/shops/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    // Les articles retirés (back-office, suspension du vendeur) ne sont plus jamais exposés publiquement.
+    // Public : ni article retiré, ni texte en attente de contrôle ou refusé.
     await db.Shops
-        .Include(s => s.Articles.Where(a => a.Status != ArticleStatus.Removed))
+        .Include(s => s.Articles.Where(a => a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold))
         .ThenInclude(a => a.Photos.OrderBy(p => p.Position))
         .SingleOrDefaultAsync(s => s.Id == id)
         is { } shop ? Results.Ok(shop) : Results.NotFound());
@@ -158,70 +161,71 @@ app.MapPost("/shops/{shopId:guid}/articles", async (
     var shop = await db.Shops.FindAsync(shopId);
     if (shop is null) return Results.NotFound();
     if (shop.SellerId != CurrentUserId(principal)) return Results.Forbid();
+    return await SubmitArticleAsync(shop, request, db, eventBus);
+}).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
 
-    if (ArticlePhotoValidator.Validate(request.Photos) is { } photoError)
+// Vente depuis le site : le vendeur ne voit pas de boutique, ses articles sont rangés sous son nom.
+app.MapPost("/articles", async (CreateArticleRequest request, ClaimsPrincipal principal, CatalogDbContext db, IEventBus eventBus) =>
+{
+    Guid sellerId = CurrentUserId(principal);
+    string name = principal.FindFirstValue("display_name") ?? "Vendeur";
+    Shop? shop = await db.Shops.Where(s => s.SellerId == sellerId && s.Name == name).OrderBy(s => s.CreatedAt).FirstOrDefaultAsync();
+    if (shop is null)
     {
-        return Results.BadRequest(new { message = photoError });
+        // Enregistrée avec l'article : un article refusé ne laisse rien derrière lui.
+        shop = new Shop { SellerId = sellerId, Name = name };
+        db.Shops.Add(shop);
     }
 
-    if (ParcelSize.Find(request.ParcelSize) is not { } parcelSize)
-    {
-        return Results.BadRequest(new { message = "Choisissez une taille de colis." });
-    }
+    return await SubmitArticleAsync(shop, request, db, eventBus);
+}).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
 
-    if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
-    {
-        return Results.BadRequest(new { message = "Catégorie introuvable." });
-    }
-
-    var article = new Article
-    {
-        ShopId = shopId,
-        Title = request.Title,
-        Description = request.Description,
-        Price = request.Price,
-        ShippingCost = parcelSize.ShippingCost,
-        CategoryId = request.CategoryId,
-    };
-    foreach ((int position, byte[] data) in request.Photos!.Index())
-    {
-        ArticlePhoto photo = new()
-        {
-            Position = position,
-            ContentType = ArticlePhotoValidator.DetectContentType(data)!,
-        };
-        article.Photos.Add(photo);
-        db.ArticlePhotoContents.Add(new ArticlePhotoContent { PhotoId = photo.Id, Data = data });
-    }
-
-    db.Articles.Add(article);
-    await db.SaveChangesAsync();
-
-    await eventBus.PublishAsync(new ArticleSubmittedEvent(
-        article.Id, shopId, shop.SellerId, article.Title, article.Description,
-        article.Price, article.ShippingCost, article.SubmittedAt));
-
-    return Results.Created($"/articles/{article.Id}", article);
+app.MapGet("/articles/mine", async (ClaimsPrincipal principal, CatalogDbContext db) =>
+{
+    Guid sellerId = CurrentUserId(principal);
+    return await db.Articles.AsNoTracking()
+        .Where(a => a.Status != ArticleStatus.Removed && db.Shops.Any(s => s.Id == a.ShopId && s.SellerId == sellerId))
+        .Include(a => a.Photos.OrderBy(p => p.Position))
+        .OrderByDescending(a => a.SubmittedAt)
+        .ToListAsync();
 }).RequireAuthorization();
 
-app.MapGet("/articles", async (Guid? categoryId, CatalogDbContext db) =>
-    await db.Articles
-        .Where(a => a.Status == ArticleStatus.Published)
-        .Where(a => categoryId == null || a.CategoryId == categoryId)
+app.MapGet("/articles", async ([AsParameters] ArticleSearch search, CatalogDbContext db, CancellationToken cancellationToken) =>
+    await search.Apply(db.Articles.Where(a => a.Status == ArticleStatus.Published))
         .Include(a => a.Photos.OrderBy(p => p.Position))
-        .ToListAsync());
+        .ToListAsync(cancellationToken));
 
-app.MapGet("/articles/{id:guid}", async (Guid id, CatalogDbContext db) =>
-    await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id)
-        is { Status: not ArticleStatus.Removed } article ? Results.Ok(article) : Results.NotFound());
+// Centres d'intérêt de la personne, gardés par Notification et transmis par le site. Jamais ses propres articles.
+app.MapGet("/articles/recommended", async (string[] keywords, ClaimsPrincipal principal, CatalogDbContext db, CancellationToken cancellationToken) =>
+{
+    Guid userId = CurrentUserId(principal);
+    return await ArticleSearch.Recommended(db, keywords)
+        .Where(a => !db.Shops.Any(s => s.Id == a.ShopId && s.SellerId == userId))
+        .Include(a => a.Photos.OrderBy(p => p.Position))
+        .OrderByDescending(a => a.PublishedAt)
+        .Take(4)
+        .ToListAsync(cancellationToken);
+}).RequireAuthorization();
 
-// Appelé par Chat pour savoir à qui adresser un message (données déjà publiques par la page de la boutique).
+// Un texte pas encore contrôlé, ou refusé, n'est lisible que par son vendeur.
+app.MapGet("/articles/{id:guid}", async (Guid id, ClaimsPrincipal principal, CatalogDbContext db) =>
+{
+    Guid? userId = principal.Identity?.IsAuthenticated == true ? CurrentUserId(principal) : null;
+    Article? article = await db.Articles.Include(a => a.Photos.OrderBy(p => p.Position)).SingleOrDefaultAsync(a => a.Id == id
+        && (a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold
+            || (a.Status != ArticleStatus.Removed && db.Shops.Any(s => s.Id == a.ShopId && s.SellerId == userId))));
+    return article is null ? Results.NotFound() : Results.Ok(article);
+});
+
+// Appelé par Chat pour savoir à qui adresser un message (et par la page de l'article : données publiques).
 app.MapGet("/articles/{id:guid}/seller", async (Guid id, CatalogDbContext db) =>
     await db.Articles
         .Where(a => a.Id == id && (a.Status == ArticleStatus.Published || a.Status == ArticleStatus.Sold))
         .Join(db.Shops, a => a.ShopId, s => s.Id, (a, s) => new ArticleSellerResponse(a.Title, s.SellerId, s.Name))
         .SingleOrDefaultAsync()
-        is { } seller ? Results.Ok(seller) : Results.NotFound());
+        is { } seller
+            ? Results.Ok(seller with { Reputation = await ReviewEndpoints.ReadReputationAsync(db, seller.SellerId, CancellationToken.None) })
+            : Results.NotFound());
 
 app.MapPut("/articles/{id:guid}/price", async (
     Guid id,
@@ -235,6 +239,9 @@ app.MapPut("/articles/{id:guid}/price", async (
 
     var owner = await db.Shops.Where(sh => sh.Id == article.ShopId).Select(sh => sh.SellerId).SingleAsync();
     if (owner != CurrentUserId(principal)) return Results.Forbid();
+
+    if (article.Status == ArticleStatus.Sold) return Results.Conflict(new { message = "Cet article est vendu." });
+    if (!MyArticleEndpoints.IsValidPrice(request.NewPrice)) return Results.BadRequest(new { message = "Prix invalide." });
 
     var previousPrice = article.Price;
     article.Price = request.NewPrice;
@@ -252,11 +259,54 @@ app.MapWalletEndpoints();
 app.MapMaintenanceEndpoints();
 app.MapCategoryEndpoints();
 app.MapAdminArticleEndpoints();
+app.MapPersonalDataEndpoints();
+app.MapReviewEndpoints();
+app.MapOfferEndpoints();
+app.MapSellerEndpoints();
+app.MapMyArticleEndpoints();
 
 await app.RunAsync();
 
 static Guid CurrentUserId(ClaimsPrincipal principal) =>
     Guid.Parse(principal.FindFirstValue(System.IdentityModel.Tokens.Jwt.JwtRegisteredClaimNames.Sub)!);
+
+static async Task<IResult> SubmitArticleAsync(Shop shop, CreateArticleRequest request, CatalogDbContext db, IEventBus eventBus)
+{
+    if (ArticlePhotoValidator.Validate(request.Photos) is { } photoError)
+    {
+        return Results.BadRequest(new { message = photoError });
+    }
+
+    if (ParcelSize.Find(request.ParcelSize) is not { } parcelSize)
+    {
+        return Results.BadRequest(new { message = "Choisissez une taille de colis." });
+    }
+
+    if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
+    {
+        return Results.BadRequest(new { message = "Catégorie introuvable." });
+    }
+
+    var article = new Article
+    {
+        ShopId = shop.Id,
+        Title = request.Title,
+        Description = request.Description,
+        Price = request.Price,
+        ShippingCost = parcelSize.ShippingCost,
+        CategoryId = request.CategoryId,
+    };
+    db.AddPhotos(article, request.Photos!);
+
+    db.Articles.Add(article);
+    await db.SaveChangesAsync();
+
+    await eventBus.PublishAsync(new ArticleSubmittedEvent(
+        article.Id, shop.Id, shop.SellerId, article.Title, article.Description,
+        article.Price, article.ShippingCost, article.SubmittedAt));
+
+    return Results.Created($"/articles/{article.Id}", article);
+}
 
 
 public partial class Program;

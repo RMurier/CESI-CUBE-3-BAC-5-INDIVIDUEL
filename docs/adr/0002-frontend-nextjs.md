@@ -16,7 +16,7 @@ directement les API des services exposées par Traefik.
 
 ## Conséquences
 
-- Le parcours complet est démontrable en soutenance : catalogue, inscription, boutique, publication
+- Le parcours complet est démontrable en soutenance : catalogue, inscription, publication
   d'article avec suivi de la modération, achat Stripe, notifications, back-office `/admin`
   (sections 5 et 10.1 du README).
 - Le frontend porte ses propres protections : headers de sécurité (HSTS, CSP en production),

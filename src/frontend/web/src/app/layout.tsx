@@ -6,11 +6,9 @@ import { ClientErrorReporter } from "@/components/ClientErrorReporter";
 import { Footer } from "@/components/Footer";
 import { NavBar } from "@/components/NavBar";
 
-// Une seule police, à largeur variable : large pour les titres, normale pour le texte.
 const archivo = Archivo({
   variable: "--font-archivo",
   subsets: ["latin"],
-  axes: ["wdth"],
 });
 
 export const metadata: Metadata = {
