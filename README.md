@@ -409,7 +409,7 @@ flowchart TD
     CH --> AC["test-acceptance<br/>images réelles + RabbitMQ (docker compose)"]
     CH --> C["test-frontend<br/>lint, Jest, axe-core, build"]
     CH --> D["vulnerabilities<br/>NuGet + npm audit"]
-    B --> E["sonar<br/>Quality Gate + ratio de dette ≤ 5 %"]
+    B --> E["sonar<br/>Quality Gate + 0 défaut grave<br/>+ ratio de dette ≤ 5 %"]
     B2 --> E
     AC --> E
     C --> E
@@ -511,24 +511,24 @@ Il n'y a pas de contrôle avant commit : le premier contrôle automatique est la
 | Indicateur | Caractéristique ISO 25010 | Seuil | Mesure | Contrôle |
 |---|---|---|---|---|
 | Couverture de tests | Fiabilité, maintenabilité | ≥ 80 % | **89,1 %** (83,5 % le 2026-12-13) | Quality Gate, bloquant |
-| Ratio de dette technique | Maintenabilité | ≤ 5 % (note A) | **0,3 %** ; 152 code smells ouverts, dont 3 bloquants | Job `sonar`, bloquant au-delà de 5 % |
+| Défauts graves ouverts (SonarQube : bloquants et critiques) | Maintenabilité | 0 | **14** le 2027-01-01 (3 bloquants, 11 critiques), corrigés le jour même | Job `sonar`, bloquant dès 1 |
 | Vulnérabilités High ou Critical | Sécurité | 0 | **0** | NuGet, `npm audit` et Trivy, bloquants |
-| p95 du catalogue à 50 utilisateurs | Efficacité | < 500 ms, moins de 1 % d'erreurs | **Pas encore mesuré** | k6 (`load-tests/catalog-read.js`), hors pipeline |
+| p95 du catalogue à 50 utilisateurs | Efficacité | < 500 ms, moins de 1 % d'erreurs | **194 ms**, 0 erreur sur 34 984 requêtes (149 par seconde, 2027-01-01, sur dev) | k6 (`load-tests/demo.sh`), hors pipeline |
 
-**Calcul du ratio de dette** : temps estimé par SonarQube pour corriger tous les code smells, divisé par le temps
-estimé pour écrire le code (30 min par ligne). Ici, 14 397 lignes donnent environ 7 200 h d'écriture ; 0,3 % représente
-donc une vingtaine d'heures de correction. SonarQube donne la note A jusqu'à 5 %. C'est une estimation statique : elle ne
-voit pas la dette d'architecture (outbox, migrations), suivie dans le [plan de remédiation](docs/plan-remediation.md).
+**Pourquoi pas le ratio de dette de SonarQube ?** Il divise le temps de correction des code smells par le temps d'écriture,
+estimé à 30 min par ligne. Ici : 0,3 %. Le chiffre est flatteur, car ces 30 min ne valent pas pour un projet écrit avec
+l'aide d'une IA. Le nombre de défauts graves dit quoi corriger. Le ratio reste un garde-fou du job `sonar` (5 % au plus).
 
-**Rôle contre la dette** : la couverture limite les régressions, le ratio borne le coût de correction
-accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révèle une dérive invisible dans le code.
+**Rôle contre la dette** : la couverture limite les régressions, les défauts graves désignent le code trop complexe ou mal
+testé, les vulnérabilités sont traitées avant livraison, et le p95 révèle une dérive invisible dans le code. Aucun ne voit la
+dette d'architecture (outbox, migrations), suivie dans le [plan de remédiation](docs/plan-remediation.md).
 
 **Axes d'amélioration**
 
 1. Couvrir le code peu testé : `SmtpEmailSender` (39,5 %), `SalesMetrics` (48,3 %), `RabbitMqEventBus` (55,4 %).
-2. Corriger les 3 code smells bloquants, puis les 11 critiques. Leur nombre total est passé de 79 à 152 depuis le
-   2026-12-13 avec les nouvelles fonctions : le ratio reste bas, mais la tendance est à surveiller.
-3. Mesurer le p95 et confirmer ou réviser son seuil.
+2. Réduire les code smells mineurs et majeurs : leur nombre total est passé de 79 à 152 entre le 2026-12-13 et le 2027-01-01
+   avec les nouvelles fonctions. Les 14 graves ont été traités en premier.
+3. Réduire les pires temps de réponse : la moitié des réponses arrive en 23 ms, mais la plus lente a pris 2,8 s.
 
 ---
 
@@ -728,7 +728,7 @@ qui surveille les 3 environnements. Pas d'ArgoCD (GitOps inutile : le pipeline f
 - [x] **Headlamp** (`infra/headlamp`) : interface Kubernetes en lecture seule pour voir pods, HPA et événements en direct (jeton `view`)
 
 ### Étape 3 : Scalabilité démontrable (critère #5)
-- [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), HPA et `limits` réduits en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur ; `requests` CPU à 50m partout, contrainte du nœud partagé (voir [plan de remédiation](docs/plan-remediation.md), L8)
+- [x] **HPA sur Catalog.Api** (1→3 pods, seuil CPU 70 %), HPA et limite de mémoire réduite en **dev uniquement** (`values-dev.yaml`) pour que la démo ne sature pas le serveur ; `requests` CPU à 50m (200m pour Catalog en dev), contrainte du nœud partagé (voir [plan de remédiation](docs/plan-remediation.md), L8)
 - [x] **k6** dans `load-tests/` : scénarios `catalog-read` (`GET /articles`, lecture seule) et `browse` (catalogue + détail), seuils `p(95)<500ms` et `http_req_failed<1%`, lancés via l'interface `load-tests/ui`
 - [x] Documenter dans le plan de remédiation que les limites dev sont réduites volontairement ([docs/plan-remediation.md](docs/plan-remediation.md), L8)
 
@@ -843,6 +843,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2027-01-01 | **Popup d'offre, recommandations, modification d'article** (demandes utilisateur) : « Faire une offre » ouvre une fenêtre, depuis l'article ou la conversation ; rangée « Pour vous » ; « Modifier » et « Retirer » dans « Mes articles » ; `load-tests/demo.sh` pour montrer la montée en charge. |
 | 2027-01-01 | **Choix des notifications** (demande utilisateur) : email immédiat, résumé quotidien ou rien, par sujet ; une offre de prix prévient l'autre personne sur le site et par email ; les notifications mènent à la page concernée. |
 | 2027-01-01 | **Site en français et en anglais** (demande utilisateur) : toutes les pages, messages d'erreur et notifications, prix et dates au format de la langue. Un test échoue si un texte du site n'a pas sa traduction. Publicité ciblée gardée pour le PMV2. |
+| 2027-01-01 | **Test de charge et défauts graves** : 50 visiteurs sur dev, p95 de 194 ms, 0 erreur ; `requests` CPU de Catalog relevé à 200m en dev, car trop bas pour que l'autoscaling se stabilise. L'indicateur « ratio de dette » est remplacé par le nombre de défauts graves ; les 14 ouverts sont corrigés et le pipeline bloque dès qu'il y en a un. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

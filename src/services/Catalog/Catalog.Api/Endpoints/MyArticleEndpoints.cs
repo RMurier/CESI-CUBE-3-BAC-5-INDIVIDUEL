@@ -45,9 +45,7 @@ public static class MyArticleEndpoints
         if (article is null or { Status: ArticleStatus.Removed }) return Results.NotFound();
         Guid sellerId = UserId(principal);
         if (!await db.Shops.AnyAsync(s => s.Id == article.ShopId && s.SellerId == sellerId, cancellationToken)) return Results.Forbid();
-        if (article.Status == ArticleStatus.Sold) return Results.Conflict(new { message = "Cet article est vendu." });
-        // Le verdict en route porte sur l'ancien contenu : il ne doit pas mettre en ligne le nouveau.
-        if (article.Status == ArticleStatus.PendingReview) return Results.Conflict(new { message = "Article en cours de contrôle. Réessayez dans un instant." });
+        if (BlockedBy(article.Status) is { } blocked) return Results.Conflict(new { message = blocked });
 
         string title = request.Title?.Trim() ?? "";
         string description = request.Description?.Trim() ?? "";
@@ -59,44 +57,21 @@ public static class MyArticleEndpoints
 
         bool review = article.Status == ArticleStatus.Rejected || title != article.Title || description != article.Description
             || request.CategoryId != article.CategoryId || request.Photos is not null;
-        if (review)
-        {
-            try
-            {
-                if (!await orders.TryReleaseArticleAsync(id, cancellationToken)) return Results.Conflict(new { message = BeingBought });
-            }
-            catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
-            {
-                return PayoutEndpoints.PaymentFailure(ex, logger);
-            }
-        }
+        if (review && await ReleaseOrdersAsync(id, orders, logger, cancellationToken) is { } refusal) return refusal;
 
         await using IDbContextTransaction transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        if (review)
+        if (review && !await ClaimForReviewAsync(id, article.Status, db, cancellationToken))
         {
-            // Conditionnel : ni achat commencé entre-temps, ni article retiré au même instant par un admin.
-            ArticleStatus seen = article.Status;
-            int claimed = await db.Articles
-                .Where(a => a.Id == id && a.Status == seen && !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
-                .ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, ArticleStatus.PendingReview), cancellationToken);
-            if (claimed == 0) return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
+            return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
         }
 
-        // Ancien titre : le nouveau n'a pas encore été contrôlé et part dans des emails.
-        PriceChangedEvent? priceChange = article.Status == ArticleStatus.Published && article.Price != request.Price
-            ? new(id, article.Title, article.Price, request.Price, DateTimeOffset.UtcNow)
-            : null;
+        PriceChangedEvent? priceChange = PriceChange(article, request.Price);
         article.Title = title;
         article.Description = description;
         article.Price = request.Price;
         article.ShippingCost = parcelSize!.ShippingCost;
         article.CategoryId = request.CategoryId;
-        if (request.Photos is not null)
-        {
-            db.RemoveRange(article.Photos);
-            article.Photos.Clear();
-            db.AddPhotos(article, request.Photos);
-        }
+        ReplacePhotos(article, request.Photos, db);
         if (review)
         {
             article.Status = ArticleStatus.PendingReview;
@@ -115,6 +90,48 @@ public static class MyArticleEndpoints
         await transaction.CommitAsync(CancellationToken.None);
         return Results.Ok(article);
     }
+
+    private static string? BlockedBy(ArticleStatus status) => status switch
+    {
+        ArticleStatus.Sold => "Cet article est vendu.",
+        // Le verdict en route porte sur l'ancien contenu : il ne doit pas mettre en ligne le nouveau.
+        ArticleStatus.PendingReview => "Article en cours de contrôle. Réessayez dans un instant.",
+        _ => null,
+    };
+
+    /// <summary>Avec l'ancien titre : le nouveau n'a pas encore été contrôlé et part dans des emails.</summary>
+    private static PriceChangedEvent? PriceChange(Article article, decimal newPrice) =>
+        article.Status == ArticleStatus.Published && article.Price != newPrice
+            ? new(article.Id, article.Title, article.Price, newPrice, DateTimeOffset.UtcNow)
+            : null;
+
+    /// <summary>Sans nouvelles photos, les actuelles sont gardées.</summary>
+    private static void ReplacePhotos(Article article, IReadOnlyList<byte[]>? photos, CatalogDbContext db)
+    {
+        if (photos is null) return;
+        db.RemoveRange(article.Photos);
+        article.Photos.Clear();
+        db.AddPhotos(article, photos);
+    }
+
+    /// <summary>Annule les paiements en attente. Renvoie la réponse à donner si quelqu'un est en train d'acheter.</summary>
+    private static async Task<IResult?> ReleaseOrdersAsync(Guid id, PendingOrderCanceller orders, ILogger logger, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await orders.TryReleaseArticleAsync(id, cancellationToken) ? null : Results.Conflict(new { message = BeingBought });
+        }
+        catch (Exception ex) when (ex is PaymentsNotConfiguredException or PaymentProviderException)
+        {
+            return PayoutEndpoints.PaymentFailure(ex, logger);
+        }
+    }
+
+    /// <summary>Conditionnel : ni achat commencé entre-temps, ni article retiré au même instant par un admin.</summary>
+    private static async Task<bool> ClaimForReviewAsync(Guid id, ArticleStatus seen, CatalogDbContext db, CancellationToken cancellationToken) =>
+        await db.Articles
+            .Where(a => a.Id == id && a.Status == seen && !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
+            .ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, ArticleStatus.PendingReview), cancellationToken) > 0;
 
     private static async Task<string?> FindErrorAsync(
         UpdateArticleRequest request, string title, string description, ParcelSize? parcelSize, CatalogDbContext db, CancellationToken cancellationToken)

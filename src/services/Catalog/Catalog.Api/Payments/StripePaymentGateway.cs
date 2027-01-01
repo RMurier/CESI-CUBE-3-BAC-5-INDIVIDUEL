@@ -28,6 +28,9 @@ public sealed class StripeOptions
 /// </summary>
 public sealed class StripePaymentGateway : IPaymentGateway
 {
+    /// <summary>Valeur Stripe : Collector, et non le vendeur, porte cette responsabilité.</summary>
+    private const string PlatformResponsible = "application";
+
     private const string Currency = "eur";
     private const string ManualPayouts = "manual";
     private const int MaxPayouts = 20;
@@ -251,9 +254,9 @@ public sealed class StripePaymentGateway : IPaymentGateway
             Controller = new AccountControllerOptions
             {
                 StripeDashboard = new AccountControllerStripeDashboardOptions { Type = "none" },
-                RequirementCollection = "application",
-                Fees = new AccountControllerFeesOptions { Payer = "application" },
-                Losses = new AccountControllerLossesOptions { Payments = "application" },
+                RequirementCollection = PlatformResponsible,
+                Fees = new AccountControllerFeesOptions { Payer = PlatformResponsible },
+                Losses = new AccountControllerLossesOptions { Payments = PlatformResponsible },
             },
             Capabilities = new AccountCapabilitiesOptions
             {
@@ -308,7 +311,7 @@ public sealed class StripePaymentGateway : IPaymentGateway
     {
         Account account = await CallAsync(() => _accountService.GetAsync(accountId, cancellationToken: cancellationToken), cancellationToken);
         // Compte Express d'avant le paiement sur le site : Stripe y gère lui-même les informations, on ne peut pas le compléter.
-        if (account.Controller?.RequirementCollection != "application") return null;
+        if (account.Controller?.RequirementCollection != PlatformResponsible) return null;
 
         List<string> due = [.. account.Requirements?.CurrentlyDue ?? [], .. account.Requirements?.PastDue ?? []];
         bool canReceiveFunds = account.Capabilities?.Transfers == "active";
@@ -361,7 +364,7 @@ public sealed class StripePaymentGateway : IPaymentGateway
     {
         Account account = await CallAsync(() => _accountService.GetAsync(accountId, cancellationToken: cancellationToken), cancellationToken);
         // Un ancien compte Express va être oublié par Collector : bloquer ses virements y laisserait l'argent coincé.
-        if (account.Controller?.RequirementCollection != "application") return;
+        if (account.Controller?.RequirementCollection != PlatformResponsible) return;
         if (account.Settings?.Payouts?.Schedule?.Interval == ManualPayouts) return;
 
         BalanceSettingsUpdateOptions options = new()

@@ -87,28 +87,7 @@ public static class OrderEndpoints
             }
 
             decimal itemPrice = await OfferEndpoints.PriceForAsync(db, article, buyerId, cancellationToken);
-            Order? pending = await db.Orders
-                .Where(o => o.ArticleId == article.Id && o.Status == OrderStatus.Pending)
-                .OrderByDescending(o => o.CreatedAt)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (pending is not null)
-            {
-                // Une offre acceptée depuis a baissé son prix : l'ancien paiement est annulé et refait au bon prix.
-                bool priceChanged = pending.BuyerId == buyerId && pending.CheckoutSessionId is not null && pending.ItemPrice > itemPrice;
-                if (!priceChanged && pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
-                {
-                    // L'acheteur revient sur l'article : il retrouve sa commande au lieu d'être bloqué par elle.
-                    return pending.BuyerId == buyerId && pending.CheckoutSessionId is not null
-                        ? Results.Ok(new { orderId = pending.Id })
-                        : Results.Conflict(new { message = AlreadyInProgress });
-                }
-
-                if (!await canceller.TryCancelAsync(pending, cancellationToken))
-                {
-                    return Results.Conflict(new { message = "Cet article vient d'être acheté." });
-                }
-                await db.SaveChangesAsync(cancellationToken);
-            }
+            if (await ReleasePreviousOrderAsync(article.Id, buyerId, itemPrice, db, canceller, cancellationToken) is { } refusal) return refusal;
 
             Order order = new()
             {
@@ -122,26 +101,7 @@ public static class OrderEndpoints
                 SellerAccountId = payoutAccount.StripeAccountId,
             };
 
-            // Réserver AVANT d'appeler Stripe : l'index unique départage deux acheteurs simultanés.
-            db.Orders.Add(order);
-            try
-            {
-                await db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
-            {
-                return Results.Conflict(new { message = AlreadyInProgress });
-            }
-
-            // Le vendeur a pu retirer ou modifier l'article pendant ces vérifications : rien n'est encore payé, on libère.
-            bool unchanged = await db.Articles.AnyAsync(a => a.Id == article.Id && a.Status == ArticleStatus.Published && a.Title == article.Title
-                && a.Price == article.Price && a.ShippingCost == article.ShippingCost, cancellationToken);
-            if (!unchanged)
-            {
-                order.Status = OrderStatus.Cancelled;
-                await db.SaveChangesAsync(CancellationToken.None);
-                return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
-            }
+            if (await ReserveAsync(order, article, db, cancellationToken) is { } conflict) return conflict;
 
             string siteUrl = config["Cors:FrontendOrigin"]!.TrimEnd('/');
             try
@@ -166,6 +126,58 @@ public static class OrderEndpoints
         {
             return PayoutEndpoints.PaymentFailure(ex, logger);
         }
+    }
+
+    /// <summary>Libère l'article d'une commande abandonnée. Renvoie la réponse à donner si l'achat ne peut pas continuer.</summary>
+    private static async Task<IResult?> ReleasePreviousOrderAsync(
+        Guid articleId, Guid buyerId, decimal itemPrice, CatalogDbContext db, PendingOrderCanceller canceller, CancellationToken cancellationToken)
+    {
+        Order? pending = await db.Orders
+            .Where(o => o.ArticleId == articleId && o.Status == OrderStatus.Pending)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (pending is null) return null;
+
+        // Une offre acceptée depuis a baissé son prix : l'ancien paiement est annulé et refait au bon prix.
+        bool priceChanged = pending.BuyerId == buyerId && pending.CheckoutSessionId is not null && pending.ItemPrice > itemPrice;
+        if (!priceChanged && pending.CreatedAt > DateTimeOffset.UtcNow - CheckoutLifetime)
+        {
+            // L'acheteur revient sur l'article : il retrouve sa commande au lieu d'être bloqué par elle.
+            return pending.BuyerId == buyerId && pending.CheckoutSessionId is not null
+                ? Results.Ok(new { orderId = pending.Id })
+                : Results.Conflict(new { message = AlreadyInProgress });
+        }
+
+        if (!await canceller.TryCancelAsync(pending, cancellationToken))
+        {
+            return Results.Conflict(new { message = "Cet article vient d'être acheté." });
+        }
+        await db.SaveChangesAsync(cancellationToken);
+        return null;
+    }
+
+    /// <summary>Réserve l'article pour cette commande. Renvoie la réponse à donner s'il n'est plus disponible.</summary>
+    private static async Task<IResult?> ReserveAsync(Order order, Article article, CatalogDbContext db, CancellationToken cancellationToken)
+    {
+        // Réserver AVANT d'appeler Stripe : l'index unique départage deux acheteurs simultanés.
+        db.Orders.Add(order);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return Results.Conflict(new { message = AlreadyInProgress });
+        }
+
+        // Le vendeur a pu retirer ou modifier l'article pendant ces vérifications : rien n'est encore payé, on libère.
+        bool unchanged = await db.Articles.AnyAsync(a => a.Id == article.Id && a.Status == ArticleStatus.Published && a.Title == article.Title
+            && a.Price == article.Price && a.ShippingCost == article.ShippingCost, cancellationToken);
+        if (unchanged) return null;
+
+        order.Status = OrderStatus.Cancelled;
+        await db.SaveChangesAsync(CancellationToken.None);
+        return Results.Conflict(new { message = "Cet article vient de changer. Rechargez la page." });
     }
 
     /// <summary>Ce dont la page de commande a besoin pour afficher les champs carte. Réservé à l'acheteur.</summary>

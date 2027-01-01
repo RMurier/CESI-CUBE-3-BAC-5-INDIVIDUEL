@@ -90,9 +90,9 @@ curl -I https://dev.collector.romainmurier.com              # 200
 - [ ] Achat de test avec Stripe
 - [ ] Grafana et Headlamp accessibles
 - [ ] Un DAG `collector_*` lancé à la main réussit
-- [ ] Test de charge k6 : noter p95 et taux d'erreur dans le README, section 9
+- [x] Test de charge k6 : noter p95 et taux d'erreur dans le README, section 9
 
 ## À revoir ensuite dans le dépôt
 
 - Les commentaires de `pipeline.yml` et le plan de remédiation (L8) décrivent l'ancien serveur.
-- Les `requests` CPU de 50m venaient de sa petite capacité. En dev, les garder : elles rendent l'autoscaling visible.
+- Les `requests` CPU de 50m venaient de sa petite capacité. Catalog est passé à 200m en dev après le test de charge du 2027-01-01.

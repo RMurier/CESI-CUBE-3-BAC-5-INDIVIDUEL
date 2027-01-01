@@ -400,12 +400,29 @@ jobs:
           echo "$OUT" | sed '$d' | jq -r '.components[]? | "  \(.path)  " + ([.measures[] | "\(.metric)=\(.value)"] | join(" "))' || true
           echo "::endgroup::"
 
+          # Indicateur « défauts graves » (README §9) : ceux que SonarQube classe bloquants ou critiques.
+          # Sur une PR, lire la PR : la branche principale contient encore les anciens défauts.
+          PR_KEY=$(curl -fsS -u "${{ secrets.SONAR_TOKEN }}:" "$CE_TASK_URL" | jq -r '.task.pullRequest // empty')
+          SCOPE="$BR"
+          if [ -n "$PR_KEY" ]; then SCOPE="&pullRequest=$PR_KEY"; fi
+          SERIOUS=$(sonar_get "/api/issues/search?componentKeys=$PROJECT_KEY$SCOPE&severities=BLOCKER,CRITICAL&resolved=false&ps=100" | sed '$d' || true)
+          SERIOUS_COUNT=$(echo "$SERIOUS" | jq -r '.total // empty' || true)
+          echo "Défauts bloquants ou critiques : ${SERIOUS_COUNT:-illisible} (seuil : 0)."
+          echo "$SERIOUS" | jq -r '.issues[]? | "  [\(.severity)] \(.component | sub("^[^:]*:";""))#L\(.line // "?") \(.rule) : \(.message)"' || true
+
           if [ "$QG_STATUS" != "OK" ]; then
             echo "Quality Gate Sonar non respectée (status=$QG_STATUS), voir le dashboard pour le détail."
             exit 1
           fi
 
-          # Indicateur « dette technique » (README §9) : la Quality Gate ne le contrôle pas.
+          if [ -z "$SERIOUS_COUNT" ]; then
+            echo "Défauts graves illisibles dans SonarQube : seuil non contrôlé, on bloque."
+            exit 1
+          elif [ "$SERIOUS_COUNT" -gt 0 ]; then
+            exit 1
+          fi
+
+          # Garde-fou sur le ratio de dette : la Quality Gate ne le contrôle pas.
           MAX_DEBT_RATIO=5
           DEBT_RATIO=$(sonar_get "/api/measures/component?component=$PROJECT_KEY$BR&metricKeys=sqale_debt_ratio" \
             | sed '$d' | jq -r '.component.measures[0].value // empty' || true)

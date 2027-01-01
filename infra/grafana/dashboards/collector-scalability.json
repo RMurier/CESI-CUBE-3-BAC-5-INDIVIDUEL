@@ -397,7 +397,7 @@
           "mode": "multi"
         }
       },
-      "description": "Usage CPU réel / requests CPU du pod. Le HPA ajoute des pods quand la moyenne dépasse son seuil (70 %)."
+      "description": "Usage CPU réel / requests CPU du pod : 100 % est le CPU réservé au pod (0,2 cœur pour Catalog en dev), pas un cœur entier. Un pod peut donc dépasser 100 %, jusqu'à sa limite. Le HPA ajoute des pods quand la moyenne dépasse son seuil (70 %)."
     },
     {
       "id": 12,

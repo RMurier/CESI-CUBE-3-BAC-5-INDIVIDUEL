@@ -65,9 +65,9 @@ fondé sur le code et les résultats ci-dessous ; aucun test d'intrusion n'a ét
 |---|---|---|
 | CI du 2027-01-01 (`69b6b5f`) : NuGet, npm, Trivy | 0 vulnérabilité High ou Critical | Les dépendances ne sont pas le risque principal : la priorité va à la conception et à la configuration |
 | `npm audit` du 2027-01-01 | 1 vulnérabilité modérée (`semver`, GHSA-rfgr-cjwv-66j6), la même que le 2026-12-26 | Sous le seuil bloquant, suivie par Dependabot |
-| SonarQube du 2027-01-01 | 0 vulnérabilité, 0 bug, couverture 89,1 %, dette 0,3 % | L'analyse statique ne voit ni les secrets trop partagés ni L12 : revue d'architecture nécessaire |
+| SonarQube du 2027-01-01 | 0 vulnérabilité, 0 bug, couverture 89,1 %, 14 défauts graves | Défauts graves corrigés, et bloquants dans le pipeline. L'analyse statique ne voit ni les secrets trop partagés ni L12 : revue d'architecture nécessaire |
 | Expérimentation RabbitMQ du 2026-12-27 | Frontend refusé par le broker ; publication en échec si le broker est absent | NetworkPolicy confirmée ; L2 confirmée |
-| Test de charge k6 | **Pas encore exécuté** | Application en ligne, script prêt (`load-tests/demo.sh`) : à lancer, puis à analyser ici |
+| Test de charge k6 du 2027-01-01, 50 visiteurs sur dev | p95 de 194 ms, 0 erreur sur 34 984 requêtes, réponse la plus lente 2,8 s | Objectif tenu ; les pires temps restent à analyser |
 
 **Déjà en place** : TLS, jetons courts avec rotation et détection de rejeu, limitation de débit sur `/auth/*`,
 webhooks Stripe signés, NetworkPolicies, conteneurs sans root, scans bloquants et SBOM (README, section 8).
@@ -81,12 +81,12 @@ Avec les valeurs d'origine (100m par service), dev et uat réservaient environ 3
 (`FailedScheduling: Insufficient cpu`) alors que le nœud n'était utilisé qu'à 52 % ; prod seule
 réservait 1,9 cœur.
 
-- **`requests` CPU à 50m dans les trois environnements** (`values.yaml`, repris par `values-prod.yaml`) :
+- **`requests` CPU à 50m dans les trois environnements**, sauf Catalog en dev (`values.yaml`, repris par `values-prod.yaml`) :
   c'est la contrainte du nœud partagé, pas un réglage de démo. Sur un nœud dédié à la production,
   ces `requests` seraient relevées d'après des mesures k6.
 - **Propre à dev** (`values-dev.yaml`) : Catalog est le seul service autoscalé, avec un HPA de 1 à
-  3 pods au-delà de 70 % de ses `requests` (50m, soit environ 35m de CPU), et des `limits` plus bas
-  (250m CPU, 384 Mi) que la base (500m, 512 Mi). La démo de montée en charge avec k6 devient visible
-  (1 → 3 pods) sans saturer le serveur.
+  3 pods au-delà de 70 % de ses `requests`, et une limite de mémoire plus basse (384 Mi) que la base.
+- **Corrigé le 2027-01-01** : à 50m, le test k6 à 50 visiteurs montrait chaque pod de Catalog à 200 ou 300 % de son
+  `requests`, donc un HPA bloqué à son maximum. Le `requests` de Catalog en dev passe à 200m, et sa limite de 250m à 500m.
 - **Conséquence** : un seuil de déclenchement ou une latence mesurés en dev ne valent pas pour une
   production sur un nœud dédié.

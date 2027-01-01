@@ -156,6 +156,24 @@ export async function createDemoData(options: DemoOptions): Promise<number> {
   }
 }
 
+/** @returns faux si les articles de ce vendeur ne peuvent pas encore être achetés. */
+async function preparePayouts(token: string, name: string, onProgress: DemoOptions["onProgress"]): Promise<boolean> {
+  const payout: PayoutStatus | Error = await getPayoutStatus(token).catch((err: Error) => err);
+  if (!(payout instanceof Error) && !payout.publishableKey.startsWith("pk_test_")) {
+    throw new Error("Clé Stripe réelle sur cet environnement : aucun article de démonstration ne sera publié.");
+  }
+  try {
+    if (payout instanceof Error) throw payout;
+    const { state }: PayoutStatus = await setUpPayouts(token, name, payout);
+    if (state !== "Ready") throw new Error(`état ${state}`);
+    onProgress("Paiements prêts");
+    return true;
+  } catch (err) {
+    onProgress(`Paiements pas prêts (${err instanceof Error ? err.message : "erreur inconnue"})`);
+    return false;
+  }
+}
+
 async function fillSite(options: DemoOptions): Promise<number> {
   const { adminToken, adminEmail, onProgress }: DemoOptions = options;
   const res: Response = await fetch("/demo/catalogue.json");
@@ -186,19 +204,7 @@ async function fillSite(options: DemoOptions): Promise<number> {
     const token: string = await openSeller(email, seller.name, options);
     onProgress(`Compte vendeur : ${email} (${seller.name})`);
 
-    const payout: PayoutStatus | Error = await getPayoutStatus(token).catch((err: Error) => err);
-    if (!(payout instanceof Error) && !payout.publishableKey.startsWith("pk_test_")) {
-      throw new Error("Clé Stripe réelle sur cet environnement : aucun article de démonstration ne sera publié.");
-    }
-    try {
-      if (payout instanceof Error) throw payout;
-      const { state }: PayoutStatus = await setUpPayouts(token, seller.name, payout);
-      if (state !== "Ready") throw new Error(`état ${state}`);
-      onProgress("Paiements prêts");
-    } catch (err) {
-      notReady++;
-      onProgress(`Paiements pas prêts (${err instanceof Error ? err.message : "erreur inconnue"})`);
-    }
+    if (!(await preparePayouts(token, seller.name, onProgress))) notReady++;
 
     const sellerId: string | undefined = decodeJwt(token)?.sub;
     const mine: AdminArticle[] = existing.filter((a: AdminArticle) => a.sellerId === sellerId && a.status !== "Removed");

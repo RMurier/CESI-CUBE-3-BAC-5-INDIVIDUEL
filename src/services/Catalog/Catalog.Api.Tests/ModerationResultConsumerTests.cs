@@ -63,8 +63,11 @@ public sealed class ModerationResultConsumerTests(CatalogApiFactory factory) : I
     public async Task Result_for_unknown_article_is_ignored()
     {
         using var scope = factory.Services.CreateScope();
+        Guid unknownId = Guid.NewGuid();
 
         await ConsumerTestHelper.HandleAsync(
-            CreateConsumer(), new ArticleModerationResultEvent(Guid.NewGuid(), true, null, DateTimeOffset.UtcNow), scope.ServiceProvider);
+            CreateConsumer(), new ArticleModerationResultEvent(unknownId, true, null, DateTimeOffset.UtcNow), scope.ServiceProvider);
+
+        Assert.DoesNotContain(factory.EventBus.PublishedOf<ArticlePublishedEvent>(), e => e.ArticleId == unknownId);
     }
 }

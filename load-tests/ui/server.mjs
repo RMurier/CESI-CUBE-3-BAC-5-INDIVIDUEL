@@ -276,56 +276,66 @@ function kubectlSnapshot(namespace) {
   });
 }
 
+async function sendPage({ res }) {
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+  res.end(await readFile(join(HERE, "index.html")));
+}
+
+function sendConfig({ res }) {
+  json(res, 200, {
+    environments: ENVIRONMENTS,
+    scenarios: Object.fromEntries(Object.entries(SCENARIOS).map(([k, v]) => [k, v.label])),
+    activeRunId,
+    links: { grafana: GRAFANA_URL, headlamp: HEADLAMP_URL },
+  });
+}
+
+async function sendPods({ res, url }) {
+  const env = ENVIRONMENTS[url.searchParams.get("env")];
+  if (!env) return json(res, 404, { message: "Environnement inconnu." });
+  return json(res, 200, await kubectlSnapshot(env.namespace));
+}
+
+async function createRun({ req, res }) {
+  if (activeRunId) return json(res, 409, { message: "Un test est déjà en cours." });
+  const params = validateRunRequest(await readBody(req));
+  const run = await startRun(params);
+  return json(res, 201, { id: run.id });
+}
+
+function streamEvents({ req, res, id }) {
+  const run = runs.get(id);
+  if (!run) return json(res, 404, { message: "Run inconnu." });
+  res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
+  for (const event of run.events.slice(-MAX_LOG_LINES * run.params.envs.length)) res.write(`data: ${JSON.stringify(event)}\n\n`);
+  run.clients.add(res);
+  req.on("close", () => run.clients.delete(res));
+}
+
+function stopRun({ res, id }) {
+  const run = runs.get(id);
+  if (!run) return json(res, 404, { message: "Run inconnu." });
+  run.stopped = true;
+  for (const child of run.procs.values()) child.kill("SIGINT"); // k6 s'arrête proprement sur SIGINT
+  return json(res, 202, { stopping: true });
+}
+
+const ROUTES = [
+  ["GET", /^\/$/, sendPage],
+  ["GET", /^\/api\/config$/, sendConfig],
+  ["GET", /^\/api\/pods$/, sendPods],
+  ["POST", /^\/api\/runs$/, createRun],
+  ["GET", /^\/api\/runs\/([\w-]+)\/events$/, streamEvents],
+  ["POST", /^\/api\/runs\/([\w-]+)\/stop$/, stopRun],
+];
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   try {
-    if (req.method === "GET" && url.pathname === "/") {
-      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      return res.end(await readFile(join(HERE, "index.html")));
+    for (const [method, pattern, handle] of ROUTES) {
+      const match = req.method === method && pattern.exec(url.pathname);
+      if (match) return await handle({ req, res, url, id: match[1] });
     }
-
-    if (req.method === "GET" && url.pathname === "/api/config") {
-      return json(res, 200, {
-        environments: ENVIRONMENTS,
-        scenarios: Object.fromEntries(Object.entries(SCENARIOS).map(([k, v]) => [k, v.label])),
-        activeRunId,
-        links: { grafana: GRAFANA_URL, headlamp: HEADLAMP_URL },
-      });
-    }
-
-    if (req.method === "GET" && url.pathname === "/api/pods") {
-      const env = ENVIRONMENTS[url.searchParams.get("env")];
-      if (!env) return json(res, 404, { message: "Environnement inconnu." });
-      return json(res, 200, await kubectlSnapshot(env.namespace));
-    }
-
-    if (req.method === "POST" && url.pathname === "/api/runs") {
-      if (activeRunId) return json(res, 409, { message: "Un test est déjà en cours." });
-      const params = validateRunRequest(await readBody(req));
-      const run = await startRun(params);
-      return json(res, 201, { id: run.id });
-    }
-
-    const eventsMatch = url.pathname.match(/^\/api\/runs\/([\w-]+)\/events$/);
-    if (req.method === "GET" && eventsMatch) {
-      const run = runs.get(eventsMatch[1]);
-      if (!run) return json(res, 404, { message: "Run inconnu." });
-      res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache", Connection: "keep-alive" });
-      for (const event of run.events.slice(-MAX_LOG_LINES * run.params.envs.length)) res.write(`data: ${JSON.stringify(event)}\n\n`);
-      run.clients.add(res);
-      req.on("close", () => run.clients.delete(res));
-      return;
-    }
-
-    const stopMatch = url.pathname.match(/^\/api\/runs\/([\w-]+)\/stop$/);
-    if (req.method === "POST" && stopMatch) {
-      const run = runs.get(stopMatch[1]);
-      if (!run) return json(res, 404, { message: "Run inconnu." });
-      run.stopped = true;
-      for (const child of run.procs.values()) child.kill("SIGINT"); // k6 s'arrête proprement sur SIGINT
-      return json(res, 202, { stopping: true });
-    }
-
     json(res, 404, { message: "Introuvable." });
   } catch (err) {
     json(res, 400, { message: err.message });

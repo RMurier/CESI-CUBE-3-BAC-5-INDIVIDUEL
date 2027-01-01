@@ -15,15 +15,19 @@ namespace Notification.Api.Tests;
 public sealed class EmailConfirmationRequestedConsumerTests(NotificationApiFactory factory) : IClassFixture<NotificationApiFactory>
 {
     [Fact]
-    public async Task Handling_the_event_does_not_throw_even_without_a_real_SMTP_server()
+    public async Task The_confirmation_link_is_sent_with_its_token()
     {
-        using IServiceScope scope = factory.Services.CreateScope();
+        RecordingEmailSender emails = new();
+        using IServiceScope scope = factory.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IEmailSender>(emails))).Services.CreateScope();
         EmailConfirmationRequestedConsumer consumer = new(
             Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<EmailConfirmationRequestedConsumer>.Instance);
         EmailConfirmationRequestedEvent requested = new(
             Guid.NewGuid(), "buyer@example.com", "opaque-token", DateTimeOffset.UtcNow.AddHours(48));
 
         await ConsumerTestHelper.HandleAsync(consumer, requested, scope.ServiceProvider);
+
+        EmailContent email = Assert.Single(emails.Sent);
+        Assert.Contains("opaque-token", email.ButtonUrl, StringComparison.Ordinal);
     }
 
     [Theory]

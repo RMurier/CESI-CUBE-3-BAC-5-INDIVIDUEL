@@ -21,7 +21,7 @@ public sealed class SmtpEmailSenderTests
     }
 
     [Fact]
-    public async Task SendAsync_does_not_throw_when_the_user_email_cannot_be_resolved()
+    public async Task SendAsync_reports_a_failure_when_the_user_email_cannot_be_resolved()
     {
         HttpClient httpClient = new(new StubHandler(HttpStatusCode.NotFound)) { BaseAddress = new Uri("http://identity.test") };
         StaticHttpClientFactory factory = new(httpClient);
@@ -31,6 +31,8 @@ public sealed class SmtpEmailSenderTests
         SmtpEmailSender sender = new(factory, configuration, NullLogger<SmtpEmailSender>.Instance);
 
         // L'email introuvable (404) fait retourner avant toute tentative SmtpClient, aucune exception attendue.
-        await sender.SendAsync(Guid.NewGuid(), new EmailContent("Sujet", "Titre", "Corps", "Voir", "https://collector.test"));
+        bool sent = await sender.SendAsync(Guid.NewGuid(), new EmailContent("Sujet", "Titre", "Corps", "Voir", "https://collector.test"));
+
+        Assert.False(sent);
     }
 }

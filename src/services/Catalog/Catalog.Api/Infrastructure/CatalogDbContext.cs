@@ -5,6 +5,8 @@ namespace Catalog.Api.Infrastructure;
 
 public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options) : DbContext(options)
 {
+    private const string MoneyColumnType = "decimal(10,2)";
+
     public const string ActiveOrderIndex = "UX_Orders_ArticleId_Active";
     public const string ActiveOfferIndex = "UX_Offers_ArticleId_BuyerId_Active";
 
@@ -51,8 +53,8 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         {
             entity.HasKey(a => a.Id);
             entity.Property(a => a.Title).HasMaxLength(200).IsRequired();
-            entity.Property(a => a.Price).HasColumnType("decimal(10,2)");
-            entity.Property(a => a.ShippingCost).HasColumnType("decimal(10,2)");
+            entity.Property(a => a.Price).HasColumnType(MoneyColumnType);
+            entity.Property(a => a.ShippingCost).HasColumnType(MoneyColumnType);
             entity.HasMany(a => a.Photos).WithOne().HasForeignKey(p => p.ArticleId);
         });
 
@@ -88,12 +90,12 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
             entity.HasIndex(o => o.ArticleId, ActiveOrderIndex).IsUnique().HasFilter("[Status] <> N'Cancelled'");
             entity.HasIndex(o => o.CheckoutSessionId);
             entity.Property(o => o.ArticleTitle).HasMaxLength(200).IsRequired();
-            entity.Property(o => o.ItemPrice).HasColumnType("decimal(10,2)");
-            entity.Property(o => o.ShippingCost).HasColumnType("decimal(10,2)");
+            entity.Property(o => o.ItemPrice).HasColumnType(MoneyColumnType);
+            entity.Property(o => o.ShippingCost).HasColumnType(MoneyColumnType);
             entity.Property(o => o.CheckoutSessionId).HasMaxLength(255);
             entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
-            entity.Property(o => o.CommissionAmount).HasColumnType("decimal(10,2)");
-            entity.Property(o => o.PaymentFee).HasColumnType("decimal(10,2)");
+            entity.Property(o => o.CommissionAmount).HasColumnType(MoneyColumnType);
+            entity.Property(o => o.PaymentFee).HasColumnType(MoneyColumnType);
             entity.Property(o => o.TransferId).HasMaxLength(64);
             entity.Property(o => o.SellerAccountId).HasMaxLength(64).IsRequired();
             // Montants dérivés des valeurs figées : non persistés.
@@ -105,7 +107,7 @@ public sealed class CatalogDbContext(DbContextOptions<CatalogDbContext> options)
         modelBuilder.Entity<Offer>(entity =>
         {
             entity.HasKey(o => o.Id);
-            entity.Property(o => o.Amount).HasColumnType("decimal(10,2)");
+            entity.Property(o => o.Amount).HasColumnType(MoneyColumnType);
             entity.Property(o => o.Status).HasConversion<string>().HasMaxLength(16);
             // Une seule offre en cours ou acceptée par acheteur et par article, garanti par la base.
             entity.HasIndex(o => new { o.ArticleId, o.BuyerId }, ActiveOfferIndex).IsUnique().HasFilter("[Status] IN (N'Pending', N'Accepted')");
