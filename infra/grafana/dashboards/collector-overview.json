@@ -33,10 +33,19 @@
         {
           "refId": "A",
           "expr": "sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\"}[1m]))",
-          "legendFormat": "{{service}} ({{namespace}})",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -65,10 +74,19 @@
         {
           "refId": "A",
           "expr": "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_request_duration_seconds_bucket{namespace=~\"$namespace\"}[1m])))",
-          "legendFormat": "{{service}} ({{namespace}})",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -97,10 +115,19 @@
         {
           "refId": "A",
           "expr": "sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",code=~\"5..\"}[1m])) / sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\"}[1m]))",
-          "legendFormat": "{{service}} ({{namespace}})",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -129,10 +156,19 @@
         {
           "refId": "A",
           "expr": "sum by (service, namespace) (up{namespace=~\"$namespace\"})",
-          "legendFormat": "{{service}} ({{namespace}})",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -161,10 +197,19 @@
         {
           "refId": "A",
           "expr": "sum by (pod, namespace) (rate(process_cpu_seconds_total{namespace=~\"$namespace\"}[1m]))",
-          "legendFormat": "{{pod}} ({{namespace}})",
+          "legendFormat": "{{namespace}} · {{pod}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -193,10 +238,19 @@
         {
           "refId": "A",
           "expr": "sum by (pod, namespace) (process_working_set_bytes{namespace=~\"$namespace\"})",
-          "legendFormat": "{{pod}} ({{namespace}})",
+          "legendFormat": "{{namespace}} · {{pod}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -225,10 +279,19 @@
         {
           "refId": "A",
           "expr": "sum by (queue, namespace) (rabbitmq_detailed_queue_messages_ready{namespace=~\"$namespace\"}) or sum by (namespace) (rabbitmq_queue_messages_ready{namespace=~\"$namespace\"})",
-          "legendFormat": "{{queue}} {{namespace}}",
+          "legendFormat": "{{namespace}} · {{queue}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
@@ -261,6 +324,15 @@
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
           }
         }
       ]
