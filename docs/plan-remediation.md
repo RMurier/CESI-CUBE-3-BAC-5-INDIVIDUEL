@@ -1,7 +1,7 @@
 # Plan de remédiation
 
 Limites assumées du POC Collector.shop, avec leur impact, leur priorité et la piste de correction.
-Source : section « Limites connues / dette assumée » du [README](../README.md) (au 2026-12-27) et
+Source : section « Limites connues / dette assumée » du [README](../README.md) (au 2027-01-01) et
 `infra/helm/collector/values-dev.yaml`. Une limite ajoutée au README doit aussi être ajoutée ici.
 
 **Priorités**
@@ -14,11 +14,11 @@ Source : section « Limites connues / dette assumée » du [README](../README.md
 
 | N° | Limite | Impact | Priorité | Piste |
 |---|---|---|---|---|
-| L1 | Pas de remboursement ni de litige sur la commission Stripe Connect | Une vente annulée ou contestée se règle à la main dans le tableau de bord Stripe, commission comprise | P1 | Gérer `charge.refunded` et `charge.dispute.*` par webhook, avec un remboursement inverse de la commission (`refund_application_fee`) |
+| L1 | Pas de remboursement ni de litige | Une vente annulée ou contestée se règle à la main dans le tableau de bord Stripe. Le vendeur n'est payé qu'après la réception : avant, il suffit de rembourser l'acheteur ; après, il faut aussi reprendre l'argent au vendeur | P1 | Gérer `charge.refunded` et `charge.dispute.*` par webhook ; reprendre le versement au vendeur (`transfer reversal`) s'il a eu lieu |
 | L2 | Pas d'outbox transactionnelle | Toute publication faite après le commit est perdue si RabbitMQ est absent. Commande payée : acheteur et vendeur ne sont pas notifiés, sans relance (le webhook rejoué est idempotent et ne republie pas). Article soumis : il reste en attente de contrôle. Inscription : l'email de confirmation ne part pas. Échec de publication constaté au scénario S5 de l'[expérimentation](experimentation.md) | P1 | Table outbox écrite dans la même transaction que la commande, publiée par une tâche de fond avec reprise |
-| L3 | Pas de remboursement automatique en cas de double paiement | Seul le refus d'une 2ᵉ commande `Pending` de moins de 30 min empêche deux paiements du même objet ; au-delà, un double paiement se rembourse à la main | P2 | Remboursement automatique du second paiement à la réception du webhook, en s'appuyant sur L1 |
+| L3 | Pas de remboursement automatique d'un paiement arrivé trop tard | Deux paiements du même objet sont empêchés par la base. Il reste un cas rare : un paiement qui aboutit sur une commande déjà annulée ou un article retiré se rembourse à la main, après une alerte dans Omnia | P2 | Remboursement automatique à la réception du webhook, en s'appuyant sur L1 |
 | L4 | CSP avec `'unsafe-inline'` sur `script-src` | Une injection de script inline n'est plus bloquée par la CSP : la protection XSS repose sur l'échappement de React seul | P1 | Nonce par requête généré dans le middleware Next.js et transmis aux scripts d'hydratation, puis retrait de `'unsafe-inline'` |
-| L5 | Schéma créé par `EnsureCreated` et SQL idempotent | Chaque évolution de schéma sur une base déployée demande un script manuel (`CatalogSchemaUpgrades`, `IdentitySchemaUpgrades`), sans historique ni retour arrière | P2 | Migrations EF Core par service, appliquées au démarrage ou par un job Helm avant le déploiement |
+| L5 | Schéma créé par `EnsureCreated` et SQL idempotent | Chaque évolution de schéma sur une base déployée demande un script manuel (`<Service>SchemaUpgrades`), sans historique ni retour arrière | P2 | Migrations EF Core par service, appliquées au démarrage ou par un job Helm avant le déploiement |
 | L6 | Prometheus sans persistance, alerting limité | Un redémarrage du pod efface l'historique (rétention 2 j en `emptyDir`) ; seule une règle Grafana (redémarrages de pods fréquents) alerte, relayée vers Omnia : une hausse de latence ou du taux d'erreur n'alerte personne | P2 | Volume persistant, puis règles Grafana sur le p95 et le taux d'erreur, relayées vers Omnia comme l'existante (pas d'Alertmanager, décision du README §4 « Stack de monitoring ») |
 | L7 | JWT d'accès non révocable avant expiration (15 min) | Un compte suspendu peut encore publier un article ou écrire dans le chat pendant 15 min ; une connexion SignalR ouverte reste active | P2 | Catalog et Chat tiennent la liste des comptes suspendus via `UserSuspendedEvent`, refusent leurs actions et ferment les connexions SignalR |
 | L8 | Ressources réduites (nœud partagé) et HPA de démo en dev | Les mesures de charge ne reflètent pas la capacité d'une production sur nœud dédié (détail ci-dessous) | P3 | Sur un nœud dédié, relever les `requests` de prod d'après des mesures k6 ; garder le réglage de démo en dev |
@@ -36,37 +36,46 @@ fondé sur le code et les résultats ci-dessous ; aucun test d'intrusion n'a ét
 | Ordre | Risque | Probabilité | Impact | Criticité | Pourquoi |
 |---|---|---|---|---|---|
 | 1 | L4 + L9, XSS et vol de jetons | 2 | 3 | **6** | Les deux se combinent : un script injecté n'est pas bloqué et trouve les jetons |
-| 2 | L12, pas de sauvegarde | 2 | 3 | **6** | Un disque unique, déjà saturé le 2026-12-13 |
+| 2 | L12, pas de sauvegarde | 2 | 3 | **6** | Un disque unique ; celui de l'ancien serveur a saturé le 2026-12-13 |
 | 3 | L2, événement perdu si le broker est absent | 2 | 2 | **4** | Redémarrage du broker mesuré à environ 27 s |
 | 4 | L11, SQL Server unique | 2 | 2 | **4** | Un redémarrage coupe tout l'environnement, sans perte de données |
 | 5 | L10, clé JWT partagée | 1 | 3 | **3** | Demande de compromettre un service ; le frontend, le plus exposé, n'a plus la clé |
 | 6 | L7, JWT non révocable | 1 | 2 | **2** | Fenêtre limitée à 15 min |
 | 7 | L13, pas de `securityContext` | 1 | 2 | **2** | Conteneurs déjà sans root |
 
-**Risques corrigés le 2026-12-27** (effectifs au prochain déploiement)
+**Risques corrigés le 2026-12-27**
 
 | Risque | Criticité avant | Correction |
 |---|---|---|
 | Tous les secrets injectés dans tous les pods, frontend compris | 2 × 3 = **6** | Chaque pod ne reçoit que ses clés ; le frontend, aucune |
 | Services connectés à SQL Server avec `sa` | 1 × 3 = **3** | Un utilisateur par service, limité à sa base |
 
+**Autres corrections depuis**
+
+| Risque | Correction |
+|---|---|
+| Deux paiements du même objet | Un index unique n'autorise qu'une commande en attente ou payée par article (L3, réduite) |
+| Article changé après son contrôle | Un nouveau texte ou de nouvelles photos repassent par le contrôle automatique |
+| Texte d'un article refusé lisible par tous | Réservé à son vendeur |
+| Aucun moyen de copier ou d'effacer ses données (RGPD) | Export et suppression par la personne ([ADR 0034](adr/0034-donnees-personnelles.md)) |
+
 **Ce que disent les tests et les scans**
 
 | Source | Résultat | Conséquence |
 |---|---|---|
-| CI du 2026-12-13 (`1a3a7f7`) : NuGet, npm, Trivy | 0 vulnérabilité High ou Critical | Les dépendances ne sont pas le risque principal : la priorité va à la conception et à la configuration |
-| `npm audit` du 2026-12-26 | 1 vulnérabilité modérée (`semver`, GHSA-rfgr-cjwv-66j6) | Sous le seuil bloquant, suivie par Dependabot |
-| SonarQube du 2026-12-13 | 0 vulnérabilité, 0 bug, couverture 83,5 % | L'analyse statique ne voit ni les secrets trop partagés ni L12 : revue d'architecture nécessaire |
+| CI du 2027-01-01 (`69b6b5f`) : NuGet, npm, Trivy | 0 vulnérabilité High ou Critical | Les dépendances ne sont pas le risque principal : la priorité va à la conception et à la configuration |
+| `npm audit` du 2027-01-01 | 1 vulnérabilité modérée (`semver`, GHSA-rfgr-cjwv-66j6), la même que le 2026-12-26 | Sous le seuil bloquant, suivie par Dependabot |
+| SonarQube du 2027-01-01 | 0 vulnérabilité, 0 bug, couverture 89,1 %, dette 0,3 % | L'analyse statique ne voit ni les secrets trop partagés ni L12 : revue d'architecture nécessaire |
 | Expérimentation RabbitMQ du 2026-12-27 | Frontend refusé par le broker ; publication en échec si le broker est absent | NetworkPolicy confirmée ; L2 confirmée |
-| Test de charge k6 | **Pas encore exécuté** | À compléter après la remise en ligne |
+| Test de charge k6 | **Pas encore exécuté** | Application en ligne, script prêt (`load-tests/demo.sh`) : à lancer, puis à analyser ici |
 
 **Déjà en place** : TLS, jetons courts avec rotation et détection de rejeu, limitation de débit sur `/auth/*`,
 webhooks Stripe signés, NetworkPolicies, conteneurs sans root, scans bloquants et SBOM (README, section 8).
 
 ## L8 : Pourquoi les ressources sont réduites, et ce qui est propre à dev
 
-Dev, uat et prod tournent sur le même nœud k3s (4 cœurs, partagé avec d'autres charges). Le
-scheduler pose un pod selon la somme des `requests` de toute la machine, pas selon l'usage réel.
+Dev, uat et prod partagent un seul nœud K3s. Les valeurs ont été réglées sur l'ancien serveur (4 cœurs, partagé
+avec d'autres charges), quitté le 2026-12-30, puis gardées. Le scheduler pose un pod selon la somme des `requests` de toute la machine, pas selon l'usage réel.
 Avec les valeurs d'origine (100m par service), dev et uat réservaient environ 3,9 cœurs pour environ
 0,1 cœur réellement utilisé, et des pods SQL Server d'uat ne pouvaient plus être placés
 (`FailedScheduling: Insufficient cpu`) alors que le nœud n'était utilisé qu'à 52 % ; prod seule

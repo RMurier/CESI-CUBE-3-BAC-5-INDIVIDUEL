@@ -117,7 +117,7 @@ Chaque critère est noté 5/4/2/1 pt. Moyenne convertie en lettre : **A ≥ 4,6*
 | 10 | Qualité de la présentation | Schémas lisibles, démo préparée, discours fluide/structuré, vocabulaire précis |
 
 **Point d'attention critère 5** : il faut un **environnement managé** (pas juste "ça tourne en local
-sur mon poste") → conforte le choix K3s sur OVH plutôt qu'un simple `docker-compose` local.
+sur mon poste") → conforte le choix K3s sur un serveur distant plutôt qu'un simple `docker-compose` local.
 
 **Point d'attention critère 8** : au minimum 2 bonnes pratiques de sécurité doivent être **dans le
 POC lui-même**, pas seulement sur le papier (ex: HTTPS/TLS + JWT, ou JWT + scan de vulnérabilités).
@@ -145,14 +145,14 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Tout effacer | **Bouton du back-office, dev seulement** (`dataReset` dans les valeurs Helm, `DataReset__Enabled`). Les comptes admin restent | 2027-01-01 | Demande utilisateur. Ailleurs, l'endpoint répond 404 et aucun service n'écoute l'évènement. |
 | Modifier ou retirer un article | Le vendeur change le prix ou le colis tout de suite ; **un texte ou des photos modifiés repassent par le contrôle automatique**. Impossible une fois l'article acheté | 2027-01-01 | Demande utilisateur. Sinon, il suffirait de publier une annonce correcte puis de la changer. |
 | Recommandations | **Rangée « Pour vous »** du catalogue, d'après les centres d'intérêt (mots-clés) gardés par Notification | 2027-01-01 | Demandé par le sujet. Le site transmet les mots-clés à Catalog : aucun service ne lit la base d'un autre. |
-| Favoris | **Reportés au PMV2** | 2027-01-01 | Utiles mais pas indispensables au PMV1. |
+| Favoris, publicité ciblée | **Reportés au PMV2** | 2027-01-01 | Utiles mais pas indispensables au PMV1. La publicité sur des sites partenaires est citée par le contexte, pas par la grille. |
 | Notifications | Par sujet (centres d'intérêt, offres de prix) : **sur le site ou non, et email tout de suite, un résumé par jour ou jamais**. Commandes et sécurité du compte : toujours | 2027-01-01 | Demande utilisateur et du sujet. Le résumé part d'Airflow (`collector_send_notification_digests`), pas d'un scheduler dans le service. |
 | Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
 | CI/CD | **GitHub + GitHub Actions** | 2026-10-11 | Intégration simple, registre d'images GHCR, Dependabot/CodeQL dispo |
 | Qualité de code | **SonarQube auto-hébergé** (serveur déjà existant côté utilisateur) | 2026-10-11 | Déjà en place, pas de nouvel outil à opérer |
-| Orchestration | **K3s sur un serveur OVH déjà provisionné** | 2026-10-11 | Remplit l'exigence "environnement managé" du critère #5 |
+| Orchestration | **K3s sur un serveur dédié au projet** : OVH à l'origine, VPS Hostinger depuis le 2026-12-30 | 2026-10-11 | Remplit l'exigence "environnement managé" du critère #5 |
 | Entrée réseau / Gateway | **Traefik** (fourni nativement par k3s), **pas de gateway applicatif custom** (YARP abandonné) | 2026-10-11 | Traefik déjà présent sur le serveur OVH, routage HTTP/HTTPS direct vers chaque service K8s (IngressRoute), chaque service valide son propre JWT. Moins de code à maintenir pour un solo dev |
 | Environnements | **3 environnements : dev, uat, prod**, chacun un namespace K8s dédié (`collector-dev`, `collector-uat`, `collector-prod`) | 2026-10-11 | Un seul chart Helm, une valeur par environnement, déployable sans changement de template |
 | Secrets | **Infisical**, synchronisé vers K8s via l'Infisical Secrets Operator | 2026-10-11 | Demandé explicitement par l'utilisateur |
@@ -165,8 +165,8 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Nom de domaine | **romainmurier.com** : `dev.collector.romainmurier.com` (dev), `uat.collector.romainmurier.com` (uat), `collector.romainmurier.com` (prod) | 2026-10-14 | Domaine personnel de l'utilisateur, déjà configurable (DNS + cert-manager/Let's Encrypt) |
 | Séparation des secrets | **GitHub** (secrets de **repo**, une seule valeur de chaque) = secrets d'infra CI/CD : `KUBE_CONFIG_B64`, `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET`, `SONAR_HOST_URL`/`SONAR_TOKEN`. **Infisical** = secrets applicatifs uniquement, jamais lus par la CI, synchronisés en continu vers K8s par l'Infisical Secrets Operator (`resyncInterval: 60`), dont le Secret d'auth (`infisical-machine-identity`) est lui-même reprovisionné à chaque déploiement via `--set` depuis les GitHub Secrets ci-dessus | 2026-10-15 | Les 3 environnements tournent sur le **même cluster OVH physique** : ce sont des valeurs identiques pour dev/uat/prod, donc secret de repo (pas de secret d'environnement : le job `deploy-prod` est déjà bloqué par l'approbation reviewer via `environment: production`, dupliquer la valeur n'ajoutait aucune barrière réelle en plus). Objectif annexe : changer de serveur (nouveau `KUBE_CONFIG_B64`) ne doit demander aucune étape manuelle côté Infisical, satisfait en faisant provisionner `infisical-machine-identity` par le chart lui-même |
 | Mot de passe SQL Server par service | `MSSQL_PASSWORD__<service>` : un utilisateur `collector_<service>` par service ; `MSSQL_SA_PASSWORD` réservé à l'initialisation. Chaque pod ne reçoit que ses propres secrets | 2026-12-27 | Remplace « un `sa` par service » (2026-10-16) : plus aucun service n'est administrateur de SQL Server |
-| Paiement | **Tout se passe sur le site** (Stripe en mode test, invisible) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Portefeuille » et envoyés à Stripe sous forme de jetons. Collector encaisse, garde **5 %** (sur article + port, montant **figé et persisté** dans `Order.CommissionAmount`) et les **frais de port**. Quand l'acheteur confirme la réception, le prix de l'article moins la commission va dans le **portefeuille** du vendeur, qui le vire vers son RIB quand il veut. Le vendeur n'a aucun accès à Stripe ; un vendeur dont le compte n'est pas prêt ne peut pas vendre. Code derrière `IPaymentGateway` (ADR 0021) | 2026-10-20, révisé le 2026-12-31 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo, personne ne quitte le site (exigences utilisateur) |
-| Traitements récurrents | **Airflow existant** de l'utilisateur (aucune nouvelle instance) : endpoints `/internal/*` protégés par `X-Maintenance-Key` (404 si clé absente) appelés par 3 DAGs (`collector_expire_pending_orders`, `collector_purge_refresh_tokens`, `collector_commission_report`), pas de scheduler dans les services. Convention des dépôts `{app}-airflow` : fichiers à plat préfixés `collector_`, un fichier par DAG. dev **et** uat partagent l'instance dev (`/opt/airflow-dev`), une tâche par environnement (`expand`), prod sur `/opt/airflow-prod` | 2026-10-20 | Un seul fichier par DAG pour 2 environnements, aucune collision avec omnia/porty (préfixe), l'instance dev ne peut pas atteindre la prod |
+| Paiement | **Tout se passe sur le site** (Stripe en mode test, invisible) : champs carte dans la page de commande, identité et RIB du vendeur saisis dans « Portefeuille » et envoyés à Stripe sous forme de jetons. Collector encaisse, garde **5 %** (sur l'article seul, voir « Commission », montant **figé et persisté** dans `Order.CommissionAmount`) et les **frais de port**. Quand l'acheteur confirme la réception, le prix de l'article moins la commission va dans le **portefeuille** du vendeur, qui le vire vers son RIB quand il veut. Le vendeur n'a aucun accès à Stripe ; un vendeur dont le compte n'est pas prêt ne peut pas vendre. Code derrière `IPaymentGateway` (ADR 0021) | 2026-10-20, révisé le 2026-12-31 | Aucune donnée de carte ni bancaire chez Collector (périmètre PCI minimal), commission réellement prélevée même en démo, personne ne quitte le site (exigences utilisateur) |
+| Traitements récurrents | **Airflow existant** de l'utilisateur (aucune nouvelle instance) : endpoints `/internal/*` protégés par `X-Maintenance-Key` (404 si clé absente) appelés par 6 DAGs au 2027-01-01 ([liste](infra/airflow/README.md)), pas de scheduler dans les services. Convention des dépôts `{app}-airflow` : fichiers à plat préfixés `collector_`, un fichier par DAG. dev **et** uat partagent l'instance dev (`/opt/airflow-dev`), une tâche par environnement (`expand`), prod sur `/opt/airflow-prod` | 2026-10-20 | Un seul fichier par DAG pour 2 environnements, aucune collision avec omnia/porty (préfixe), l'instance dev ne peut pas atteindre la prod |
 | Stack de monitoring | **Prometheus + kube-state-metrics + Grafana + Headlamp**, un chart par dossier (`infra/prometheus`, `infra/kube-state-metrics`, `infra/grafana`, `infra/headlamp`), un seul namespace `collector-monitoring` pour les 3 environnements. **Pas d'ArgoCD** (le pipeline fait déjà `helm upgrade`), pas de Loki (logs = Omnia), pas d'Alertmanager. Mot de passe admin Grafana dans Infisical (`/monitoring`). Headlamp en lecture seule (jeton `view`) | 2026-10-20 | RAM limitée sur un serveur unique ; voir les pods se créer pendant les tests de charge sans outil GitOps |
 | Déploiements annexes | Monitoring (`deploy-prometheus`, `deploy-kube-state-metrics`, `deploy-headlamp`, `deploy-grafana` : un job par chart) et DAGs Airflow (`deploy-airflow`) se déploient **en parallèle** de `deploy-dev/uat/prod` et entre eux, avec les mêmes conditions : `needs: build-and-push`, mêmes branches, mêmes environnements GitHub (approbation « production » sur master) | 2026-10-20 | « Mis à jour à chaque push comme l'application » (exigence utilisateur) ; scindé en 4 jobs (un seul job monitoring jugé trop gros) |
 | Interface de test de charge | **Serveur local Node sans dépendance** (`load-tests/ui`) : k6 sur 1 à N environnements en parallèle, logs en direct, panneau pods/HPA via kubectl, envoi des métriques k6 vers Prometheus (remote-write via port-forward) | 2026-10-20 | Démo configurable sans ligne de commande ; prod plafonnée et confirmée |
@@ -223,7 +223,7 @@ flowchart TB
 
     U -->|"HTTPS"| TR
     TR --> FE
-    TR -->|"/api/auth"| ID
+    TR -->|"/api/identity"| ID
     TR -->|"/api/catalog"| CS
     TR -->|"/hubs/chat, WebSocket"| CH
     TR -->|"/api/notifications"| NO
@@ -238,12 +238,13 @@ flowchart TB
     NO --> SMTP
     INF --> SEC
 
-    ID -.->|"EmailConfirmationRequested, UserSuspended"| MQ
-    CS -.->|"ArticleSubmitted, ArticlePublished, PriceChanged, OrderPaid"| MQ
+    ID -.->|"EmailConfirmationRequested, PasswordResetRequested, UserSuspended, UserDeleted"| MQ
+    CS -.->|"ArticleSubmitted, ArticlePublished, PriceChanged, OfferChanged, OrderPaid, OrderShipped, OrderReceived"| MQ
     MO -.->|"ArticleModerationResult"| MQ
     MQ -.->|"ArticleSubmitted, PriceChanged"| MO
     MQ -.->|"ArticleModerationResult, UserSuspended"| CS
-    MQ -.->|"ArticlePublished, PriceChanged, OrderPaid, EmailConfirmationRequested"| NO
+    MQ -.->|"OfferChanged, OrderPaid, OrderShipped, OrderReceived"| CH
+    MQ -.->|"ArticlePublished, PriceChanged, OfferChanged, commandes, emails de compte"| NO
 
     PR -->|"/metrics, port 9090"| CS
     GR --> PR
@@ -270,7 +271,7 @@ flowchart TB
    `GET /articles` catalogue public ; la boutique reste un rangement interne, et le site n'appelle plus que `/shops/mine`),
    `GET /articles/{id}/photos/{photoId}`, `GET /parcel-sizes` (frais de port par taille de colis),
    `GET /commission-rate` (le vendeur voit ce qu'il gagne avant de vendre),
-   `PUT /articles/{id}/price`, `PUT` et `DELETE /articles/{id}` (modifier, retirer), `GET /articles/recommended` ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
+   `PUT /articles/{id}/price`, `PUT` et `DELETE /articles/{id}` (modifier, retirer), `GET /articles/recommended` (centres d'intérêt) ; seul le vendeur propriétaire de la boutique peut y publier ou changer un prix),
    publication des événements `ArticleSubmittedEvent` / `ArticlePublishedEvent` / `PriceChangedEvent` /
    `OrderPaidEvent`, consomme `ArticleModerationResultEvent` pour faire passer l'article en ligne.
    **Commandes et paiement** : `POST /orders` (réserve l'article, commission 5 % retenue), `GET /orders/mine`, `GET /orders/sales`,
@@ -287,9 +288,9 @@ flowchart TB
    (anti-contournement du paiement, `PersonalDataFilter`).
 4. **Notification** (`src/services/Notification/Notification.Api`) : `POST /subscriptions` (centres
    d'intérêt acheteur), `GET` et `PUT /preferences` (choix de la personne),
-   `POST /internal/maintenance/send-digests` (résumé quotidien, appelé par Airflow), consomme `ArticlePublishedEvent` et notifie (in-app + email stub via
-   `IEmailSender`, fournisseur SMTP réel à brancher plus tard) les acheteurs dont un mot-clé matche ;
-   consomme aussi `OrderPaidEvent` (confirmation à l'acheteur, « article vendu » au vendeur).
+   `POST /internal/maintenance/send-digests` (résumé quotidien, appelé par Airflow), consomme `ArticlePublishedEvent` et `PriceChangedEvent`, et prévient
+   (sur le site et par email SMTP, selon leurs choix) les acheteurs dont un mot-clé correspond. Consomme aussi `OfferChangedEvent`,
+   les événements de commande (payée, envoyée, reçue) et les emails de compte (confirmation, mot de passe oublié).
 5. **Moderation/Fraud** (`src/services/Moderation/Moderation.Api`) : consomme `ArticleSubmittedEvent`
    (règles auto. : prix/description/titre) et publie `ArticleModerationResultEvent` ; consomme aussi
    `PriceChangedEvent` pour flaguer les variations de prix suspectes (> 50 %). Trace d'audit persistée
@@ -306,8 +307,8 @@ flowchart TB
 **Hors services** (dossier `infra/`) : `helm/collector` (l'application), `prometheus`, `kube-state-metrics`, `grafana`,
 `headlamp` (monitoring) et `airflow` (DAGs de maintenance + déploiement vers l'Airflow existant).
 
-**Traefik** n'est pas un service applicatif du repo : c'est l'ingress déjà présent sur le cluster k3s
-OVH, configuré via les `IngressRoute`/`Middleware` du chart Helm (`infra/helm/collector`).
+**Traefik** n'est pas un service applicatif du repo : c'est l'ingress fourni par K3s
+sur le serveur, configuré via les `IngressRoute`/`Middleware` du chart Helm (`infra/helm/collector`).
 
 **Fil rouge "fonctionnalité métier"** (critère grille #3) : *publication d'un article avec contrôle
 automatisé avant mise en ligne*, couvre Catalog (soumission), Moderation (règles auto.), Notification
@@ -428,7 +429,7 @@ flowchart TD
 **Séparation stricte des deux magasins de secrets** (décision 2026-10-15, voir section 4) :
 - **GitHub** (Secrets de **repo** : une seule valeur de chaque, les 3 environnements tournant sur
   le même cluster physique) : uniquement des secrets d'**infra CI/CD**, `KUBE_CONFIG_B64` (accès
-  au cluster OVH), `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET` (clientId/clientSecret de la
+  au cluster), `INFISICAL_CLIENT_ID`/`INFISICAL_CLIENT_SECRET` (clientId/clientSecret de la
   Machine Identity Infisical), `SONAR_HOST_URL`/`SONAR_TOKEN`. Le pipeline ne lit **jamais** de
   secret applicatif depuis Infisical : il décode `KUBE_CONFIG_B64` pour parler au cluster, et passe
   `INFISICAL_CLIENT_ID`/`SECRET` à Helm via `--set-string` pour (re)créer le Secret K8s
@@ -442,7 +443,7 @@ flowchart TD
   (`resyncInterval: 60`, `templates/infisical-secret.yaml`) : changer une valeur dans Infisical la
   propage automatiquement en ~60s, sans passer par la CI.
 
-**Automatisation du changement de serveur** : si le cluster OVH change un jour, seul
+**Automatisation du changement de serveur** : si le serveur change (fait le 2026-12-30), seul
 `KUBE_CONFIG_B64` doit être mis à jour dans GitHub Secrets : le prochain push redéploie et
 reprovisionne automatiquement `infisical-machine-identity` dans les 3 namespaces (plus de
 `kubectl create secret` manuel). Seuls les prérequis vraiment cluster-level (Traefik, cert-manager,
@@ -504,22 +505,28 @@ Il n'y a pas de contrôle avant commit : le premier contrôle automatique est la
 
 ## 9. Indicateurs de qualité logicielle (ISO 25010)
 
-> Seuils validés le 2026-12-13. Mesures de la CI du 2026-12-13 (`1a3a7f7`, branche `develop`).
+> Seuils validés le 2026-12-13. Mesures de la CI du 2027-01-01 (`69b6b5f`, branche `develop`).
 
 | Indicateur | Caractéristique ISO 25010 | Seuil | Mesure | Contrôle |
 |---|---|---|---|---|
-| Couverture de tests | Fiabilité, maintenabilité | ≥ 80 % | **83,5 %** (code complet) | Quality Gate, bloquant |
-| Ratio de dette technique | Maintenabilité | ≤ 5 % (note A) | À lire au prochain passage de la CI ; 79 code smells ouverts, dont 3 bloquants | Job `sonar`, bloquant au-delà de 5 % |
+| Couverture de tests | Fiabilité, maintenabilité | ≥ 80 % | **89,1 %** (83,5 % le 2026-12-13) | Quality Gate, bloquant |
+| Ratio de dette technique | Maintenabilité | ≤ 5 % (note A) | **0,3 %** ; 152 code smells ouverts, dont 3 bloquants | Job `sonar`, bloquant au-delà de 5 % |
 | Vulnérabilités High ou Critical | Sécurité | 0 | **0** | NuGet, `npm audit` et Trivy, bloquants |
 | p95 du catalogue à 50 utilisateurs | Efficacité | < 500 ms, moins de 1 % d'erreurs | **Pas encore mesuré** | k6 (`load-tests/catalog-read.js`), hors pipeline |
+
+**Calcul du ratio de dette** : temps estimé par SonarQube pour corriger tous les code smells, divisé par le temps
+estimé pour écrire le code (30 min par ligne). Ici, 14 397 lignes donnent environ 7 200 h d'écriture ; 0,3 % représente
+donc une vingtaine d'heures de correction. SonarQube donne la note A jusqu'à 5 %. C'est une estimation statique : elle ne
+voit pas la dette d'architecture (outbox, migrations), suivie dans le [plan de remédiation](docs/plan-remediation.md).
 
 **Rôle contre la dette** : la couverture limite les régressions, le ratio borne le coût de correction
 accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révèle une dérive invisible dans le code.
 
 **Axes d'amélioration**
 
-1. Couvrir le code peu testé : `ChatHub` (13,6 %), `SmtpEmailSender` (48,6 %), `RabbitMqEventBus` (55,4 %).
-2. Corriger les 3 code smells bloquants, puis les 7 critiques.
+1. Couvrir le code peu testé : `SmtpEmailSender` (39,5 %), `SalesMetrics` (48,3 %), `RabbitMqEventBus` (55,4 %).
+2. Corriger les 3 code smells bloquants, puis les 11 critiques. Leur nombre total est passé de 79 à 152 depuis le
+   2026-12-13 avec les nouvelles fonctions : le ratio reste bas, mais la tendance est à surveiller.
 3. Mesurer le p95 et confirmer ou réviser son seuil.
 
 ---
@@ -541,7 +548,7 @@ accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révè
 │   │   ├── Identity/Identity.Api/      ← comptes, JWT + refresh tokens, rate limiting
 │   │   ├── Catalog/Catalog.Api/        ← articles, commandes Stripe Connect, événements
 │   │   ├── Chat/Chat.Api/              ← SignalR + filtrage anti-contournement
-│   │   ├── Notification/Notification.Api/ ← abonnements + emails stub
+│   │   ├── Notification/Notification.Api/ ← centres d'intérêt, choix, emails et résumé quotidien
 │   │   └── Moderation/Moderation.Api/  ← règles auto. + audit trail + IFraudDetector
 │   │       (chaque *.Api/ contient : Dockerfile, appsettings.json, appsettings.Development.json)
 │   └── frontend/web/                ← Next.js (App Router, TypeScript, Tailwind), Dockerfile
@@ -567,8 +574,8 @@ accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révè
     └── dependabot.yml              ← mises à jour NuGet, npm, Docker, Actions
 ```
 
-**État des tests** (CI du 2026-12-13, `1a3a7f7`) : 70 tests unitaires, 102 tests d'intégration et 2 tests
-d'acceptation .NET, 99 tests Jest (21 suites), tous verts. Les tests d'intégration et d'acceptation demandent
+**État des tests** (CI du 2027-01-01, `69b6b5f`) : 136 tests unitaires, 208 tests d'intégration et 2 tests
+d'acceptation .NET, 269 tests Jest, tous verts. Les tests d'intégration et d'acceptation demandent
 Docker : ils tournent en CI.
 
 ---
@@ -736,7 +743,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 
 ### Étape 4 bis : Traitements récurrents (Airflow)
 - [x] Endpoints `/internal/*` protégés par clé `X-Maintenance-Key` (404 si `Maintenance__ApiKey` absente) : expiration des commandes `Pending`, purge des refresh tokens, rapport de commissions
-- [x] 3 DAGs Airflow (`infra/airflow/dags/collector_*.py`, convention `{app}_config.py` / `{app}_{dag}.py` des dépôts omnia-airflow et porty-airflow), une tâche par environnement
+- [x] 6 DAGs Airflow (`infra/airflow/dags/collector_*.py`, convention `{app}_config.py` / `{app}_{dag}.py` des dépôts omnia-airflow et porty-airflow), une tâche par environnement
 - [x] CI/CD des DAGs vers le serveur Airflow existant (`infra/airflow/deploy-dags.sh`, job `deploy-airflow`, en parallèle de deploy-dev/uat/prod avec les mêmes conditions) : instance dev partagée par dev et uat, fichiers préfixés `collector_` à plat dans `dags/`
 - [x] Interface locale de test de charge multi-environnements avec vue pods/HPA (`load-tests/ui`)
 
@@ -757,7 +764,7 @@ Impact, priorité et piste de chaque limite : [docs/plan-remediation.md](docs/pl
 - **Pas d'outbox transactionnelle** : si RabbitMQ est absent, tout évènement publié après le commit est perdu. Commande payée : pas de notification (le webhook rejoué est idempotent et ne le republie pas) ; article soumis : il reste en attente de contrôle ; inscription : pas d'email de confirmation. Solution : table outbox + publisher en tâche de fond.
 - **Pas de remboursement automatique** : deux paiements du même objet sont empêchés par la base (un index unique n'autorise qu'une commande en attente ou payée par article) ; un paiement arrivé sur une commande annulée se rembourse à la main (alerte dans Omnia).
 - **CSP avec `'unsafe-inline'`** sur `script-src` (hydratation Next.js) : passer à des nonces par requête.
-- **`EnsureCreated`** : les tables `Orders` (Catalog) et `RefreshTokens` (Identity) sont ajoutées aux bases existantes par un SQL idempotent (`CatalogSchemaUpgrades`, `IdentitySchemaUpgrades`), à remplacer par de vraies migrations EF Core.
+- **`EnsureCreated`** : les tables `Orders` (Catalog) et `RefreshTokens` (Identity) sont ajoutées aux bases existantes par un SQL idempotent (`<Service>SchemaUpgrades`), à remplacer par de vraies migrations EF Core.
 - **Prometheus sans persistance** (`emptyDir`, rétention 2 j) et alerting limité à une règle Grafana (redémarrages de pods) : choix assumé vu la RAM disponible.
 - **JWT d'accès non révocable** avant expiration (15 min) ; seul le refresh token est révocable (`/auth/logout`, détection de rejeu). Le site déconnecte un compte suspendu en 30 s environ (`POST /auth/session`), mais son jeton reste accepté par les API : hors du site, il peut encore agir jusqu'à 15 min (publier un article, écrire dans le chat ; une connexion SignalR déjà ouverte reste active). Piste : Catalog et Chat tiennent la liste des comptes suspendus via `UserSuspendedEvent` et refusent ces actions.
 - **Jetons dans `localStorage`** : un script injecté peut les lire. Piste : jeton de rafraîchissement en cookie `HttpOnly`.
