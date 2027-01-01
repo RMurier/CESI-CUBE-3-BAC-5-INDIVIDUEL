@@ -352,8 +352,7 @@
         "regex": "/^(?<value>collector-(?<text>dev|uat|prod))$/",
         "refresh": 2,
         "sort": 1,
-        "includeAll": true,
-        "allValue": "collector-(dev|uat|prod)",
+        "includeAll": false,
         "multi": true,
         "current": {
           "text": [

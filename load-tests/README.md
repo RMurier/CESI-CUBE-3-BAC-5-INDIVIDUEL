@@ -31,11 +31,11 @@ L'interface permet de :
 - **voir les pods se créer** : tableau pods + barre HPA par namespace, rafraîchi toutes les 2 s, nouveaux pods surlignés ;
 - **envoyer les métriques k6 à Prometheus** (case cochée par défaut) : l'interface ouvre un `kubectl port-forward` vers le Prometheus du
   cluster (Prometheus reste fermé à tout autre client) et k6 y pousse ses métriques en `remote-write`. Elles apparaissent dans le
-  dashboard Grafana **« Collector : Scalabilité »** (lien en haut de l'interface), superposées à l'état des pods et du HPA.
+  dashboard Grafana **« Collector : Scalabilité »** (lien en haut de l'interface), dans la section repliée du bas. Le reste du tableau vient des serveurs et se remplit aussi avec `demo.sh`.
   Si le tunnel échoue, le test continue sans et l'interface l'indique.
 
 ### Écran de démo recommandé
-1. **Grafana « Scalabilité »** : utilisateurs virtuels k6 → CPU rapporté au `requests` (avec le seuil de 70 %) → réplicas demandés par le HPA
+1. **Grafana « Scalabilité »** : requêtes reçues → CPU en % du CPU alloué au pod (avec le seuil de 70 %) → réplicas demandés par le HPA
    → réplicas prêts → pods par état → latence p95. La causalité se lit de haut en bas.
 2. **Headlamp** (`https://headlamp.collector.romainmurier.com`) : pods, HPA et événements Kubernetes (`Scheduled`, `Pulling`, `Started`) en direct.
    Connexion avec le jeton en lecture seule : `kubectl -n collector-monitoring get secret headlamp-viewer-token -o jsonpath='{.data.token}' | base64 -d`.

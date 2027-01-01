@@ -20,7 +20,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
+        "w": 8,
         "h": 4
       },
       "fieldConfig": {
@@ -32,8 +32,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=\"$deployment\"}",
-          "legendFormat": "{{namespace}}",
+          "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{deployment}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -55,6 +55,13 @@
           "id": "renameByRegex",
           "options": {
             "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
             "renamePattern": "$1$2"
           }
         }
@@ -62,58 +69,7 @@
     },
     {
       "id": 2,
-      "title": "Réplicas demandés (HPA)",
-      "type": "stat",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "gridPos": {
-        "x": 4,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "{{namespace}}",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "instant": true
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ]
-        },
-        "colorMode": "value",
-        "graphMode": "none"
-      },
-      "transformations": [
-        {
-          "id": "renameByRegex",
-          "options": {
-            "regex": "^collector-(dev|uat|prod)(.*)$",
-            "renamePattern": "$1$2"
-          }
-        }
-      ]
-    },
-    {
-      "id": 3,
-      "title": "Maximum (HPA)",
+      "title": "Pods demandés (HPA)",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
@@ -122,7 +78,7 @@
       "gridPos": {
         "x": 8,
         "y": 0,
-        "w": 4,
+        "w": 8,
         "h": 4
       },
       "fieldConfig": {
@@ -134,8 +90,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "{{namespace}}",
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{horizontalpodautoscaler}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -159,21 +115,28 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
         }
       ]
     },
     {
-      "id": 4,
-      "title": "Utilisateurs virtuels k6",
+      "id": 3,
+      "title": "Pods au maximum (HPA)",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 12,
+        "x": 16,
         "y": 0,
-        "w": 4,
+        "w": 8,
         "h": 4
       },
       "fieldConfig": {
@@ -185,8 +148,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(k6_vus)",
-          "legendFormat": "",
+          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{horizontalpodautoscaler}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -202,20 +165,36 @@
         },
         "colorMode": "value",
         "graphMode": "none"
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ]
     },
     {
-      "id": 5,
-      "title": "Requêtes / s (k6)",
+      "id": 4,
+      "title": "Requêtes / s",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 16,
-        "y": 0,
-        "w": 4,
+        "x": 0,
+        "y": 4,
+        "w": 8,
         "h": 4
       },
       "fieldConfig": {
@@ -227,8 +206,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(k6_http_reqs_total[30s]))",
-          "legendFormat": "",
+          "expr": "sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m]))",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -244,33 +223,49 @@
         },
         "colorMode": "value",
         "graphMode": "none"
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ]
     },
     {
-      "id": 6,
-      "title": "Latence p95 (k6)",
+      "id": 5,
+      "title": "Latence p95",
       "type": "stat",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
       },
       "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
+        "x": 8,
+        "y": 4,
+        "w": 8,
         "h": 4
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "ms"
+          "unit": "s"
         },
         "overrides": []
       },
       "targets": [
         {
           "refId": "A",
-          "expr": "max(k6_http_req_duration_p95)",
-          "legendFormat": "",
+          "expr": "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_request_duration_seconds_bucket{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m])))",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -286,11 +281,85 @@
         },
         "colorMode": "value",
         "graphMode": "none"
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Erreurs 5xx",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "100 * (sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",code=~\"5..\"}[1m])) or 0 * sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m]))) / (sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m])) > 0)",
+          "legendFormat": "{{namespace}} · {{service}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "instant": true
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ]
     },
     {
       "id": 10,
-      "title": "1. Charge générée par k6",
+      "title": "1. Requêtes reçues / s",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -298,13 +367,13 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 8,
         "w": 12,
         "h": 8
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "reqps",
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 15,
@@ -316,17 +385,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(k6_vus)",
-          "legendFormat": "utilisateurs virtuels",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "sum(rate(k6_http_reqs_total[30s]))",
-          "legendFormat": "requêtes / s",
+          "expr": "sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m]))",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -342,7 +402,23 @@
           "mode": "multi"
         }
       },
-      "description": "Ce que le test de charge envoie. Disponible quand le test est lancé depuis l'interface load-tests/ui avec l'envoi vers Prometheus activé."
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ],
+      "description": "Charge reçue par les services choisis, mesurée par eux. Visible pendant tout test, quel que soit son outil."
     },
     {
       "id": 11,
@@ -354,7 +430,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 4,
+        "y": 8,
         "w": 12,
         "h": 8
       },
@@ -399,8 +475,8 @@
         },
         {
           "refId": "B",
-          "expr": "avg by (namespace) (100 * sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"}))",
-          "legendFormat": "{{namespace}} · moyenne (cible du HPA)",
+          "expr": "avg by (namespace, deployment) (label_replace(100 * sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",container!=\"\"}[1m])) / sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",resource=\"cpu\"}), \"deployment\", \"$1\", \"pod\", \"(.+)-[a-z0-9]{8,10}-[a-z0-9]{5}\"))",
+          "legendFormat": "{{namespace}} · {{deployment}} · moyenne (cible du HPA)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -433,6 +509,13 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
         }
       ]
     },
@@ -446,7 +529,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 12,
+        "y": 16,
         "w": 12,
         "h": 8
       },
@@ -465,8 +548,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "{{namespace}} · demandés (desired)",
+          "expr": "kube_horizontalpodautoscaler_status_desired_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{horizontalpodautoscaler}} · demandés (desired)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -474,8 +557,8 @@
         },
         {
           "refId": "B",
-          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "{{namespace}} · créés (current)",
+          "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{horizontalpodautoscaler}} · créés (current)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -483,8 +566,8 @@
         },
         {
           "refId": "C",
-          "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=\"$deployment\"}",
-          "legendFormat": "{{namespace}} · prêts (available)",
+          "expr": "kube_deployment_status_replicas_available{namespace=~\"$namespace\",deployment=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{deployment}} · prêts (available)",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -492,8 +575,8 @@
         },
         {
           "refId": "D",
-          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=\"$deployment\"}",
-          "legendFormat": "{{namespace}} · maximum",
+          "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=~\"$namespace\",horizontalpodautoscaler=~\"$deployment\"}",
+          "legendFormat": "{{namespace}} · {{horizontalpodautoscaler}} · maximum",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -517,6 +600,13 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
         }
       ]
     },
@@ -530,7 +620,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 12,
+        "y": 16,
         "w": 12,
         "h": 8
       },
@@ -552,8 +642,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (phase, namespace) (kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"})",
-          "legendFormat": "{{namespace}} · {{phase}}",
+          "expr": "sum by (phase, namespace, deployment) (label_replace(kube_pod_status_phase{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}, \"deployment\", \"$1\", \"pod\", \"(.+)-[a-z0-9]{8,10}-[a-z0-9]{5}\"))",
+          "legendFormat": "{{namespace}} · {{deployment}} · {{phase}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -577,12 +667,19 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
         }
       ]
     },
     {
       "id": 14,
-      "title": "5. Latence p95 et erreurs (côté k6)",
+      "title": "5. Latence p95 (côté serveur)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -590,13 +687,13 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 24,
         "w": 12,
         "h": 8
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
+          "unit": "s",
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 15,
@@ -609,17 +706,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max(k6_http_req_duration_p95)",
-          "legendFormat": "p95 (ms)",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          }
-        },
-        {
-          "refId": "B",
-          "expr": "100 * max(k6_http_req_failed_rate)",
-          "legendFormat": "erreurs (%)",
+          "expr": "histogram_quantile(0.95, sum by (le, service, namespace) (rate(http_request_duration_seconds_bucket{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m])))",
+          "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -634,7 +722,24 @@
         "tooltip": {
           "mode": "multi"
         }
-      }
+      },
+      "transformations": [
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^collector-(dev|uat|prod)(.*)$",
+            "renamePattern": "$1$2"
+          }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ],
+      "description": "Sans le trajet réseau : plus basse que le p95 affiché par k6."
     },
     {
       "id": 15,
@@ -646,7 +751,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 24,
         "w": 12,
         "h": 8
       },
@@ -689,6 +794,13 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
         }
       ]
     },
@@ -702,7 +814,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 32,
         "w": 12,
         "h": 8
       },
@@ -746,12 +858,19 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
         }
       ]
     },
     {
       "id": 17,
-      "title": "8. Requêtes / s côté serveur (par service)",
+      "title": "8. Erreurs 5xx (%)",
       "type": "timeseries",
       "datasource": {
         "type": "prometheus",
@@ -759,13 +878,13 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 32,
         "w": 12,
         "h": 8
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
+          "unit": "percent",
           "custom": {
             "lineWidth": 2,
             "fillOpacity": 15,
@@ -778,7 +897,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\"}[1m]))",
+          "expr": "100 * (sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\",code=~\"5..\"}[1m])) or 0 * sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m]))) / (sum by (service, namespace) (rate(http_requests_received_total{namespace=~\"$namespace\",pod=~\"$deployment-[a-z0-9]{8,10}-[a-z0-9]{5}\"}[1m])) > 0)",
           "legendFormat": "{{namespace}} · {{service}}",
           "datasource": {
             "type": "prometheus",
@@ -802,6 +921,139 @@
             "regex": "^collector-(dev|uat|prod)(.*)$",
             "renamePattern": "$1$2"
           }
+        },
+        {
+          "id": "renameByRegex",
+          "options": {
+            "regex": "^(.+ · )collector-(.*)$",
+            "renamePattern": "$1$2"
+          }
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "type": "row",
+      "title": "Mesures de k6 (seulement si le test est lancé depuis load-tests/ui avec kubectl)",
+      "collapsed": true,
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "panels": [
+        {
+          "id": 20,
+          "title": "Charge envoyée par k6",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 37,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 15,
+                "spanNulls": true
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(k6_vus)",
+              "legendFormat": "utilisateurs virtuels",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "sum(rate(k6_http_reqs_total[30s]))",
+              "legendFormat": "requêtes / s",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          },
+          "description": "Ce que le test de charge envoie. Disponible quand le test est lancé depuis l'interface load-tests/ui avec l'envoi vers Prometheus activé."
+        },
+        {
+          "id": 21,
+          "title": "Latence p95 et erreurs, vues par k6",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 37,
+            "w": 12,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "lineWidth": 2,
+                "fillOpacity": 15,
+                "spanNulls": true
+              },
+              "min": 0
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "max(k6_http_req_duration_p95)",
+              "legendFormat": "p95 (ms)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            },
+            {
+              "refId": "B",
+              "expr": "100 * max(k6_http_req_failed_rate)",
+              "legendFormat": "erreurs (%)",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "prometheus"
+              }
+            }
+          ],
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom"
+            },
+            "tooltip": {
+              "mode": "multi"
+            }
+          }
         }
       ]
     }
@@ -820,8 +1072,7 @@
         "regex": "/^(?<value>collector-(?<text>dev|uat|prod))$/",
         "refresh": 2,
         "sort": 1,
-        "includeAll": true,
-        "allValue": "collector-(dev|uat|prod)",
+        "includeAll": false,
         "multi": true,
         "current": {
           "text": [
@@ -843,9 +1094,16 @@
         "query": "label_values(kube_deployment_status_replicas_available{namespace=~\"$namespace\"}, deployment)",
         "refresh": 2,
         "current": {
-          "text": "collector-catalog",
-          "value": "collector-catalog"
-        }
+          "text": [
+            "collector-catalog"
+          ],
+          "value": [
+            "collector-catalog"
+          ]
+        },
+        "includeAll": false,
+        "multi": true,
+        "sort": 1
       }
     ]
   }
