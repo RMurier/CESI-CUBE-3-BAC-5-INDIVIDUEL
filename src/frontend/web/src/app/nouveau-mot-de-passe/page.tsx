@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthShell } from "@/components/AuthShell";
 import { resetPassword } from "@/lib/api/account";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export default function NewPasswordPage() {
+  const { t }: I18n = useI18n();
   const resetToken = useRef<string>("");
   const [password, setPassword] = useState<string>("");
   const [done, setDone] = useState<boolean>(false);
@@ -34,19 +36,19 @@ export default function NewPasswordPage() {
   }
 
   return (
-    <AuthShell title="Nouveau mot de passe">
+    <AuthShell title={t("Nouveau mot de passe")}>
       {done ? (
         <>
-          <p role="status">Votre mot de passe est changé. Vos appareils ont été déconnectés.</p>
+          <p role="status">{t("Votre mot de passe est changé. Vos appareils ont été déconnectés.")}</p>
           <Link href="/login" className="btn w-full text-center">
-            Se connecter
+            {t("Se connecter")}
           </Link>
         </>
       ) : (
         <>
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <label className="label">
-              Nouveau mot de passe (8 caractères au moins){" "}
+              {t("Nouveau mot de passe (8 caractères au moins)")}{" "}
               <input
                 type="password"
                 required
@@ -59,15 +61,15 @@ export default function NewPasswordPage() {
             </label>
             {error && (
               <p role="alert" className="alert">
-                {error}
+                {t(error)}
               </p>
             )}
             <button type="submit" disabled={pending} className="btn w-full">
-              {pending ? "Enregistrement…" : "Changer mon mot de passe"}
+              {pending ? t("Enregistrement…") : t("Changer mon mot de passe")}
             </button>
           </form>
           <Link href="/mot-de-passe-oublie" className="link w-fit text-sm">
-            Demander un nouveau lien
+            {t("Demander un nouveau lien")}
           </Link>
         </>
       )}

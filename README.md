@@ -147,6 +147,7 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Recommandations | **Rangée « Pour vous »** du catalogue, d'après les centres d'intérêt (mots-clés) gardés par Notification | 2027-01-01 | Demandé par le sujet. Le site transmet les mots-clés à Catalog : aucun service ne lit la base d'un autre. |
 | Favoris, publicité ciblée | **Reportés au PMV2** | 2027-01-01 | Utiles mais pas indispensables au PMV1. La publicité sur des sites partenaires est citée par le contexte, pas par la grille. |
 | Notifications | Par sujet (centres d'intérêt, offres de prix) : **sur le site ou non, et email tout de suite, un résumé par jour ou jamais**. Commandes et sécurité du compte : toujours | 2027-01-01 | Demande utilisateur et du sujet. Le résumé part d'Airflow (`collector_send_notification_digests`), pas d'un scheduler dans le service. |
+| Langues | **Site en français et en anglais** : bouton dans la barre du haut, sinon langue du navigateur ([ADR 0036](docs/adr/0036-site-en-francais-et-en-anglais.md)) | 2027-01-01 | Exigence du contexte (internationalisation). Remplace le choix « français uniquement » du 2026-12-05. Emails et textes des vendeurs restent en français. |
 | Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
@@ -575,7 +576,7 @@ accumulé, les vulnérabilités sont traitées avant livraison, et le p95 révè
 ```
 
 **État des tests** (CI du 2027-01-01, `69b6b5f`) : 136 tests unitaires, 208 tests d'intégration et 2 tests
-d'acceptation .NET, 269 tests Jest, tous verts. Les tests d'intégration et d'acceptation demandent
+d'acceptation .NET, 279 tests Jest, tous verts. Les tests d'intégration et d'acceptation demandent
 Docker : ils tournent en CI.
 
 ---
@@ -693,7 +694,7 @@ Toutes résolues et vérifiées en session le 2026-10-24 (accès réel au serveu
 - [x] Seuils cibles des 4 indicateurs qualité (section 9), validés le 2026-12-13 ; p95 provisoire
       jusqu'au premier k6.
 - [x] Back-office admin : routes `/admin` dans le même frontend Next.js avec garde de rôle (section 4).
-- [x] i18n/accessibilité : **site uniquement en français** (marché français, choix assumé) ; accessibilité vérifiée par **axe-core** en CI (décision du 2026-12-05, initiative BMAD `_bmad-output/initiative-soutenance-janvier`).
+- [x] i18n/accessibilité : **site en français et en anglais** depuis le 2027-01-01 (le choix « français uniquement » du 2026-12-05 est remplacé, section 4) ; accessibilité vérifiée par **axe-core** en CI (décision du 2026-12-05, initiative BMAD `_bmad-output/initiative-soutenance-janvier`).
 - [ ] Jour exact de la soutenance (janvier 2027), pour affiner le planning des 3 phases.
 
 ---
@@ -749,7 +750,7 @@ Flux d'achat complet dans Catalog.Api (aucun endpoint de commande n'existait ava
 
 ### Étape 5 : Extensibilité et finition
 - [x] `IFraudDetector` (implémentation par règles + point d'extension pour un outil externe, répond à « build vs buy non tranché »)
-- [ ] ~~i18n FR/EN~~ (abandonnée : site en français uniquement) + audit accessibilité axe-core en CI → epic `epic-accessibilite`
+- [x] i18n FR/EN ([ADR 0036](docs/adr/0036-site-en-francais-et-en-anglais.md)) + audit accessibilité axe-core en CI → epic `epic-accessibilite`
 - [x] Test d'acceptation de bout en bout : soumission d'article → modération → notification (`src/tests/Collector.Acceptance.Tests`, job CI bloquant « Tests d'acceptation », voir section 6)
 - [x] Back-office admin (`/admin`, rôle Admin) : catégories (création/suppression), retrait d'articles, suspension de comptes (retire les articles en vente et annule les paiements en cours), modération du chat (suppression douce + diffusion SignalR), revue BMAD (`bmad-code-review`) appliquée
 - [x] ADR (`docs/adr/`) dérivés du tableau de la section 4 ([index](docs/adr/README.md))
@@ -841,6 +842,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2027-01-01 | **Offres, page du vendeur, remise à zéro** (demandes utilisateur) : achat et offres de prix dans les messages, page publique du vendeur (`/vendeurs/[id]`) avec ses notes et ses articles, bouton « Tout effacer » du back-office en dev, photos sans cadre clair. |
 | 2027-01-01 | **Popup d'offre, recommandations, modification d'article** (demandes utilisateur) : « Faire une offre » ouvre une fenêtre, depuis l'article ou la conversation ; rangée « Pour vous » ; « Modifier » et « Retirer » dans « Mes articles » ; `load-tests/demo.sh` pour montrer la montée en charge. |
 | 2027-01-01 | **Choix des notifications** (demande utilisateur) : email immédiat, résumé quotidien ou rien, par sujet ; une offre de prix prévient l'autre personne sur le site et par email ; les notifications mènent à la page concernée. |
+| 2027-01-01 | **Site en français et en anglais** (demande utilisateur) : toutes les pages, messages d'erreur et notifications, prix et dates au format de la langue. Un test échoue si un texte du site n'a pas sa traduction. Publicité ciblée gardée pour le PMV2. |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

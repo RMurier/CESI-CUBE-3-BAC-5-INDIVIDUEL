@@ -4,9 +4,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { openConversation } from "@/lib/api/chat";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 /** Ouvre la conversation avec le vendeur de l'article. Un visiteur passe d'abord par la connexion. */
 export function ContactSellerButton({ articleId }: Readonly<{ articleId: string }>) {
+  const { t }: I18n = useI18n();
   const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
   const [pending, setPending] = useState<boolean>(false);
@@ -35,11 +37,11 @@ export function ContactSellerButton({ articleId }: Readonly<{ articleId: string 
         disabled={pending}
         className="btn-quiet"
       >
-        {pending ? "Un instant…" : "Envoyer un message au vendeur"}
+        {pending ? t("Un instant…") : t("Envoyer un message au vendeur")}
       </button>
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

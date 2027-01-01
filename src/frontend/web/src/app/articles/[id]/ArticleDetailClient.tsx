@@ -11,11 +11,15 @@ import { MakeOfferButton } from "@/components/MakeOfferButton";
 import { Rating } from "@/components/Rating";
 import { SellerGain } from "@/components/SellerGain";
 import { StatusBadge } from "@/components/StatusBadge";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export function ArticleDetailClient({ id }: { id: string }) {
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
+  const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat(locale, DATE_FORMAT);
   const [article, setArticle] = useState<Article | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [seller, setSeller] = useState<Seller | null>(null);
@@ -35,8 +39,8 @@ export function ArticleDetailClient({ id }: { id: string }) {
       .catch(() => setSeller(null));
   }, [id]);
 
-  if (error) return <p className="alert">{error}</p>;
-  if (!article) return <p className="text-sm text-muted">Chargement de l&apos;article…</p>;
+  if (error) return <p className="alert">{t(error)}</p>;
+  if (!article) return <p className="text-sm text-muted">{t("Chargement de l'article…")}</p>;
 
   // L'API ne sert les photos qu'après un verdict favorable.
   const isMine: boolean = myShopIds.has(article.shopId);
@@ -51,7 +55,7 @@ export function ArticleDetailClient({ id }: { id: string }) {
               <ArticlePhotoImage
                 article={article}
                 photo={photo}
-                alt={`${article.title}, photo ${index + 1} sur ${article.photos.length}`}
+                alt={t("{0}, photo {1} sur {2}", article.title, index + 1, article.photos.length)}
                 className={index === 0 ? "h-auto max-h-[70vh] w-auto max-w-full" : "h-full w-full object-cover"}
               />
             </li>
@@ -59,7 +63,7 @@ export function ArticleDetailClient({ id }: { id: string }) {
         </ul>
       ) : (
         <div className="stage flex aspect-[4/3] items-center justify-center p-6 text-center font-semibold text-ink">
-          {showPhotos ? "Pas de photo" : "Les photos s'affichent une fois l'article en ligne."}
+          {showPhotos ? t("Pas de photo") : t("Les photos s'affichent une fois l'article en ligne.")}
         </div>
       )}
 
@@ -69,10 +73,10 @@ export function ArticleDetailClient({ id }: { id: string }) {
           <h1 className="title">{article.title}</h1>
           {seller && (
             <p className="text-sm text-muted">
-              Vendu par <Link href={`/vendeurs/${seller.sellerId}`} className="link font-semibold">
+              {t("Vendu par")}{" "}<Link href={`/vendeurs/${seller.sellerId}`} className="link font-semibold">
                 {seller.shopName}
               </Link>
-              , vendeur particulier{" "}
+              {t(", vendeur particulier")}{" "}
               <span className="block">
                 <Rating reputation={seller.reputation} />
               </span>
@@ -82,14 +86,14 @@ export function ArticleDetailClient({ id }: { id: string }) {
 
         <p className="text-3xl font-bold">
           {currency.format(article.price)}{" "}
-          <span className="block text-base font-medium text-muted">+ {currency.format(article.shippingCost)} de frais de port</span>
+          <span className="block text-base font-medium text-muted">+ {currency.format(article.shippingCost)}{" "}{t("de frais de port")}</span>
         </p>
 
         {commissionRate !== null && article.status !== ArticleStatus.Rejected && isMine && (
           <SellerGain price={article.price} rate={commissionRate} />
         )}
 
-        {article.rejectionReason && <p className="alert">Motif du rejet : {article.rejectionReason}</p>}
+        {article.rejectionReason && <p className="alert">{t("Motif du rejet :")}{" "}{t(article.rejectionReason)}</p>}
 
         {showPhotos && !isMine && (
           <div className="flex flex-wrap items-start gap-3">
@@ -103,12 +107,12 @@ export function ArticleDetailClient({ id }: { id: string }) {
 
         <dl className="grid grid-cols-2 gap-4 border-t border-line pt-4 text-sm">
           <div>
-            <dt className="text-muted">Soumis le</dt>
+            <dt className="text-muted">{t("Soumis le")}</dt>
             <dd className="font-semibold">{dateFormat.format(new Date(article.submittedAt))}</dd>
           </div>
           {article.publishedAt && (
             <div>
-              <dt className="text-muted">Publié le</dt>
+              <dt className="text-muted">{t("Publié le")}</dt>
               <dd className="font-semibold">{dateFormat.format(new Date(article.publishedAt))}</dd>
             </div>
           )}

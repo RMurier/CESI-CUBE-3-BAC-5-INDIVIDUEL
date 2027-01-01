@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { createDemoData } from "@/lib/demo-data";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 type Outcome = { ok: boolean; message: string };
 
@@ -17,6 +18,7 @@ function outcomeOf(notReady: number): Outcome {
 
 /** Back-office, environnements de test uniquement : crée catégories, comptes et articles. */
 export function DemoDataPanel() {
+  const { t }: I18n = useI18n();
   const { auth, getToken } = useAuth();
   const [running, setRunning] = useState<boolean>(false);
   const [steps, setSteps] = useState<string[]>([]);
@@ -47,15 +49,13 @@ export function DemoDataPanel() {
 
   return (
     <section className="flex flex-col gap-4 panel">
-      <h2 className="subtitle">Données de démonstration</h2>
+      <h2 className="subtitle">{t("Données de démonstration")}</h2>
       <p className="text-sm text-muted">
-        Crée des catégories, un acheteur, des vendeurs avec un RIB de test et des articles avec photos.
-        Ce qui existe déjà est gardé : vous pouvez relancer. Les comptes utilisent des variantes de votre adresse email (+vendeur1, +acheteur) :
-        vous recevrez leurs mails de confirmation.
+        {t("Crée des catégories, un acheteur, des vendeurs avec un RIB de test et des articles avec photos. Ce qui existe déjà est gardé : vous pouvez relancer. Les comptes utilisent des variantes de votre adresse email (+vendeur1, +acheteur) : vous recevrez leurs mails de confirmation.")}
       </p>
-      <form onSubmit={handleSubmit} aria-label="Données de démonstration" className="flex max-w-md flex-col gap-3">
+      <form onSubmit={handleSubmit} aria-label={t("Données de démonstration")} className="flex max-w-md flex-col gap-3">
         <label className="label">
-          Mot de passe des comptes de démo{" "}
+          {t("Mot de passe des comptes de démo")}{" "}
           <input
             required
             minLength={8}
@@ -66,12 +66,12 @@ export function DemoDataPanel() {
           />
         </label>
         <button type="submit" disabled={running} className="btn">
-          {running ? "Création en cours…" : "Créer les données"}
+          {running ? t("Création en cours…") : t("Créer les données")}
         </button>
       </form>
-      {running && <p className="text-sm">Quelques minutes : gardez cette page ouverte.</p>}
+      {running && <p className="text-sm">{t("Quelques minutes : gardez cette page ouverte.")}</p>}
       {steps.length > 0 && (
-        <ol aria-live="polite" aria-label="Avancement" className="flex list-none flex-col gap-1 text-sm text-muted">
+        <ol aria-live="polite" aria-label={t("Avancement")} className="flex list-none flex-col gap-1 text-sm text-muted">
           {steps.map((step: string, index: number) => (
             <li key={`${index}-${step}`}>{step}</li>
           ))}
@@ -82,7 +82,7 @@ export function DemoDataPanel() {
           role={outcome.ok ? "status" : "alert"}
           className={`text-sm ${outcome.ok ? "text-success" : "text-danger"}`}
         >
-          {outcome.message}
+          {t(outcome.message)}
         </p>
       )}
     </section>

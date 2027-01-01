@@ -10,8 +10,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { ArticleStatus, listMyArticles, withdrawArticle, type Article } from "@/lib/api/catalog";
 import { useAuth } from "@/lib/auth-context";
 import { useCommissionRate } from "@/lib/seller-gain";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
 
 /** Le contrôle automatique répond en quelques secondes : l'état se met à jour sans recharger la page. */
 const POLL_INTERVAL_MS: number = 3000;
@@ -22,6 +23,7 @@ function onSaleOrSold(article: Article): boolean {
 }
 
 function WithdrawDialog({ article, onDone, onClose }: Readonly<{ article: Article; onDone: () => void; onClose: () => void }>) {
+  const { t }: I18n = useI18n();
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,20 +41,20 @@ function WithdrawDialog({ article, onDone, onClose }: Readonly<{ article: Articl
   }
 
   return (
-    <Dialog title="Retirer cet article ?" busy={pending} onClose={onClose}>
+    <Dialog title={t("Retirer cet article ?")} busy={pending} onClose={onClose}>
       <div className="flex flex-col gap-4">
-        <p>« {article.title} » ne sera plus en vente. Pour le vendre à nouveau, il faudra le remettre en ligne.</p>
+        <p>{t("« {0} » ne sera plus en vente. Pour le vendre à nouveau, il faudra le remettre en ligne.", article.title)}</p>
         {error && (
           <p role="alert" className="alert">
-            {error}
+            {t(error)}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3">
           <button type="button" disabled={pending} onClick={onClose} className="btn-quiet">
-            Annuler
+            {t("Annuler")}
           </button>
           <button type="button" disabled={pending} onClick={confirm} className="btn">
-            {pending ? "Un instant…" : "Retirer"}
+            {pending ? t("Un instant…") : t("Retirer")}
           </button>
         </div>
       </div>
@@ -61,6 +63,8 @@ function WithdrawDialog({ article, onDone, onClose }: Readonly<{ article: Articl
 }
 
 function MyArticle({ article, rate, onWithdraw }: Readonly<{ article: Article; rate: number | null; onWithdraw: () => void }>) {
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const editable: boolean = article.status === ArticleStatus.Published || article.status === ArticleStatus.Rejected;
   const visible: boolean = onSaleOrSold(article);
   return (
@@ -79,19 +83,19 @@ function MyArticle({ article, rate, onWithdraw }: Readonly<{ article: Article; r
           <p className="font-semibold">{article.title}</p>
         )}
         <p className="text-sm text-muted">{currency.format(article.price)}</p>
-        {article.rejectionReason && <p className="text-sm text-danger">{article.rejectionReason}</p>}
+        {article.rejectionReason && <p className="text-sm text-danger">{t(article.rejectionReason)}</p>}
         {rate !== null && article.status !== ArticleStatus.Rejected && (
           <SellerGain price={article.price} rate={rate} />
         )}
         {article.status !== ArticleStatus.Sold && (
           <div className="mt-2 flex flex-wrap gap-2">
             {editable && (
-              <Link href={`/mes-articles/${article.id}`} aria-label={`Modifier ${article.title}`} className="btn-quiet btn-small">
-                Modifier
+              <Link href={`/mes-articles/${article.id}`} aria-label={t("Modifier {0}", article.title)} className="btn-quiet btn-small">
+                {t("Modifier")}
               </Link>
             )}
-            <button type="button" aria-label={`Retirer ${article.title}`} onClick={onWithdraw} className="btn-quiet btn-small">
-              Retirer
+            <button type="button" aria-label={t("Retirer {0}", article.title)} onClick={onWithdraw} className="btn-quiet btn-small">
+              {t("Retirer")}
             </button>
           </div>
         )}
@@ -102,6 +106,7 @@ function MyArticle({ article, rate, onWithdraw }: Readonly<{ article: Article; r
 }
 
 export default function MyArticlesPage() {
+  const { t }: I18n = useI18n();
   const { auth, loading, getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
   const [articles, setArticles] = useState<Article[] | null>(null);
@@ -147,18 +152,18 @@ export default function MyArticlesPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="title">Mes articles</h1>
+        <h1 className="title">{t("Mes articles")}</h1>
         <Link href="/vendre" className="btn">
-          Vendre un article
+          {t("Vendre un article")}
         </Link>
       </div>
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
-      {!articles && !error && <p className="text-sm text-muted">Chargement…</p>}
-      {articles?.length === 0 && <p className="text-sm text-muted">Vous n&apos;avez pas encore d&apos;article.</p>}
+      {!articles && !error && <p className="text-sm text-muted">{t("Chargement…")}</p>}
+      {articles?.length === 0 && <p className="text-sm text-muted">{t("Vous n'avez pas encore d'article.")}</p>}
       {articles && articles.length > 0 && (
         <ul className="flex flex-col gap-2">
           {articles.map((article: Article) => (

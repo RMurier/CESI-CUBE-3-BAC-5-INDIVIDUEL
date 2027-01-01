@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { Dialog } from "@/components/Dialog";
 import type { Article } from "@/lib/api/catalog";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
 const DISCOUNTS: readonly number[] = [5, 10, 15];
 export const MIN_OFFER: number = 1;
 
@@ -20,6 +21,8 @@ export function OfferDialog({
   onSubmit,
   onClose,
 }: Readonly<{ article: Article; onSubmit: (amount: number) => Promise<void>; onClose: () => void }>) {
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const [amount, setAmount] = useState<string>("");
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,12 +40,12 @@ export function OfferDialog({
   }
 
   return (
-    <Dialog title="Proposer un prix" busy={pending} onClose={onClose}>
+    <Dialog title={t("Proposer un prix")} busy={pending} onClose={onClose}>
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <p className="text-sm text-muted">
-          {article.title}, affiché à {currency.format(article.price)}
+          {t("{0}, affiché à {1}", article.title, currency.format(article.price))}
         </p>
-        <div role="group" aria-label="Prix suggérés" className="flex flex-wrap gap-2">
+        <div role="group" aria-label={t("Prix suggérés")} className="flex flex-wrap gap-2">
           {DISCOUNTS.map((percent: number) => ({ percent, price: discounted(article.price, percent) }))
             .filter(({ price }: { price: number }) => price >= MIN_OFFER && price < article.price)
             .map(({ percent, price }: { percent: number; price: number }) => (
@@ -58,7 +61,7 @@ export function OfferDialog({
             ))}
         </div>
         <label className="label">
-          Votre prix (€){" "}
+          {t("Votre prix (€)")}{" "}
           <input
             type="number"
             required
@@ -70,18 +73,18 @@ export function OfferDialog({
             className="field"
           />
         </label>
-        <p className="text-xs text-muted">Hors frais de port. Une offre acceptée ne réserve pas l&apos;article : il reste à l&apos;acheter.</p>
+        <p className="text-xs text-muted">{t("Hors frais de port. Une offre acceptée ne réserve pas l'article : il reste à l'acheter.")}</p>
         {error && (
           <p role="alert" className="alert">
-            {error}
+            {t(error)}
           </p>
         )}
         <div className="flex flex-wrap justify-end gap-3">
           <button type="button" disabled={pending} onClick={onClose} className="btn-quiet">
-            Annuler
+            {t("Annuler")}
           </button>
           <button type="submit" disabled={pending} className="btn">
-            {pending ? "Envoi…" : "Envoyer l'offre"}
+            {pending ? t("Envoi…") : t("Envoyer l'offre")}
           </button>
         </div>
       </form>

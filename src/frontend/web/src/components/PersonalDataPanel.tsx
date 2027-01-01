@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { deleteMyAccount, exportMyData } from "@/lib/api/personal-data";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 function download(data: Record<string, unknown>): void {
   const url: string = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -16,6 +17,7 @@ function download(data: Record<string, unknown>): void {
 
 /** Droits RGPD : obtenir une copie de ses données, supprimer son compte. */
 export function PersonalDataPanel() {
+  const { t }: I18n = useI18n();
   const { getToken, logout }: ReturnType<typeof useAuth> = useAuth();
   const [exporting, setExporting] = useState<boolean>(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export function PersonalDataPanel() {
 
   async function handleDelete(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!window.confirm("Supprimer définitivement votre compte ? Vos articles et vos messages seront effacés.")) return;
+    if (!window.confirm(t("Supprimer définitivement votre compte ? Vos articles et vos messages seront effacés."))) return;
     setDeleteError(null);
     setDeleting(true);
     try {
@@ -53,11 +55,11 @@ export function PersonalDataPanel() {
   return (
     <section className="panel flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <h2 className="subtitle">Mes données personnelles</h2>
+        <h2 className="subtitle">{t("Mes données personnelles")}</h2>
         <p className="text-sm text-muted">
-          Ce que nous gardons et pourquoi :{" "}
+          {t("Ce que nous gardons et pourquoi :")}{" "}
           <Link href="/confidentialite" className="link">
-            politique de confidentialité
+            {t("politique de confidentialité")}
           </Link>
           .
         </p>
@@ -65,23 +67,23 @@ export function PersonalDataPanel() {
 
       <div className="flex flex-col gap-2">
         <button type="button" onClick={handleExport} disabled={exporting} className="btn-quiet">
-          {exporting ? "Préparation…" : "Télécharger mes données"}
+          {exporting ? t("Préparation…") : t("Télécharger mes données")}
         </button>
         {exportError && (
           <p role="alert" className="alert">
-            {exportError}
+            {t(exportError)}
           </p>
         )}
       </div>
 
       <details className="border-t border-line pt-4">
-        <summary className="cursor-pointer font-semibold">Supprimer mon compte</summary>
-        <form onSubmit={handleDelete} aria-label="Supprimer mon compte" className="mt-3 flex max-w-md flex-col gap-3">
+        <summary className="cursor-pointer font-semibold">{t("Supprimer mon compte")}</summary>
+        <form onSubmit={handleDelete} aria-label={t("Supprimer mon compte")} className="mt-3 flex max-w-md flex-col gap-3">
           <p className="text-sm text-muted">
-            C&apos;est définitif. Terminez d&apos;abord vos commandes et virez l&apos;argent de votre portefeuille.
+            {t("C'est définitif. Terminez d'abord vos commandes et virez l'argent de votre portefeuille.")}
           </p>
           <label className="label">
-            Votre mot de passe{" "}
+            {t("Votre mot de passe")}{" "}
             <input
               type="password"
               required
@@ -93,11 +95,11 @@ export function PersonalDataPanel() {
           </label>
           {deleteError && (
             <p role="alert" className="alert">
-              {deleteError}
+              {t(deleteError)}
             </p>
           )}
           <button type="submit" disabled={deleting} className="btn-quiet text-danger">
-            {deleting ? "Suppression…" : "Supprimer définitivement"}
+            {deleting ? t("Suppression…") : t("Supprimer définitivement")}
           </button>
         </form>
       </details>

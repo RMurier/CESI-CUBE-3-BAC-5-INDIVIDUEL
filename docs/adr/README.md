@@ -42,3 +42,4 @@ contexte et les conséquences, tirés du README (sections 5 à 13) et du code.
 | [0033](0033-articles-sans-boutique.md) | [Des articles, sans boutique à l'écran](0033-articles-sans-boutique.md) | 2026-12-31 | Accepté |
 | [0034](0034-donnees-personnelles.md) | [Données personnelles : copie et suppression](0034-donnees-personnelles.md) | 2026-12-31 | Accepté |
 | [0035](0035-mot-de-passe-oublie.md) | [Mot de passe oublié : lien de 15 minutes par email](0035-mot-de-passe-oublie.md) | 2026-12-31 | Accepté |
+| [0036](0036-site-en-francais-et-en-anglais.md) | [Site en français et en anglais, sans dépendance](0036-site-en-francais-et-en-anglais.md) | 2027-01-01 | Accepté |

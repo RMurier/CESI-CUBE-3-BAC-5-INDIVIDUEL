@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 /** Un acheteur peut vendre après avoir activé son profil de vendeur particulier. */
 export function BecomeSeller() {
+  const { t }: I18n = useI18n();
   const { becomeSeller }: ReturnType<typeof useAuth> = useAuth();
   const [pending, setPending] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,15 +24,15 @@ export function BecomeSeller() {
 
   return (
     <section className="panel flex flex-col gap-3">
-      <h2 className="subtitle">Devenir vendeur</h2>
-      <p className="text-sm text-muted">Vendez vos objets en tant que particulier : photos, prix, et votre annonce est en ligne après contrôle.</p>
+      <h2 className="subtitle">{t("Devenir vendeur")}</h2>
+      <p className="text-sm text-muted">{t("Vendez vos objets en tant que particulier : photos, prix, et votre annonce est en ligne après contrôle.")}</p>
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       <button type="button" onClick={handleClick} disabled={pending} className="btn">
-        {pending ? "En cours…" : "Devenir vendeur"}
+        {pending ? t("En cours…") : t("Devenir vendeur")}
       </button>
     </section>
   );

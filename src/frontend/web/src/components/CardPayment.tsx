@@ -12,11 +12,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getOrderPayment, type OrderPayment } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 import { getStripe } from "@/lib/stripe";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 const FALLBACK_ERROR = "Le paiement n'a pas abouti. Vérifiez votre carte ou essayez-en une autre.";
 
 /** Paiement par carte dans la page de commande. onPaid est aussi appelé si la commande est déjà réglée ; rien ne s'affiche pour le vendeur. */
 export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onPaid: () => void }>) {
+  const { t }: I18n = useI18n();
   const { getToken } = useAuth();
   const container = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<StripeCheckoutLoadActionsSuccess | null>(null);
@@ -104,21 +106,20 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
   return (
     <form
       onSubmit={handlePay}
-      aria-label="Paiement par carte"
+      aria-label={t("Paiement par carte")}
       className="flex max-w-md flex-col gap-4 panel"
     >
-      <h2 className="subtitle">Payer par carte</h2>
+      <h2 className="subtitle">{t("Payer par carte")}</h2>
       {testMode && (
         <p className="rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">
-          Paiement de test, aucun argent réel. Carte 4000 0000 0000 0077 : le vendeur reçoit son argent dès la réception. Date
-          future et code au choix.
+          {t("Paiement de test, aucun argent réel. Carte 4000 0000 0000 0077 : le vendeur reçoit son argent dès la réception. Date future et code au choix.")}
         </p>
       )}
       <div ref={container} />
-      {!actions && !error && <p className="text-sm text-muted">Chargement du paiement…</p>}
+      {!actions && !error && <p className="text-sm text-muted">{t("Chargement du paiement…")}</p>}
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       <button
@@ -126,10 +127,10 @@ export function CardPayment({ orderId, onPaid }: Readonly<{ orderId: string; onP
         disabled={!actions || paying}
         className="btn"
       >
-        {paying ? "Paiement en cours…" : "Payer"}
+        {paying ? t("Paiement en cours…") : t("Payer")}
       </button>
       <p className="text-xs text-muted">
-        L&apos;article vous est réservé 30 minutes. Collector ne voit ni ne conserve votre numéro de carte.
+        {t("L'article vous est réservé 30 minutes. Collector ne voit ni ne conserve votre numéro de carte.")}
       </p>
     </form>
   );

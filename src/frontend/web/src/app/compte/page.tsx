@@ -10,8 +10,10 @@ import type { Reputation } from "@/lib/api/catalog";
 import { getMyReputation } from "@/lib/api/orders";
 import { PersonalDataPanel } from "@/components/PersonalDataPanel";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export default function AccountPage() {
+  const { t }: I18n = useI18n();
   const { auth, loading, getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
 
@@ -31,12 +33,12 @@ export default function AccountPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loggedIn]);
 
-  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">{t("Chargement…")}</p>;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div>
-        <h1 className="title">Mon compte</h1>
+        <h1 className="title">{t("Mon compte")}</h1>
         <p className="mt-2 text-sm text-muted">
           {auth.displayName} ({auth.email})
         </p>
@@ -49,14 +51,14 @@ export default function AccountPage() {
 
       {auth.roles.includes("Seller") ? (
         <section className="panel flex flex-col gap-3">
-          <h2 className="subtitle">Mes ventes</h2>
-          <p className="text-sm text-muted">Vos articles, vos gains et votre RIB.</p>
+          <h2 className="subtitle">{t("Mes ventes")}</h2>
+          <p className="text-sm text-muted">{t("Vos articles, vos gains et votre RIB.")}</p>
           <div className="flex flex-wrap gap-3">
             <Link href="/mes-articles" className="btn">
-              Mes articles
+              {t("Mes articles")}
             </Link>
             <Link href="/portefeuille" className="btn-quiet">
-              Mon portefeuille
+              {t("Mon portefeuille")}
             </Link>
           </div>
         </section>

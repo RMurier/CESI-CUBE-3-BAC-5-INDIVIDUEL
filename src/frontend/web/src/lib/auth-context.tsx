@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { apiConfig } from "./config";
 import { decodeJwt } from "./jwt";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export interface AuthState {
   token: string;
@@ -47,6 +48,7 @@ async function withRefreshLock(action: () => Promise<string>): Promise<string> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { t }: I18n = useI18n();
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [loading, setLoading] = useState(true);
   const [suspension, setSuspension] = useState<string | null>(null);
@@ -254,7 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{ auth, loading, login, register, becomeSeller, getToken, updateSession, logout }}>
       {suspension && (
         <p role="alert" className="bg-red-700 px-4 py-3 text-center text-sm text-white">
-          {suspension}
+          {t(suspension)}
         </p>
       )}
       {children}

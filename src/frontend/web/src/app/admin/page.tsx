@@ -21,6 +21,8 @@ import {
   type AdminChatMessage,
   type AdminUser,
 } from "@/lib/api/admin";
+import { useI18n, type I18n } from "@/lib/i18n";
+import { translateMessage } from "@/lib/i18n/translate";
 
 type Tab = "categories" | "articles" | "users" | "chat" | "demo";
 
@@ -55,6 +57,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function AdminPage() {
+  const { t }: I18n = useI18n();
   const { auth, loading, getToken } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("categories");
@@ -91,38 +94,38 @@ export default function AdminPage() {
     }
   }, []);
 
-  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">{t("Chargement…")}</p>;
   if (!isAdmin) {
     return (
       <div role="alert" className="alert">
-        Accès réservé aux administrateurs.
+        {t("Accès réservé aux administrateurs.")}
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="title">Back-office</h1>
+      <h1 className="title">{t("Back-office")}</h1>
 
-      <div role="tablist" aria-label="Sections du back-office" className="flex flex-wrap gap-2">
-        {(demoEnabled ? [...TABS, DEMO_TAB] : TABS).map((t) => (
+      <div role="tablist" aria-label={t("Sections du back-office")} className="flex flex-wrap gap-2">
+        {(demoEnabled ? [...TABS, DEMO_TAB] : TABS).map((item: { id: Tab; label: string }) => (
           <button
-            key={t.id}
+            key={item.id}
             role="tab"
-            id={`tab-${t.id}`}
-            aria-selected={tab === t.id}
-            aria-controls={`panel-${t.id}`}
-            onClick={() => setTab(t.id)}
+            id={`tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`panel-${item.id}`}
+            onClick={() => setTab(item.id)}
             className="chip"
           >
-            {t.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
 
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
 
@@ -167,6 +170,7 @@ function usePanelAction(run: Run): { busyId: string | null; act: (id: string, co
 }
 
 function CategoriesPanel({ run }: { run: Run }) {
+  const { t }: I18n = useI18n();
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState<string>("");
   const { busyId, act } = usePanelAction(run);
@@ -186,10 +190,10 @@ function CategoriesPanel({ run }: { run: Run }) {
   }
 
   return (
-    <Section title="Catégories">
+    <Section title={t("Catégories")}>
       <form onSubmit={handleCreate} className="flex flex-wrap items-end gap-2">
         <label className="label">
-          Nouvelle catégorie
+          {t("Nouvelle catégorie")}
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -199,7 +203,7 @@ function CategoriesPanel({ run }: { run: Run }) {
           />
         </label>
         <button type="submit" className={buttonClass}>
-          Créer
+          {t("Créer")}
         </button>
       </form>
       <ul className="flex flex-col divide-y divide-line">
@@ -208,16 +212,16 @@ function CategoriesPanel({ run }: { run: Run }) {
             <span>{c.name}</span>
             <button
               className={buttonClass}
-              aria-label={`Supprimer la catégorie ${c.name}`}
+              aria-label={t("Supprimer la catégorie {0}", c.name)}
               disabled={busyId !== null}
               onClick={() =>
-                act(c.id, `Supprimer la catégorie « ${c.name} » ?`, async (token) => {
+                act(c.id, t("Supprimer la catégorie « {0} » ?", c.name), async (token) => {
                   await deleteCategory(token, c.id);
                   setCategories(await listCategories());
                 })
               }
             >
-              Supprimer
+              {t("Supprimer")}
             </button>
           </li>
         ))}
@@ -227,6 +231,7 @@ function CategoriesPanel({ run }: { run: Run }) {
 }
 
 function ArticlesPanel({ run }: { run: Run }) {
+  const { t }: I18n = useI18n();
   const [articles, setArticles] = useState<AdminArticle[]>([]);
   const [status, setStatus] = useState<AdminArticleStatus | "">("");
   const { busyId, act } = usePanelAction(run);
@@ -244,18 +249,18 @@ function ArticlesPanel({ run }: { run: Run }) {
   }, [run, status]);
 
   return (
-    <Section title="Articles">
+    <Section title={t("Articles")}>
       <label className="flex w-fit flex-col gap-1 text-sm">
-        Statut
+        {t("Statut")}
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as AdminArticleStatus | "")}
           className="field"
         >
-          <option value="">Tous</option>
+          <option value="">{t("Tous")}</option>
           {(Object.keys(STATUS_LABELS) as AdminArticleStatus[]).map((s) => (
             <option key={s} value={s}>
-              {STATUS_LABELS[s]}
+              {t(STATUS_LABELS[s])}
             </option>
           ))}
         </select>
@@ -264,11 +269,11 @@ function ArticlesPanel({ run }: { run: Run }) {
       <table className="w-full min-w-xl text-left text-sm">
         <thead>
           <tr className="text-muted">
-            <th scope="col" className="py-2">Article</th>
-            <th scope="col">Vendeur</th>
-            <th scope="col">Prix</th>
-            <th scope="col">Statut</th>
-            <th scope="col"><span className="sr-only">Actions</span></th>
+            <th scope="col" className="py-2">{t("Article")}</th>
+            <th scope="col">{t("Vendeur")}</th>
+            <th scope="col">{t("Prix")}</th>
+            <th scope="col">{t("Statut")}</th>
+            <th scope="col"><span className="sr-only">{t("Actions")}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -277,21 +282,21 @@ function ArticlesPanel({ run }: { run: Run }) {
               <td className="py-2">{a.title}</td>
               <td>{a.shopName}</td>
               <td>{a.price.toFixed(2)} €</td>
-              <td>{STATUS_LABELS[a.status]}</td>
+              <td>{t(STATUS_LABELS[a.status])}</td>
               <td className="text-right">
                 {(a.status === "Published" || a.status === "PendingReview" || a.status === "Rejected") && (
                   <button
                     className={buttonClass}
-                    aria-label={`Retirer l'article ${a.title}`}
+                    aria-label={t("Retirer l'article {0}", a.title)}
                     disabled={busyId !== null}
                     onClick={() =>
-                      act(a.id, `Retirer « ${a.title} » de la vente ? Une commande en attente sera annulée.`, async (token) => {
+                      act(a.id, t("Retirer « {0} » de la vente ? Une commande en attente sera annulée.", a.title), async (token) => {
                         await removeArticle(token, a.id);
                         setArticles(await listAdminArticles(token, status || undefined));
                       })
                     }
                   >
-                    Retirer
+                    {t("Retirer")}
                   </button>
                 )}
               </td>
@@ -305,6 +310,7 @@ function ArticlesPanel({ run }: { run: Run }) {
 }
 
 function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string }) {
+  const { t }: I18n = useI18n();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const { busyId, act } = usePanelAction(run);
 
@@ -315,8 +321,8 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
 
   async function toggle(user: AdminUser): Promise<void> {
     const confirmation: string = user.isSuspended
-      ? `Réactiver ${user.displayName} ? Ses articles retirés ne sont pas remis en vente.`
-      : `Suspendre ${user.displayName} ? Ses articles en vente seront retirés et ses commandes en attente annulées.`;
+      ? t("Réactiver {0} ? Ses articles retirés ne sont pas remis en vente.", user.displayName)
+      : t("Suspendre {0} ? Ses articles en vente seront retirés et ses commandes en attente annulées.", user.displayName);
     await act(user.id, confirmation, async (token) => {
       if (user.isSuspended) await reactivateUser(token, user.id);
       else await suspendUser(token, user.id);
@@ -325,20 +331,18 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
   }
 
   return (
-    <Section title="Utilisateurs">
+    <Section title={t("Utilisateurs")}>
       <p className="text-sm text-muted">
-        Suspendre un compte bloque sa connexion et retire définitivement ses articles en vente : une réactivation ne
-        les remet pas en ligne, le vendeur doit les republier (nouvelle modération). La personne est
-        déconnectée du site en moins d&apos;une minute. Les comptes admin ne peuvent pas être suspendus.
+        {t("Suspendre un compte bloque sa connexion et retire définitivement ses articles en vente : une réactivation ne les remet pas en ligne, le vendeur doit les republier (nouvelle modération). La personne est déconnectée du site en moins d'une minute. Les comptes admin ne peuvent pas être suspendus.")}
       </p>
       <div className="overflow-x-auto">
       <table className="w-full min-w-xl text-left text-sm">
         <thead>
           <tr className="text-muted">
-            <th scope="col" className="py-2">Utilisateur</th>
-            <th scope="col">Rôles</th>
-            <th scope="col">État</th>
-            <th scope="col"><span className="sr-only">Actions</span></th>
+            <th scope="col" className="py-2">{t("Utilisateur")}</th>
+            <th scope="col">{t("Rôles")}</th>
+            <th scope="col">{t("État")}</th>
+            <th scope="col"><span className="sr-only">{t("Actions")}</span></th>
           </tr>
         </thead>
         <tbody>
@@ -349,16 +353,16 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
                 <span className="block text-xs text-muted">{u.email}</span>
               </td>
               <td>{u.roles.join(", ")}</td>
-              <td>{u.isSuspended ? "Suspendu" : "Actif"}</td>
+              <td>{u.isSuspended ? t("Suspendu") : t("Actif")}</td>
               <td className="text-right">
                 {!u.roles.includes("Admin") && u.id !== currentUserId && (
                   <button
                     className={buttonClass}
-                    aria-label={`${u.isSuspended ? "Réactiver" : "Suspendre"} ${u.displayName}`}
+                    aria-label={`${u.isSuspended ? t("Réactiver") : t("Suspendre")} ${u.displayName}`}
                     disabled={busyId !== null}
                     onClick={() => toggle(u)}
                   >
-                    {u.isSuspended ? "Réactiver" : "Suspendre"}
+                    {u.isSuspended ? t("Réactiver") : t("Suspendre")}
                   </button>
                 )}
               </td>
@@ -372,6 +376,7 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
 }
 
 function ChatPanel({ run }: { run: Run }) {
+  const { t, locale }: I18n = useI18n();
   const [messages, setMessages] = useState<AdminChatMessage[]>([]);
   const { busyId, act } = usePanelAction(run);
 
@@ -381,29 +386,29 @@ function ChatPanel({ run }: { run: Run }) {
   }, [reload]);
 
   return (
-    <Section title="Modération du chat">
+    <Section title={t("Modération du chat")}>
       <ul className="flex flex-col divide-y divide-line">
         {messages.map((m) => (
           <li key={m.id} className="flex items-start justify-between gap-4 py-2 text-sm">
             <div>
-              <p className={m.deletedAt ? "text-muted line-through" : undefined}>{m.content}</p>
+              <p className={m.deletedAt ? "text-muted line-through" : undefined}>{translateMessage(t, m.content)}</p>
               <p className="text-xs text-muted">
-                {m.conversationId}, le {new Date(m.sentAt).toLocaleString("fr-FR")}
+                {m.conversationId}{t(", le")}{" "}{new Date(m.sentAt).toLocaleString(locale)}
               </p>
             </div>
             {!m.deletedAt && (
               <button
                 className={buttonClass}
-                aria-label="Supprimer ce message"
+                aria-label={t("Supprimer ce message")}
                 disabled={busyId !== null}
                 onClick={() =>
-                  act(m.id, "Supprimer ce message ? Les participants verront « message supprimé par la modération ».", async (token) => {
+                  act(m.id, t("Supprimer ce message ? Les participants verront « message supprimé par la modération »."), async (token) => {
                     await deleteMessage(token, m.id);
                     setMessages(await listRecentMessages(token));
                   })
                 }
               >
-                Supprimer
+                {t("Supprimer")}
               </button>
             )}
           </li>

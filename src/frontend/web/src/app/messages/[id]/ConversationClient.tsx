@@ -12,17 +12,21 @@ import { getConversation, markConversationRead, sendMessage, type ChatMessage, t
 import { getOrder, orderStatusLabel, type Order } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
 import { useChatUpdates } from "@/lib/use-chat-updates";
+import { useI18n, type I18n } from "@/lib/i18n";
+import { translateName } from "@/lib/i18n/translate";
 
 const MAX_LENGTH: number = 1000;
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "short", timeStyle: "short" };
 
 /** Étape de la livraison ou offre de prix, au milieu du fil. */
 function StepLine({ message, author }: Readonly<{ message: ChatMessage; author: string }>) {
+  const { t, locale }: I18n = useI18n();
+  const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat(locale, DATE_FORMAT);
   return (
     <li className="flex flex-col items-center gap-0.5 border-y border-line py-3 text-center">
       {message.orderStep === "Offer" && <p className="text-xs text-muted">{author}</p>}
-      <p className="font-semibold">{message.content}</p>
+      <p className="font-semibold">{t(message.content)}</p>
       <time dateTime={message.sentAt} className="text-xs text-muted">
         {dateFormat.format(new Date(message.sentAt))}
       </time>
@@ -56,6 +60,8 @@ function Summary({
   article,
   userId,
 }: Readonly<{ conversation: Conversation; article: Article | null; userId: string }>) {
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const { articleId, articleTitle, orderId, orderStep, sellerId }: Conversation = conversation;
@@ -84,10 +90,10 @@ function Summary({
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="subtitle">{conversation.otherName}</h1>
+          <h1 className="subtitle">{translateName(t, conversation.otherName)}</h1>
           {!isSeller && (
             <Link href={`/vendeurs/${sellerId}`} className="link block w-fit text-sm">
-              Voir le vendeur et ses avis
+              {t("Voir le vendeur et ses avis")}
             </Link>
           )}
           {article ? (
@@ -103,17 +109,17 @@ function Summary({
         </div>
       </div>
       {orderId && (
-        <section aria-label="Livraison" className="flex flex-col gap-4">
+        <section aria-label={t("Livraison")} className="flex flex-col gap-4">
           {order && (
             <>
               <OrderProgress status={order.status} />
-              <p className="sr-only">{orderStatusLabel[order.status]}</p>
+              <p className="sr-only">{t(orderStatusLabel[order.status])}</p>
               <OrderStepPanel order={order} isSeller={order.sellerId === userId} onChange={setOrder} />
               <RateOrder order={order} isSeller={order.sellerId === userId} />
             </>
           )}
           <Link href={`/commandes/${orderId}`} className="link w-fit text-sm">
-            Voir la commande
+            {t("Voir la commande")}
           </Link>
         </section>
       )}
@@ -122,15 +128,17 @@ function Summary({
 }
 
 function Bubble({ message, mine, otherName }: Readonly<{ message: ChatMessage; mine: boolean; otherName: string }>) {
+  const { t, locale }: I18n = useI18n();
+  const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat(locale, DATE_FORMAT);
   return (
     <li className={`flex max-w-[80%] flex-col gap-1 ${mine ? "self-end items-end" : "self-start items-start"}`}>
-      <span className="sr-only">{mine ? "Vous" : otherName} :</span>
+      <span className="sr-only">{mine ? t("Vous") : translateName(t, otherName)} :</span>
       <p
         className={`whitespace-pre-wrap rounded-2xl px-4 py-2 [overflow-wrap:anywhere] ${
           mine ? "rounded-br-sm bg-brand text-on-brand" : "rounded-bl-sm bg-surface"
         } ${message.isDeleted ? "italic" : ""}`}
       >
-        {message.content}
+        {message.isDeleted ? t(message.content) : message.content}
       </p>
       <time dateTime={message.sentAt} className="text-xs text-muted">
         {dateFormat.format(new Date(message.sentAt))}
@@ -140,6 +148,7 @@ function Bubble({ message, mine, otherName }: Readonly<{ message: ChatMessage; m
 }
 
 export function ConversationClient({ id }: Readonly<{ id: string }>) {
+  const { t }: I18n = useI18n();
   const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const article: Article | null = useArticle(conversation);
@@ -209,24 +218,24 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
   return (
     <div className="flex w-full max-w-3xl flex-col gap-6">
       <Link href="/messages" className="link w-fit text-sm lg:hidden">
-        Tous mes messages
+        {t("Tous mes messages")}
       </Link>
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
-      {!conversation && !error && <p className="text-sm text-muted">Chargement…</p>}
+      {!conversation && !error && <p className="text-sm text-muted">{t("Chargement…")}</p>}
       {conversation && auth && (
         <>
           <Summary conversation={conversation} article={article} userId={auth.userId} />
           {conversation.messages.length === 0 && (
-            <p className="text-sm text-muted">Posez votre question sur cet article.</p>
+            <p className="text-sm text-muted">{t("Posez votre question sur cet article.")}</p>
           )}
-          <ul aria-label="Messages" aria-live="polite" className="flex flex-col gap-4">
+          <ul aria-label={t("Messages")} aria-live="polite" className="flex flex-col gap-4">
             {conversation.messages.map((message: ChatMessage) =>
               message.orderStep && !message.isDeleted ? (
-                <StepLine key={message.id} message={message} author={message.senderId === auth.userId ? "Vous" : conversation.otherName} />
+                <StepLine key={message.id} message={message} author={message.senderId === auth.userId ? t("Vous") : translateName(t, conversation.otherName)} />
               ) : (
                 <Bubble key={message.id} message={message} mine={message.senderId === auth.userId} otherName={conversation.otherName} />
               ),
@@ -235,9 +244,9 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
           {!conversation.orderId && article?.status === ArticleStatus.Published && (
             <OfferPanel article={article} conversation={conversation} isSeller={conversation.sellerId === auth.userId} />
           )}
-          <form onSubmit={handleSubmit} aria-label="Écrire un message" className="flex flex-col gap-2">
+          <form onSubmit={handleSubmit} aria-label={t("Écrire un message")} className="flex flex-col gap-2">
             <label className="label">
-              Votre message{" "}
+              {t("Votre message")}{" "}
               <textarea
                 required
                 rows={2}
@@ -250,7 +259,7 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
             </label>
             {sendError && (
               <p role="alert" className="alert">
-                {sendError}
+                {t(sendError)}
               </p>
             )}
             <button
@@ -258,10 +267,10 @@ export function ConversationClient({ id }: Readonly<{ id: string }>) {
               disabled={sending || draft.trim() === ""}
               className="btn"
             >
-              {sending ? "Envoi…" : "Envoyer"}
+              {sending ? t("Envoi…") : t("Envoyer")}
             </button>
             <p className="text-xs text-muted">
-              Pour votre sécurité, payez toujours sur le site : les emails et numéros de téléphone sont masqués.
+              {t("Pour votre sécurité, payez toujours sur le site : les emails et numéros de téléphone sont masqués.")}
             </p>
           </form>
           <div ref={endRef} />

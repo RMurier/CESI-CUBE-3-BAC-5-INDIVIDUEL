@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export default function RegisterPage() {
+  const { t }: I18n = useI18n();
   const { register } = useAuth();
   const router = useRouter();
   const [displayName, setDisplayName] = useState("");
@@ -30,14 +32,14 @@ export default function RegisterPage() {
   }
 
   return (
-    <AuthShell title="Inscription">
+    <AuthShell title={t("Inscription")}>
       <p className="text-sm text-muted">
-        Tout compte est acheteur par défaut. Vous pourrez devenir vendeur ensuite depuis votre espace.
+        {t("Tout compte est acheteur par défaut. Vous pourrez devenir vendeur ensuite depuis votre espace.")}
       </p>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className="label">
-          Nom affiché{" "}
+          {t("Nom affiché")}{" "}
           <input
             required
             value={displayName}
@@ -47,7 +49,7 @@ export default function RegisterPage() {
         </label>
 
         <label className="label">
-          Email{" "}
+          {t("Email")}{" "}
           <input
             type="email"
             required
@@ -58,7 +60,7 @@ export default function RegisterPage() {
         </label>
 
         <label className="label">
-          Mot de passe{" "}
+          {t("Mot de passe")}{" "}
           <input
             type="password"
             required
@@ -69,12 +71,12 @@ export default function RegisterPage() {
           />
         </label>
 
-        {error && <p className="alert">{error}</p>}
+        {error && <p className="alert">{t(error)}</p>}
 
         <p className="text-sm text-muted">
-          Votre email sert à votre compte et au suivi de vos commandes. Détails dans la{" "}
+          {t("Votre email sert à votre compte et au suivi de vos commandes. Détails dans la")}{" "}
           <Link href="/confidentialite" className="link">
-            politique de confidentialité
+            {t("politique de confidentialité")}
           </Link>
           .
         </p>
@@ -84,14 +86,14 @@ export default function RegisterPage() {
           disabled={submitting}
           className="btn w-full"
         >
-          {submitting ? "Inscription…" : "S'inscrire"}
+          {submitting ? t("Inscription…") : t("S'inscrire")}
         </button>
       </form>
 
       <p className="text-sm text-muted">
-        Déjà inscrit ?{" "}
+        {t("Déjà inscrit ?")}{" "}
         <Link href="/login" className="link">
-          Se connecter
+          {t("Se connecter")}
         </Link>
       </p>
     </AuthShell>

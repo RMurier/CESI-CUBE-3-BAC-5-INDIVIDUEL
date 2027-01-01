@@ -8,11 +8,14 @@ import { OrderProgress } from "@/components/OrderProgress";
 import { RateOrder } from "@/components/RateOrder";
 import { OrderStepPanel } from "@/components/OrderStepPanel";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
 const POLL_INTERVAL_MS = 3000;
 
 export function OrderDetailClient({ id }: { id: string }) {
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const { auth, loading, getToken } = useAuth();
   const [order, setOrder] = useState<Order | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,54 +53,54 @@ export function OrderDetailClient({ id }: { id: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, loggedIn, done]);
 
-  if (loading) return <p className="text-sm text-muted">Chargement…</p>;
+  if (loading) return <p className="text-sm text-muted">{t("Chargement…")}</p>;
   if (!auth) {
     return (
       <p className="text-sm">
         <Link href="/login" className="link">
-          Connectez-vous
+          {t("Connectez-vous")}
         </Link>{" "}
-        pour consulter votre commande.
+        {t("pour consulter votre commande.")}
       </p>
     );
   }
   // Une actualisation ratée ne doit pas effacer la page : l'acheteur est peut-être en train de payer.
-  if (error && !order) return <p className="alert">{error}</p>;
-  if (!order) return <p className="text-sm text-muted">Chargement de la commande…</p>;
+  if (error && !order) return <p className="alert">{t(error)}</p>;
+  if (!order) return <p className="text-sm text-muted">{t("Chargement de la commande…")}</p>;
 
   const isSeller: boolean = order.sellerId === auth.userId;
 
   return (
     <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <h1 className="title">{isSeller ? "Vente" : "Commande"}</h1>
+      <h1 className="title">{isSeller ? t("Vente") : t("Commande")}</h1>
       <p className="-mt-4 text-lg text-muted">{order.articleTitle}</p>
       <OrderProgress status={order.status} />
       <p role="status" className="text-lg font-bold">
-        {orderStatusLabel[order.status]}
-        {pending && paymentSent && ", confirmation du paiement en cours…"}
+        {t(orderStatusLabel[order.status])}
+        {pending && paymentSent && t(", confirmation du paiement en cours…")}
       </p>
       <dl className="grid max-w-md grid-cols-[1fr_auto] gap-x-8 gap-y-2 border-y border-line py-4 [&_dd]:text-right">
-        <dt className="text-muted">Article</dt>
+        <dt className="text-muted">{t("Article")}</dt>
         <dd>{currency.format(order.itemPrice)}</dd>
         {isSeller ? (
           <>
             {/* Anciennes ventes : le port était aussi versé au vendeur. */}
             {order.sellerAmount + order.commissionAmount - order.itemPrice > 0.001 && (
               <>
-                <dt className="text-muted">Frais de port</dt>
+                <dt className="text-muted">{t("Frais de port")}</dt>
                 <dd>{currency.format(order.shippingCost)}</dd>
               </>
             )}
-            <dt className="text-muted">Commission Collector</dt>
+            <dt className="text-muted">{t("Commission Collector")}</dt>
             <dd>{currency.format(-order.commissionAmount)}</dd>
-            <dt className="font-medium">Vous recevez</dt>
+            <dt className="font-medium">{t("Vous recevez")}</dt>
             <dd className="text-lg font-bold">{currency.format(order.sellerAmount)}</dd>
           </>
         ) : (
           <>
-            <dt className="text-muted">Frais de port</dt>
+            <dt className="text-muted">{t("Frais de port")}</dt>
             <dd>{currency.format(order.shippingCost)}</dd>
-            <dt className="font-medium">Total</dt>
+            <dt className="font-medium">{t("Total")}</dt>
             <dd className="text-lg font-bold">{currency.format(order.totalAmount)}</dd>
           </>
         )}
@@ -106,7 +109,7 @@ export function OrderDetailClient({ id }: { id: string }) {
       {order.paidAt && <RateOrder order={order} isSeller={isSeller} />}
       {pending && !paymentSent && <CardPayment orderId={id} onPaid={() => setPaymentSent(true)} />}
       <Link href="/" className="link text-sm">
-        Retour au catalogue
+        {t("Retour au catalogue")}
       </Link>
     </section>
   );

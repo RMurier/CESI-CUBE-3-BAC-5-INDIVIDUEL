@@ -88,4 +88,4 @@ humaine **afin de** n'afficher que des articles conformes.
 | Sécurité | Aucune vulnérabilité High ou Critical connue | Jobs `vulnerabilities` et `scan-images` |
 | Résilience | Aucun événement perdu si un consumer s'arrête ou si le broker redémarre | Scénarios S2 et S3 de l'[expérimentation](experimentation.md) |
 | Performance | p95 < 500 ms sur le catalogue à 50 utilisateurs, moins de 1 % d'erreurs | **Non mesuré** : script prêt (`load-tests/demo.sh`) |
-| Internationalisation | Hors périmètre : site en français uniquement (README, section 12) | Sans objet |
+| Internationalisation | Site en français et en anglais, chaque texte du site traduit ([ADR 0036](adr/0036-site-en-francais-et-en-anglais.md)) | `chaque texte du site a sa traduction anglaise` (`i18n.test.tsx`) |

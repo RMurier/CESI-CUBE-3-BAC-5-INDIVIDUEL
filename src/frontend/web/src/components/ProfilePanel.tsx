@@ -3,24 +3,27 @@
 import { useState, type FormEvent } from "react";
 import { changeDisplayName, changePassword, type SessionTokens } from "@/lib/api/account";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 type Feedback = { ok: boolean; text: string } | null;
 
 function FeedbackLine({ feedback }: Readonly<{ feedback: Feedback }>) {
+  const { t }: I18n = useI18n();
   if (!feedback) return null;
   return feedback.ok ? (
     <p role="status" className="text-sm font-semibold text-success">
-      {feedback.text}
+      {t(feedback.text)}
     </p>
   ) : (
     <p role="alert" className="alert">
-      {feedback.text}
+      {t(feedback.text)}
     </p>
   );
 }
 
 /** Nom affiché et mot de passe. */
 export function ProfilePanel() {
+  const { t }: I18n = useI18n();
   const { auth, getToken, updateSession }: ReturnType<typeof useAuth> = useAuth();
   const [name, setName] = useState<string>(auth?.displayName ?? "");
   const [current, setCurrent] = useState<string>("");
@@ -65,23 +68,23 @@ export function ProfilePanel() {
 
   return (
     <section className="panel flex flex-col gap-5">
-      <h2 className="subtitle">Mon profil</h2>
-      <form onSubmit={handleName} aria-label="Changer mon nom" className="flex max-w-md flex-col gap-3">
+      <h2 className="subtitle">{t("Mon profil")}</h2>
+      <form onSubmit={handleName} aria-label={t("Changer mon nom")} className="flex max-w-md flex-col gap-3">
         <label className="label">
-          Nom affiché{" "}
+          {t("Nom affiché")}{" "}
           <input required maxLength={128} value={name} onChange={(e) => setName(e.target.value)} className="field" />
         </label>
         <FeedbackLine feedback={nameFeedback} />
         <button type="submit" disabled={pending} className="btn-quiet">
-          Enregistrer
+          {t("Enregistrer")}
         </button>
       </form>
 
       <details className="border-t border-line pt-4">
-        <summary className="cursor-pointer font-semibold">Changer mon mot de passe</summary>
-        <form onSubmit={handlePassword} aria-label="Changer mon mot de passe" className="mt-3 flex max-w-md flex-col gap-3">
+        <summary className="cursor-pointer font-semibold">{t("Changer mon mot de passe")}</summary>
+        <form onSubmit={handlePassword} aria-label={t("Changer mon mot de passe")} className="mt-3 flex max-w-md flex-col gap-3">
           <label className="label">
-            Mot de passe actuel{" "}
+            {t("Mot de passe actuel")}{" "}
             <input
               type="password"
               required
@@ -92,7 +95,7 @@ export function ProfilePanel() {
             />
           </label>
           <label className="label">
-            Nouveau mot de passe (8 caractères au moins){" "}
+            {t("Nouveau mot de passe (8 caractères au moins)")}{" "}
             <input
               type="password"
               required
@@ -105,7 +108,7 @@ export function ProfilePanel() {
           </label>
           <FeedbackLine feedback={passwordFeedback} />
           <button type="submit" disabled={pending} className="btn-quiet">
-            Changer le mot de passe
+            {t("Changer le mot de passe")}
           </button>
         </form>
       </details>

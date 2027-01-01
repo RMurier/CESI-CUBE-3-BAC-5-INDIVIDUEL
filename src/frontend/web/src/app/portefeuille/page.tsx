@@ -7,9 +7,10 @@ import { PayoutSetup } from "@/components/PayoutSetup";
 import { getWallet, requestPayout, type Wallet, type WalletPayout, type WalletPayoutState, type WalletSale } from "@/lib/api/wallet";
 import { orderStatusLabel } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
-const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium" };
 
 /** Virement minimal imposé par Stripe en France. */
 const MINIMUM_PAYOUT: number = 1;
@@ -31,25 +32,28 @@ const PAYOUT_LABELS: Record<WalletPayoutState, string> = {
   Failed: "Virement refusé",
 };
 
-function payoutDetail(payout: WalletPayout): string | null {
-  if (payout.state === "InProgress") return `Arrivée prévue le ${dateFormat.format(new Date(payout.expectedAt))}`;
-  return payout.state === "Failed" ? "L'argent est revenu dans votre portefeuille. Vérifiez votre RIB." : null;
+function payoutDetail(payout: WalletPayout, { t, locale }: I18n): string | null {
+  if (payout.state === "InProgress") {
+    return t("Arrivée prévue le {0}", new Intl.DateTimeFormat(locale, DATE_FORMAT).format(new Date(payout.expectedAt)));
+  }
+  return payout.state === "Failed" ? t("L'argent est revenu dans votre portefeuille. Vérifiez votre RIB.") : null;
 }
 
-function movementsOf(wallet: Wallet): Movement[] {
+function movementsOf(wallet: Wallet, i18n: I18n): Movement[] {
+  const { t }: I18n = i18n;
   const sales: Movement[] = wallet.sales.map((sale: WalletSale) => ({
     id: sale.orderId,
     date: sale.paidAt,
-    label: `Vente : ${sale.articleTitle}`,
-    detail: orderStatusLabel[sale.status],
+    label: t("Vente : {0}", sale.articleTitle),
+    detail: t(orderStatusLabel[sale.status]),
     href: `/commandes/${sale.orderId}`,
     amount: sale.amount,
   }));
   const payouts: Movement[] = wallet.payouts.map((payout: WalletPayout) => ({
     id: payout.id,
     date: payout.createdAt,
-    label: PAYOUT_LABELS[payout.state],
-    detail: payoutDetail(payout),
+    label: t(PAYOUT_LABELS[payout.state]),
+    detail: payoutDetail(payout, i18n),
     href: null,
     amount: payout.state === "Failed" ? null : -payout.amount,
   }));
@@ -57,7 +61,10 @@ function movementsOf(wallet: Wallet): Movement[] {
 }
 
 function MovementList({ movements }: Readonly<{ movements: Movement[] }>) {
-  if (movements.length === 0) return <p className="text-sm text-muted">Aucun mouvement pour l&apos;instant.</p>;
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
+  const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat(locale, DATE_FORMAT);
+  if (movements.length === 0) return <p className="text-sm text-muted">{t("Aucun mouvement pour l'instant.")}</p>;
   return (
     <ul className="flex flex-col divide-y divide-line">
       {movements.map((movement: Movement) => (
@@ -88,6 +95,9 @@ function MovementList({ movements }: Readonly<{ movements: Movement[] }>) {
 }
 
 export default function WalletPage() {
+  const i18n: I18n = useI18n();
+  const { t, locale }: I18n = i18n;
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const { auth, loading, getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
   const [wallet, setWallet] = useState<Wallet | null>(null);
@@ -112,13 +122,13 @@ export default function WalletPage() {
   }, [isSeller]);
 
   async function handlePayout(): Promise<void> {
-    if (!wallet || !window.confirm(`Virer tout votre argent disponible (${currency.format(wallet.available)}) vers votre RIB ?`)) return;
+    if (!wallet || !window.confirm(t("Virer tout votre argent disponible ({0}) vers votre RIB ?", currency.format(wallet.available)))) return;
     setError(null);
     setConfirmation(null);
     setPending(true);
     try {
       const { amount }: { amount: number } = await requestPayout(await getToken());
-      setConfirmation(`Virement de ${currency.format(amount)} lancé. Il arrive sur votre compte sous quelques jours.`);
+      setConfirmation(t("Virement de {0} lancé. Il arrive sur votre compte sous quelques jours.", currency.format(amount)));
       // Le virement est parti : ne plus proposer ce montant, même si la relecture échoue.
       setWallet({ ...wallet, available: 0 });
     } catch (err) {
@@ -130,13 +140,13 @@ export default function WalletPage() {
     }
   }
 
-  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">{t("Chargement…")}</p>;
   if (!isSeller) {
     return (
       <p>
-        Le portefeuille est réservé aux vendeurs.{" "}
+        {t("Le portefeuille est réservé aux vendeurs.")}{" "}
         <Link href="/compte" className="link">
-          Devenir vendeur
+          {t("Devenir vendeur")}
         </Link>
       </p>
     );
@@ -144,11 +154,11 @@ export default function WalletPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
-      <h1 className="title">Mon portefeuille</h1>
+      <h1 className="title">{t("Mon portefeuille")}</h1>
 
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       {confirmation && (
@@ -156,12 +166,12 @@ export default function WalletPage() {
           {confirmation}
         </p>
       )}
-      {!wallet && !error && <p className="text-sm text-muted">Chargement…</p>}
+      {!wallet && !error && <p className="text-sm text-muted">{t("Chargement…")}</p>}
 
       {wallet && (
         <>
           <section className="flex flex-col gap-5 panel">
-            <h2 className="subtitle">Argent disponible</h2>
+            <h2 className="subtitle">{t("Argent disponible")}</h2>
             <p className="text-4xl font-bold">{currency.format(wallet.available)}</p>
             <button
               type="button"
@@ -169,30 +179,30 @@ export default function WalletPage() {
               disabled={pending || wallet.available < MINIMUM_PAYOUT}
               className="btn"
             >
-              {pending ? "Virement en cours…" : "Virer vers mon RIB"}
+              {pending ? t("Virement en cours…") : t("Virer vers mon RIB")}
             </button>
             <dl className="grid gap-4 border-t border-line pt-5 text-sm sm:grid-cols-3">
               <div>
-                <dt className="font-medium">Gardé par Collector jusqu&apos;à la réception</dt>
+                <dt className="font-medium">{t("Gardé par Collector jusqu'à la réception")}</dt>
                 <dd className="text-lg font-semibold">{currency.format(wallet.awaitingReception)}</dd>
               </div>
               <div>
-                <dt className="font-medium">Versé, bientôt disponible</dt>
+                <dt className="font-medium">{t("Versé, bientôt disponible")}</dt>
                 <dd className="text-lg font-semibold">{currency.format(wallet.pending)}</dd>
               </div>
               <div>
-                <dt className="font-medium">Total gagné, hors frais de port et commission déduite</dt>
+                <dt className="font-medium">{t("Total gagné, hors frais de port et commission déduite")}</dt>
                 <dd className="text-lg font-semibold">{currency.format(wallet.totalEarned)}</dd>
               </div>
             </dl>
             <p className="text-sm">
-              L&apos;argent d&apos;une vente arrive ici quand l&apos;acheteur confirme la réception. Selon sa carte, il peut rester quelques jours en attente. Le virement est possible à partir de 1 €. Pensez à le faire dans les 90 jours.
+              {t("L'argent d'une vente arrive ici quand l'acheteur confirme la réception. Selon sa carte, il peut rester quelques jours en attente. Le virement est possible à partir de 1 €. Pensez à le faire dans les 90 jours.")}
             </p>
           </section>
 
           <section className="flex flex-col gap-3">
-            <h2 className="subtitle">Mouvements</h2>
-            <MovementList movements={movementsOf(wallet)} />
+            <h2 className="subtitle">{t("Mouvements")}</h2>
+            <MovementList movements={movementsOf(wallet, i18n)} />
           </section>
         </>
       )}

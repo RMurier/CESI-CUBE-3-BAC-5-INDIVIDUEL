@@ -9,12 +9,14 @@ import { loadStripe } from "@stripe/stripe-js/pure";
 const instances: Map<string, Promise<Stripe | null>> = new Map();
 
 export async function getStripe(publishableKey: string): Promise<Stripe> {
-  let instance: Promise<Stripe | null> | undefined = instances.get(publishableKey);
+  const locale: "fr" | "en" = document.documentElement.lang === "en" ? "en" : "fr";
+  const key: string = `${publishableKey} ${locale}`;
+  let instance: Promise<Stripe | null> | undefined = instances.get(key);
   if (!instance) {
-    instance = loadStripe(publishableKey, { locale: "fr" });
-    instances.set(publishableKey, instance);
+    instance = loadStripe(publishableKey, { locale });
+    instances.set(key, instance);
     // Un échec de chargement (réseau) ne doit pas rester en mémoire : on pourra réessayer.
-    instance.catch(() => instances.delete(publishableKey));
+    instance.catch(() => instances.delete(key));
   }
   const stripe: Stripe | null = await instance;
   if (!stripe) throw new Error("Le service de paiement est indisponible.");

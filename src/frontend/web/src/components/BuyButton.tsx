@@ -6,8 +6,10 @@ import { useState } from "react";
 import { openConversation } from "@/lib/api/chat";
 import { createOrder } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export function BuyButton({ articleId, label = "Acheter" }: Readonly<{ articleId: string; label?: string }>) {
+  const { t }: I18n = useI18n();
   const { auth, getToken } = useAuth();
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -17,9 +19,9 @@ export function BuyButton({ articleId, label = "Acheter" }: Readonly<{ articleId
     return (
       <p className="text-sm text-muted">
         <Link href="/login" className="link">
-          Connectez-vous
+          {t("Connectez-vous")}
         </Link>{" "}
-        pour acheter cet article.
+        {t("pour acheter cet article.")}
       </p>
     );
   }
@@ -47,9 +49,9 @@ export function BuyButton({ articleId, label = "Acheter" }: Readonly<{ articleId
         disabled={pending}
         className="btn"
       >
-        {pending ? "Un instant…" : label}
+        {pending ? t("Un instant…") : t(label)}
       </button>
-      {error && <p role="alert" className="alert">{error}</p>}
+      {error && <p role="alert" className="alert">{t(error)}</p>}
     </div>
   );
 }

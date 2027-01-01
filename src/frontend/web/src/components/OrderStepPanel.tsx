@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { confirmReception, confirmShipping, type Order } from "@/lib/api/orders";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
 
 interface Step {
   text: string;
@@ -15,40 +16,42 @@ interface Step {
 }
 
 /** Ce qu'il reste à faire, selon que l'on est le vendeur ou l'acheteur. */
-function nextStep(order: Order, isSeller: boolean): Step | null {
-  const amount: string = currency.format(order.sellerAmount);
+function nextStep(order: Order, isSeller: boolean, { t, locale }: I18n): Step | null {
+  const amount: string = new Intl.NumberFormat(locale, CURRENCY).format(order.sellerAmount);
   if (order.status === "Paid") {
     return isSeller
       ? {
-          text: `Envoyez le colis puis confirmez l'envoi. Vous recevrez ${amount} quand l'acheteur l'aura reçu.`,
-          button: "J'ai envoyé le colis",
-          question: "Confirmer que le colis est parti ?",
+          text: t("Envoyez le colis puis confirmez l'envoi. Vous recevrez {0} quand l'acheteur l'aura reçu.", amount),
+          button: t("J'ai envoyé le colis"),
+          question: t("Confirmer que le colis est parti ?"),
           confirm: confirmShipping,
         }
-      : { text: "Le vendeur prépare votre colis. Votre argent est gardé par Collector jusqu'à la réception." };
+      : { text: t("Le vendeur prépare votre colis. Votre argent est gardé par Collector jusqu'à la réception.") };
   }
   if (order.status === "Shipped") {
     return isSeller
-      ? { text: `En attente de la réception par l'acheteur. Vous recevrez ensuite ${amount}.` }
+      ? { text: t("En attente de la réception par l'acheteur. Vous recevrez ensuite {0}.", amount) }
       : {
-          text: "Votre colis est en route. Confirmez quand vous l'avez reçu et vérifié : le vendeur sera alors payé.",
-          button: "J'ai reçu le colis",
-          question: "Confirmer la réception ? Le vendeur sera payé, c'est définitif.",
+          text: t("Votre colis est en route. Confirmez quand vous l'avez reçu et vérifié : le vendeur sera alors payé."),
+          button: t("J'ai reçu le colis"),
+          question: t("Confirmer la réception ? Le vendeur sera payé, c'est définitif."),
           confirm: confirmReception,
         };
   }
   if (order.status === "Received") {
-    return { text: isSeller ? `Vente terminée : ${amount} arrivent dans votre portefeuille.` : "Commande terminée. Merci pour votre achat !" };
+    return { text: isSeller ? t("Vente terminée : {0} arrivent dans votre portefeuille.", amount) : t("Commande terminée. Merci pour votre achat !") };
   }
   return null;
 }
 
 /** Prochaine action de la livraison, affichée sur la commande et dans la conversation. */
 export function OrderStepPanel({ order, isSeller, onChange }: Readonly<{ order: Order; isSeller: boolean; onChange: (order: Order) => void }>) {
+  const i18n: I18n = useI18n();
+  const { t }: I18n = i18n;
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [confirming, setConfirming] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const step: Step | null = nextStep(order, isSeller);
+  const step: Step | null = nextStep(order, isSeller, i18n);
   if (!step) return null;
 
   async function handleConfirm({ confirm, question }: Step): Promise<void> {
@@ -69,17 +72,17 @@ export function OrderStepPanel({ order, isSeller, onChange }: Readonly<{ order: 
       <p>{step.text}</p>
       {order.trackingNumber && (
         <p className="text-sm text-muted">
-          Numéro de suivi : <span className="font-semibold text-foreground">{order.trackingNumber}</span>
+          {t("Numéro de suivi :")}{" "}<span className="font-semibold text-foreground">{order.trackingNumber}</span>
         </p>
       )}
       {step.button && (
         <button type="button" onClick={() => handleConfirm(step)} disabled={confirming} className="btn">
-          {confirming ? "Un instant…" : step.button}
+          {confirming ? t("Un instant…") : step.button}
         </button>
       )}
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </div>

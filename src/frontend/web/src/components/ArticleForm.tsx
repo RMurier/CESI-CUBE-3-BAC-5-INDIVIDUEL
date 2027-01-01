@@ -15,11 +15,14 @@ import {
 import { useAuth } from "@/lib/auth-context";
 import { MAX_PHOTOS, preparePhoto } from "@/lib/photo";
 import { commission, sellerGain, useCommissionRate } from "@/lib/seller-gain";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
 
 /** Mise en vente, ou modification de `article` quand il est fourni. */
 export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
+  const { t, locale }: I18n = useI18n();
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
@@ -36,11 +39,11 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
   useEffect(() => {
     listCategories()
       .then(setCategories)
-      .catch((err: Error) => setFormError(`${err.message} Rechargez la page.`));
+      .catch((err: Error) => setFormError(`${t(err.message)} ${t("Rechargez la page.")}`));
     listParcelSizes()
       .then(setParcelSizes)
-      .catch((err: Error) => setFormError(`${err.message} Rechargez la page.`));
-  }, []);
+      .catch((err: Error) => setFormError(`${t(err.message)} ${t("Rechargez la page.")}`));
+  }, [t]);
 
   // L'article ne garde que les frais de port, et chaque taille a les siens.
   const currentSize: string = parcelSizes.find((size: ParcelSize) => size.shippingCost === article?.shippingCost)?.code ?? "";
@@ -53,7 +56,7 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
     event.preventDefault();
     setFormError(null);
     if (photos.length > MAX_PHOTOS) {
-      setFormError(`${MAX_PHOTOS} photos au maximum.`);
+      setFormError(t("{0} photos au maximum.", MAX_PHOTOS));
       return;
     }
     setSubmitting(true);
@@ -79,7 +82,7 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
   return (
     <form onSubmit={handleSubmit} className="panel grid grid-cols-1 gap-3 sm:grid-cols-2">
       <label className="label sm:col-span-2">
-        Titre{" "}
+        {t("Titre")}{" "}
         <input
           required
           maxLength={200}
@@ -89,7 +92,7 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
         />
       </label>
       <label className="label sm:col-span-2">
-        Description{" "}
+        {t("Description")}{" "}
         <textarea
           required
           minLength={10}
@@ -100,7 +103,7 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
         />
       </label>
       <label className="label">
-        Prix (€){" "}
+        {t("Prix (€)")}{" "}
         <input
           type="number"
           min="0.01"
@@ -113,7 +116,7 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
         />
       </label>
       <div className="label sm:col-span-2">
-        <label htmlFor="parcel-size">Taille du colis</label>
+        <label htmlFor="parcel-size">{t("Taille du colis")}</label>
         <select
           id="parcel-size"
           aria-describedby="parcel-size-help"
@@ -123,21 +126,20 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
           className="field"
         >
           <option value="" disabled>
-            Choisir une taille
+            {t("Choisir une taille")}
           </option>
           {parcelSizes.map((size: ParcelSize) => (
             <option key={size.code} value={size.code}>
-              {size.name}, {size.description} ({currency.format(size.shippingCost)})
+              {t(size.name)}, {t(size.description)} ({currency.format(size.shippingCost)})
             </option>
           ))}
         </select>
         <p id="parcel-size-help" className="text-xs text-muted">
-          Colis emballé. Si les dimensions ou le poids dépassent, prenez la taille au-dessus. Les frais de port, payés
-          par l&apos;acheteur, en découlent.
+          {t("Colis emballé. Si les dimensions ou le poids dépassent, prenez la taille au-dessus. Les frais de port, payés par l'acheteur, en découlent.")}
         </p>
       </div>
       <label className="label sm:col-span-2">
-        Catégorie{" "}
+        {t("Catégorie")}{" "}
         <select
           required
           value={categoryId}
@@ -145,17 +147,17 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
           className="field"
         >
           <option value="" disabled>
-            Choisir une catégorie
+            {t("Choisir une catégorie")}
           </option>
           {categories.map((category: Category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {t(category.name)}
             </option>
           ))}
         </select>
       </label>
       <label className="label sm:col-span-2">
-        {article ? `Nouvelles photos (1 à ${MAX_PHOTOS}), sinon les actuelles sont gardées` : `Photos (1 à ${MAX_PHOTOS})`}{" "}
+        {article ? t("Nouvelles photos (1 à {0}), sinon les actuelles sont gardées", MAX_PHOTOS) : t("Photos (1 à {0})", MAX_PHOTOS)}{" "}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -167,31 +169,33 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
       </label>
       <div role="status" className="rounded-lg border border-line bg-background p-4 text-sm sm:col-span-2">
         {gain === null || commissionRate === null ? (
-          <p>Indiquez le prix pour voir combien vous gagnez.</p>
+          <p>{t("Indiquez le prix pour voir combien vous gagnez.")}</p>
         ) : (
           <>
-            <p className="text-xl font-semibold">Vous gagnez {currency.format(gain)}</p>
+            <p className="text-xl font-semibold">{t("Vous gagnez")}{" "}{currency.format(gain)}</p>
             <p>
-              {currency.format(Number(price))} moins {currency.format(commission(Number(price), commissionRate))} de commission (
-              {(commissionRate * 100).toLocaleString("fr-FR")} % du prix). L&apos;acheteur paie le port en
-              plus.
+              {t(
+                "{0} moins {1} de commission ({2} % du prix). L'acheteur paie le port en plus.",
+                currency.format(Number(price)),
+                currency.format(commission(Number(price), commissionRate)),
+                (commissionRate * 100).toLocaleString(locale),
+              )}
             </p>
           </>
         )}
       </div>
       {article && (
         <p className="text-sm text-muted sm:col-span-2">
-          Un nouveau texte ou de nouvelles photos repassent par le contrôle automatique, quelques secondes en général. L&apos;article n&apos;est pas
-          visible pendant ce temps.
+          {t("Un nouveau texte ou de nouvelles photos repassent par le contrôle automatique, quelques secondes en général. L'article n'est pas visible pendant ce temps.")}
         </p>
       )}
-      {formError && <p role="alert" className="alert sm:col-span-2">{formError}</p>}
+      {formError && <p role="alert" className="alert sm:col-span-2">{t(formError)}</p>}
       <button
         type="submit"
         disabled={submitting}
         className="btn sm:col-span-2"
       >
-        {submitting ? "Envoi…" : article ? "Enregistrer" : "Soumettre l'article"}
+        {submitting ? t("Envoi…") : article ? t("Enregistrer") : t("Soumettre l'article")}
       </button>
     </form>
   );

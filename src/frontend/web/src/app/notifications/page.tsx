@@ -14,10 +14,13 @@ import {
   type Subscription,
   type UserNotification,
 } from "@/lib/api/notification";
+import { useI18n, type I18n } from "@/lib/i18n";
 
-const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const DATE_FORMAT: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" };
 
 export default function NotificationsPage() {
+  const { t, locale }: I18n = useI18n();
+  const dateFormat: Intl.DateTimeFormat = new Intl.DateTimeFormat(locale, DATE_FORMAT);
   const { auth, loading, getToken } = useAuth();
   const router = useRouter();
 
@@ -51,7 +54,7 @@ export default function NotificationsPage() {
     refresh();
   }, [refresh]);
 
-  if (loading || !auth) return <p className="text-sm text-muted">Chargement…</p>;
+  if (loading || !auth) return <p className="text-sm text-muted">{t("Chargement…")}</p>;
 
   async function handleSubscribe(event: FormEvent) {
     event.preventDefault();
@@ -59,7 +62,7 @@ export default function NotificationsPage() {
     setSubscribing(true);
     try {
       await subscribe(await getToken(), keyword);
-      setSubscribeMessage(`Abonnement créé pour « ${keyword} ».`);
+      setSubscribeMessage(t("Abonnement créé pour « {0} ».", keyword));
       setKeyword("");
       refresh();
     } catch (err) {
@@ -73,7 +76,7 @@ export default function NotificationsPage() {
     try {
       await unsubscribe(await getToken(), subscription.id);
       setSubscriptions((all: Subscription[]) => all.filter((s: Subscription) => s.id !== subscription.id));
-      setSubscribeMessage(`« ${subscription.keyword} » retiré.`);
+      setSubscribeMessage(t("« {0} » retiré.", subscription.keyword));
     } catch (err) {
       setSubscribeMessage(err instanceof Error ? err.message : "Impossible de supprimer ce centre d'intérêt.");
     }
@@ -91,20 +94,20 @@ export default function NotificationsPage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-10">
       <div>
-        <h1 className="title">Notifications</h1>
+        <h1 className="title">{t("Notifications")}</h1>
         <p className="mt-2 text-sm text-muted">
-          Choisissez vos centres d&apos;intérêt : vous êtes prévenu quand un article correspond, et le catalogue vous en propose.
+          {t("Choisissez vos centres d'intérêt : vous êtes prévenu quand un article correspond, et le catalogue vous en propose.")}
         </p>
       </div>
 
       <section className="flex flex-col gap-3 panel">
-        <h2 className="subtitle">S&apos;abonner à un centre d&apos;intérêt</h2>
+        <h2 className="subtitle">{t("S'abonner à un centre d'intérêt")}</h2>
         <form onSubmit={handleSubscribe} className="flex flex-wrap items-end gap-3">
           <label className="label">
-            Mot-clé{" "}
+            {t("Mot-clé")}{" "}
             <input
               required
-              placeholder="ex: figurine"
+              placeholder={t("ex: figurine")}
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               className="field"
@@ -115,23 +118,23 @@ export default function NotificationsPage() {
             disabled={subscribing}
             className="btn"
           >
-            {subscribing ? "Enregistrement…" : "S'abonner"}
+            {subscribing ? t("Enregistrement…") : t("S'abonner")}
           </button>
         </form>
         {subscribeMessage && (
           <p role="status" className="text-sm text-muted">
-            {subscribeMessage}
+            {t(subscribeMessage)}
           </p>
         )}
         {subscriptions.length > 0 && (
-          <ul aria-label="Mes centres d'intérêt" className="flex flex-wrap gap-2">
+          <ul aria-label={t("Mes centres d'intérêt")} className="flex flex-wrap gap-2">
             {subscriptions.map((subscription: Subscription) => (
               <li key={subscription.id} className="flex items-center gap-2 rounded-full border border-line py-1 pr-1 pl-4 text-sm">
                 {subscription.keyword}
                 <button
                   type="button"
                   onClick={() => handleUnsubscribe(subscription)}
-                  aria-label={`Retirer ${subscription.keyword}`}
+                  aria-label={t("Retirer {0}", subscription.keyword)}
                   className="flex size-8 items-center justify-center rounded-full hover:bg-line"
                 >
                   <span aria-hidden="true">×</span>
@@ -145,10 +148,10 @@ export default function NotificationsPage() {
       <NotificationPreferences key={auth.userId} />
 
       <section className="flex flex-col gap-3">
-        <h2 className="subtitle">Mes notifications</h2>
-        {error && <p className="alert">{error}</p>}
+        <h2 className="subtitle">{t("Mes notifications")}</h2>
+        {error && <p className="alert">{t(error)}</p>}
         {notifications !== null && notifications.length === 0 && (
-          <p className="text-sm text-muted">Aucune notification pour l&apos;instant.</p>
+          <p className="text-sm text-muted">{t("Aucune notification pour l'instant.")}</p>
         )}
         {notifications !== null && notifications.length > 0 && (
           <ul className="flex flex-col gap-2">
@@ -166,10 +169,10 @@ export default function NotificationsPage() {
                       onClick={() => !notification.read && void handleMarkRead(notification.id)}
                       className="text-sm hover:underline"
                     >
-                      {notification.message}
+                      {t(notification.message)}
                     </Link>
                   ) : (
-                    <p className="text-sm">{notification.message}</p>
+                    <p className="text-sm">{t(notification.message)}</p>
                   )}
                   <p className="text-xs text-muted">{dateFormat.format(new Date(notification.createdAt))}</p>
                 </div>
@@ -178,7 +181,7 @@ export default function NotificationsPage() {
                     onClick={() => handleMarkRead(notification.id)}
                     className="btn-quiet btn-small shrink-0"
                   >
-                    Marquer comme lue
+                    {t("Marquer comme lue")}
                   </button>
                 )}
               </li>

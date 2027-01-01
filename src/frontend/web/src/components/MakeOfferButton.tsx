@@ -7,9 +7,11 @@ import type { Article } from "@/lib/api/catalog";
 import { openConversation } from "@/lib/api/chat";
 import { makeOffer } from "@/lib/api/offers";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 /** Sur la page de l'article : propose un prix, puis ouvre la conversation où le vendeur répondra. */
 export function MakeOfferButton({ article }: Readonly<{ article: Article }>) {
+  const { t }: I18n = useI18n();
   const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
   const [open, setOpen] = useState<boolean>(false);
@@ -27,7 +29,7 @@ export function MakeOfferButton({ article }: Readonly<{ article: Article }>) {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="btn-quiet">
-        Faire une offre
+        {t("Faire une offre")}
       </button>
       {open && <OfferDialog article={article} onSubmit={submit} onClose={() => setOpen(false)} />}
     </>

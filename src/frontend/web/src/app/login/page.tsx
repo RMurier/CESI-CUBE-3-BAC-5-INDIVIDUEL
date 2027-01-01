@@ -5,8 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AuthShell } from "@/components/AuthShell";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export default function LoginPage() {
+  const { t }: I18n = useI18n();
   const { login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -29,11 +31,11 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell title="Connexion">
+    <AuthShell title={t("Connexion")}>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className="label">
-          Email{" "}
+          {t("Email")}{" "}
           <input
             type="email"
             required
@@ -44,7 +46,7 @@ export default function LoginPage() {
         </label>
 
         <label className="label">
-          Mot de passe{" "}
+          {t("Mot de passe")}{" "}
           <input
             type="password"
             required
@@ -54,25 +56,25 @@ export default function LoginPage() {
           />
         </label>
 
-        {error && <p className="alert">{error}</p>}
+        {error && <p className="alert">{t(error)}</p>}
 
         <button
           type="submit"
           disabled={submitting}
           className="btn w-full"
         >
-          {submitting ? "Connexion…" : "Se connecter"}
+          {submitting ? t("Connexion…") : t("Se connecter")}
         </button>
       </form>
 
       <Link href="/mot-de-passe-oublie" className="link w-fit text-sm">
-        Mot de passe oublié ?
+        {t("Mot de passe oublié ?")}
       </Link>
 
       <p className="text-sm text-muted">
-        Pas encore de compte ?{" "}
+        {t("Pas encore de compte ?")}{" "}
         <Link href="/register" className="link">
-          S&apos;inscrire
+          {t("S'inscrire")}
         </Link>
       </p>
     </AuthShell>

@@ -6,6 +6,7 @@ import { ArticleCard } from "@/components/ArticleCard";
 import { listRecommendedArticles, type Article } from "@/lib/api/catalog";
 import { listSubscriptions, type Subscription } from "@/lib/api/notification";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 interface Recommendations {
   userId: string;
@@ -15,6 +16,7 @@ interface Recommendations {
 
 /** Articles choisis d'après les centres d'intérêt de la personne connectée. */
 export function ForYou() {
+  const { t }: I18n = useI18n();
   const { auth, getToken }: ReturnType<typeof useAuth> = useAuth();
   const userId: string | undefined = auth?.userId;
   const [loaded, setLoaded] = useState<Recommendations | null>(null);
@@ -41,9 +43,9 @@ export function ForYou() {
     return (
       <p className="text-sm text-muted">
         <Link href="/notifications" className="link">
-          Choisissez vos centres d&apos;intérêt
+          {t("Choisissez vos centres d'intérêt")}
         </Link>{" "}
-        pour voir ici des articles faits pour vous.
+        {t("pour voir ici des articles faits pour vous.")}
       </p>
     );
   }
@@ -52,10 +54,10 @@ export function ForYou() {
     <section aria-labelledby="pour-vous" className="flex flex-col gap-4 border-b border-line pb-8">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id="pour-vous" className="subtitle">
-          Pour vous
+          {t("Pour vous")}
         </h2>
         <Link href="/notifications" className="link text-sm">
-          Modifier mes centres d&apos;intérêt
+          {t("Modifier mes centres d'intérêt")}
         </Link>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4">

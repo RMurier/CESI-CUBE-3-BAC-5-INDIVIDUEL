@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { ArticleForm } from "@/components/ArticleForm";
 import { listMyArticles, type Article } from "@/lib/api/catalog";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 export function EditArticleClient({ id }: Readonly<{ id: string }>) {
+  const { t }: I18n = useI18n();
   const { auth, loading, getToken }: ReturnType<typeof useAuth> = useAuth();
   const router: ReturnType<typeof useRouter> = useRouter();
   const [article, setArticle] = useState<Article | null>(null);
@@ -35,17 +37,17 @@ export function EditArticleClient({ id }: Readonly<{ id: string }>) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="title">Modifier l&apos;article</h1>
+        <h1 className="title">{t("Modifier l'article")}</h1>
         <Link href="/mes-articles" className="link text-sm">
-          Voir mes articles
+          {t("Voir mes articles")}
         </Link>
       </div>
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
-      {!article && !error && <p className="text-sm text-muted">Chargement…</p>}
+      {!article && !error && <p className="text-sm text-muted">{t("Chargement…")}</p>}
       {article && <ArticleForm article={article} />}
     </div>
   );

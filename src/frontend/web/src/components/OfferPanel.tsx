@@ -7,20 +7,25 @@ import type { Article } from "@/lib/api/catalog";
 import type { Conversation } from "@/lib/api/chat";
 import { answerOffer, getLatestOffer, makeOffer, type Offer } from "@/lib/api/offers";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
+import { translateName } from "@/lib/i18n/translate";
 
-const currency: Intl.NumberFormat = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
+const CURRENCY: Intl.NumberFormatOptions = { style: "currency", currency: "EUR" };
 
-function describe(offer: Offer | null, otherName: string): string | null {
+function describe(offer: Offer | null, otherName: string, { t, locale }: I18n): string | null {
   if (!offer) return null;
-  const amount: string = currency.format(offer.amount);
-  if (offer.status === "Accepted") return `Prix accepté : ${amount}.`;
-  if (offer.status === "Refused") return `L'offre de ${amount} a été refusée.`;
+  const amount: string = new Intl.NumberFormat(locale, CURRENCY).format(offer.amount);
+  if (offer.status === "Accepted") return t("Prix accepté : {0}.", amount);
+  if (offer.status === "Refused") return t("L'offre de {0} a été refusée.", amount);
   if (offer.status !== "Pending") return null;
-  return offer.mine ? `Vous avez proposé ${amount}. En attente d'une réponse.` : `${otherName} propose ${amount}.`;
+  return offer.mine ? t("Vous avez proposé {0}. En attente d'une réponse.", amount) : t("{0} propose {1}.", translateName(t, otherName), amount);
 }
 
 /** À la fin du fil, tant que l'article est en vente : acheter, proposer un prix, ou répondre à une offre. */
 export function OfferPanel({ article, conversation, isSeller }: Readonly<{ article: Article; conversation: Conversation; isSeller: boolean }>) {
+  const i18n: I18n = useI18n();
+  const { t, locale }: I18n = i18n;
+  const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [offer, setOffer] = useState<Offer | null>(null);
   const [proposing, setProposing] = useState<boolean>(false);
@@ -81,11 +86,11 @@ export function OfferPanel({ article, conversation, isSeller }: Readonly<{ artic
   const toAnswer: Offer | null = offer?.status === "Pending" && !offer.mine ? offer : null;
   // Le vendeur ne peut que répondre à une offre reçue.
   const canPropose: boolean = !accepted && article.price > MIN_OFFER && (!isSeller || offer !== null);
-  const text: string | null = describe(offer, otherName);
+  const text: string | null = describe(offer, otherName, i18n);
   if (isSeller && !offer) return null;
 
   return (
-    <section aria-label="Achat et offres" className="panel flex flex-col gap-4">
+    <section aria-label={t("Achat et offres")} className="panel flex flex-col gap-4">
       {text && (
         <p role="status" className="font-semibold">
           {text}
@@ -95,28 +100,28 @@ export function OfferPanel({ article, conversation, isSeller }: Readonly<{ artic
         {toAnswer && (
           <>
             <button type="button" disabled={pending} onClick={() => answer(toAnswer.id, "accept")} className="btn">
-              Accepter
+              {t("Accepter")}
             </button>
             <button type="button" disabled={pending} onClick={() => answer(toAnswer.id, "refuse")} className="btn-quiet">
-              Refuser
+              {t("Refuser")}
             </button>
           </>
         )}
         {!isSeller && !toAnswer && (
           <BuyButton
             articleId={article.id}
-            label={accepted && offer ? `Acheter à ${currency.format(Math.min(offer.amount, article.price))}` : undefined}
+            label={accepted && offer ? t("Acheter à {0}", currency.format(Math.min(offer.amount, article.price))) : undefined}
           />
         )}
         {canPropose && (
           <button type="button" disabled={pending} onClick={() => setProposing(true)} className="btn-quiet">
-            {offer ? "Proposer un autre prix" : "Faire une offre"}
+            {offer ? t("Proposer un autre prix") : t("Faire une offre")}
           </button>
         )}
       </div>
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
       {proposing && canPropose && <OfferDialog article={article} onSubmit={propose} onClose={() => setProposing(false)} />}

@@ -5,10 +5,12 @@ import { listCategories, listPublishedArticles, type Article, type Category } fr
 import { useCommissionRate, useMyShopIds } from "@/lib/seller-gain";
 import { ArticleCard } from "@/components/ArticleCard";
 import { ForYou } from "@/components/ForYou";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 const SEARCH_DELAY_MS: number = 300;
 
 export default function CataloguePage() {
+  const { t }: I18n = useI18n();
   const [articles, setArticles] = useState<Article[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
@@ -59,8 +61,8 @@ export default function CataloguePage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="title">Catalogue</h1>
-        <p className="mt-2 text-muted">Objets de collection entre particuliers. Le vendeur est payé quand vous avez reçu le colis.</p>
+        <h1 className="title">{t("Catalogue")}</h1>
+        <p className="mt-2 text-muted">{t("Objets de collection entre particuliers. Le vendeur est payé quand vous avez reçu le colis.")}</p>
       </div>
 
       {!filtered && <ForYou />}
@@ -68,30 +70,30 @@ export default function CataloguePage() {
       <div className="flex flex-col gap-4">
         <div role="search" className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_8rem]">
           <label className="label col-span-2 sm:col-span-1">
-            Rechercher{" "}
+            {t("Rechercher")}{" "}
             <input
               type="search"
               maxLength={100}
-              placeholder="Console, vinyle, figurine…"
+              placeholder={t("Console, vinyle, figurine…")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="field"
             />
           </label>
           <label className="label">
-            Prix min (€){" "}
+            {t("Prix min (€)")}{" "}
             <input type="number" min="0" step="any" value={minPrice} onChange={(e) => setMinPrice(e.target.value)} className="field" />
           </label>
           <label className="label">
-            Prix max (€){" "}
+            {t("Prix max (€)")}{" "}
             <input type="number" min="0" step="any" value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="field" />
           </label>
         </div>
 
       {categories.length > 0 && (
-          <div role="group" aria-label="Filtrer par catégorie" className="flex flex-wrap gap-2">
+          <div role="group" aria-label={t("Filtrer par catégorie")} className="flex flex-wrap gap-2">
             <button type="button" aria-pressed={selectedCategoryId === ""} onClick={() => setSelectedCategoryId("")} className="chip">
-              Toutes
+              {t("Toutes")}
             </button>
             {categories.map((category: Category) => (
               <button
@@ -101,28 +103,28 @@ export default function CataloguePage() {
                 onClick={() => setSelectedCategoryId(category.id)}
                 className="chip"
               >
-                {category.name}
+                {t(category.name)}
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {error && <p className="alert">{error}</p>}
+      {error && <p className="alert">{t(error)}</p>}
 
-      {articles === null && !error && <p className="text-sm text-muted">Chargement du catalogue…</p>}
+      {articles === null && !error && <p className="text-sm text-muted">{t("Chargement du catalogue…")}</p>}
 
       {articles !== null && articles.length === 0 && (
         <div role="status" className="flex flex-col items-start gap-3 text-sm text-muted">
           {filtered ? (
             <>
-              <p>Aucun article ne correspond à votre recherche.</p>
+              <p>{t("Aucun article ne correspond à votre recherche.")}</p>
               <button type="button" onClick={clearFilters} className="btn-quiet">
-                Effacer les filtres
+                {t("Effacer les filtres")}
               </button>
             </>
           ) : (
-            <p>Aucun article en ligne pour le moment. Inscrivez-vous et devenez vendeur pour publier le premier !</p>
+            <p>{t("Aucun article en ligne pour le moment. Inscrivez-vous et devenez vendeur pour publier le premier !")}</p>
           )}
         </div>
       )}

@@ -10,6 +10,7 @@ import {
   type TopicPreference,
 } from "@/lib/api/notification";
 import { useAuth } from "@/lib/auth-context";
+import { useI18n, type I18n } from "@/lib/i18n";
 
 const TOPICS: readonly { key: NotificationTopic; title: string; detail: string }[] = [
   { key: "interests", title: "Centres d'intérêt", detail: "Nouvel article ou changement de prix." },
@@ -23,6 +24,7 @@ const FREQUENCIES: readonly { value: EmailFrequency; label: string }[] = [
 
 /** Pour chaque sujet : sur le site ou non, et email tout de suite, une fois par jour ou jamais. */
 export function NotificationPreferences() {
+  const { t }: I18n = useI18n();
   const { getToken }: ReturnType<typeof useAuth> = useAuth();
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [pending, setPending] = useState<boolean>(false);
@@ -62,16 +64,16 @@ export function NotificationPreferences() {
   return (
     <section aria-labelledby="mes-choix" className="panel flex flex-col gap-4">
       <h2 id="mes-choix" className="subtitle">
-        Comment vous prévenir
+        {t("Comment vous prévenir")}
       </h2>
       {preferences && (
         <form onSubmit={handleSubmit} className="flex flex-col gap-5">
           {TOPICS.map(({ key, title, detail }: { key: NotificationTopic; title: string; detail: string }) => (
             <fieldset key={key} className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b border-line pb-5">
-              <legend className="font-semibold">{title}</legend>
-              <p className="w-full text-sm text-muted">{detail}</p>
+              <legend className="font-semibold">{t(title)}</legend>
+              <p className="w-full text-sm text-muted">{t(detail)}</p>
               <label className="label">
-                Par email{" "}
+                {t("Par email")}{" "}
                 <select
                   value={preferences[key].email}
                   onChange={(e) => change(key, { email: e.target.value as EmailFrequency })}
@@ -79,7 +81,7 @@ export function NotificationPreferences() {
                 >
                   {FREQUENCIES.map(({ value, label }: { value: EmailFrequency; label: string }) => (
                     <option key={value} value={value}>
-                      {label}
+                      {t(label)}
                     </option>
                   ))}
                 </select>
@@ -91,24 +93,24 @@ export function NotificationPreferences() {
                   onChange={(e) => change(key, { onSite: e.target.checked })}
                   className="size-5 accent-brand"
                 />
-                Sur le site
+                {t("Sur le site")}
               </label>
             </fieldset>
           ))}
-          <p className="text-sm text-muted">Les emails sur vos commandes et la sécurité de votre compte partent toujours.</p>
+          <p className="text-sm text-muted">{t("Les emails sur vos commandes et la sécurité de votre compte partent toujours.")}</p>
           <button type="submit" disabled={pending} className="btn">
-            {pending ? "Enregistrement…" : "Enregistrer mes choix"}
+            {pending ? t("Enregistrement…") : t("Enregistrer mes choix")}
           </button>
         </form>
       )}
       {saved && (
         <p role="status" className="success">
-          Vos choix sont enregistrés.
+          {t("Vos choix sont enregistrés.")}
         </p>
       )}
       {error && (
         <p role="alert" className="alert">
-          {error}
+          {t(error)}
         </p>
       )}
     </section>
