@@ -94,4 +94,4 @@ Les endpoints `/internal/*` passent par Traefik comme le reste de l'API :
   renseigne leurs IP publiques dans `maintenance.allowedCidrs` (`values-dev.yaml` / `values-prod.yaml`), par exemple
   `maintenance: { allowedCidrs: ["<ip-airflow>/32"] }`. Le chart crée alors un middleware Traefik `ipAllowList`
   sur `/api/catalog/internal` et `/api/identity/internal`. Prérequis : Traefik v3 (`kubectl -n kube-system get deploy traefik -o jsonpath='{.spec.template.spec.containers[0].image}'`)
-  et que Traefik voie la vraie IP source (sinon l'accès serait refusé à tort : laisser `allowedCidrs` vide et ne compter que sur la clé).
+  et que Traefik voie la vraie IP source (`externalTrafficPolicy: Local`, voir `docs/migration-serveur.md`), sinon toutes les tâches échouent en 403.

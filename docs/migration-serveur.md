@@ -14,6 +14,22 @@ Détail des secrets : [README du chart](../infra/helm/collector/README.md).
 ## Étapes
 
 1. **Installer K3s** avec ses options par défaut : Traefik, metrics-server et NetworkPolicies sont inclus.
+   Puis garder la vraie adresse des visiteurs : par défaut, K3s la remplace par une adresse interne, et Traefik refuse alors
+   Airflow (403 sur `/internal/*`, voir `maintenance.allowedCidrs`). La limite de tentatives de connexion par adresse en dépend aussi.
+   ```bash
+   sudo k3s kubectl apply -f - <<'EOF'
+   apiVersion: helm.cattle.io/v1
+   kind: HelmChartConfig
+   metadata:
+     name: traefik
+     namespace: kube-system
+   spec:
+     valuesContent: |-
+       service:
+         spec:
+           externalTrafficPolicy: Local
+   EOF
+   ```
 2. **Installer cert-manager**, puis créer un `ClusterIssuer` nommé exactement `letsencrypt` :
 
    ```yaml
