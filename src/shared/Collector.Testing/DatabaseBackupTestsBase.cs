@@ -49,23 +49,11 @@ public abstract class DatabaseBackupTestsBase<TEntryPoint, TDbContext>(SqlServer
         return client;
     }
 
-    protected async Task<MemoryStream> DownloadBackupAsync()
-    {
-        await AllowSnapshotAsync();
-        return new MemoryStream(await ClientWithKey(Key).GetByteArrayAsync("/internal/backup"));
-    }
-
-    /// <summary>Fait en production par sql-init.sh.</summary>
-    private async Task AllowSnapshotAsync()
-    {
-        using IServiceScope scope = factory.Services.CreateScope();
-        TDbContext admin = scope.ServiceProvider.GetRequiredService<TDbContext>();
-        await admin.Database.ExecuteSqlRawAsync("ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON");
-    }
+    protected async Task<MemoryStream> DownloadBackupAsync() =>
+        new(await ClientWithKey(Key).GetByteArrayAsync("/internal/backup"));
 
     protected async Task<TDbContext> ServiceAccountContextAsync()
     {
-        await AllowSnapshotAsync();
         using IServiceScope scope = factory.Services.CreateScope();
         TDbContext admin = scope.ServiceProvider.GetRequiredService<TDbContext>();
         string login = $"service_{Guid.NewGuid():N}";
