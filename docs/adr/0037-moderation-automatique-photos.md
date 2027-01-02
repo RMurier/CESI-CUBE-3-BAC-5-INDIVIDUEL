@@ -34,6 +34,8 @@ Le service Moderation rend un verdict parmi trois :
   le modèle. Les seuils sont à ajuster avec de vrais cas.
 - Le modèle ne reconnaît ni une contrefaçon, ni une photo sans rapport avec l'article. L'administrateur voit les derniers articles
   créés avec leur photo et peut les retirer.
+- Titre, description et prix sont déjà vérifiés par le formulaire, puis par Catalog : ces règles de Moderation (dont le prix de plus
+  de 50 000 €) ne sont plus qu'une seconde sécurité.
 - Le vendeur peut corriger un article « à vérifier » : il repasse alors par le contrôle automatique.
 - En local, sans `PhotoAnalysis__ModelPath` ni `Maintenance__ApiKey`, chaque article attend un administrateur.
 - Pendant une mise à jour, un article soumis entre l'arrivée des deux services peut être refusé, ou passer sans contrôle des photos.

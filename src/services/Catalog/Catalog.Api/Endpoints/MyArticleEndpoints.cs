@@ -13,10 +13,6 @@ namespace Catalog.Api.Endpoints;
 /// <summary>Le vendeur modifie ou retire son article.</summary>
 public static class MyArticleEndpoints
 {
-    public const decimal MaxPrice = 50_000m;
-    private const int MaxTitleLength = 200;
-    private const int MinDescriptionLength = 10;
-    private const int MaxDescriptionLength = 4000;
     private const string BeingBought = "Un acheteur est en train de payer cet article, ou vient de l'acheter.";
 
     public static void MapMyArticleEndpoints(this IEndpointRouteBuilder app)
@@ -24,8 +20,6 @@ public static class MyArticleEndpoints
         app.MapPut("/articles/{id:guid}", Update).RequireAuthorization().AddEndpointFilter<ActiveAccountFilter>();
         app.MapDelete("/articles/{id:guid}", Withdraw).RequireAuthorization();
     }
-
-    public static bool IsValidPrice(decimal price) => price is > 0m and <= MaxPrice && decimal.Round(price, 2) == price;
 
     /// <summary>
     /// Un texte, une catégorie ou des photos modifiés repassent par le contrôle automatique : sinon il suffirait de
@@ -47,15 +41,14 @@ public static class MyArticleEndpoints
         if (!await db.Shops.AnyAsync(s => s.Id == article.ShopId && s.SellerId == sellerId, cancellationToken)) return Results.Forbid();
         if (BlockedBy(article) is { } blocked) return Results.Conflict(new { message = blocked });
 
-        string title = request.Title?.Trim() ?? "";
-        string description = request.Description?.Trim() ?? "";
-        ParcelSize? parcelSize = ParcelSize.Find(request.ParcelSize);
-        if (await FindErrorAsync(request, title, description, parcelSize, db, cancellationToken) is { } error)
+        ArticleInput input = ArticleInput.From(
+            request.Title, request.Description, request.Price, request.ParcelSize, request.CategoryId, request.Photos);
+        if (await input.FindErrorAsync(photosRequired: false, db, cancellationToken) is { } error)
         {
             return Results.BadRequest(new { message = error });
         }
 
-        bool review = article.Status is ArticleStatus.Rejected or ArticleStatus.PendingReview || title != article.Title || description != article.Description
+        bool review = article.Status is ArticleStatus.Rejected or ArticleStatus.PendingReview || input.Title != article.Title || input.Description != article.Description
             || request.CategoryId != article.CategoryId || request.Photos is not null;
         if (review && await ReleaseOrdersAsync(id, orders, logger, cancellationToken) is { } refusal) return refusal;
 
@@ -66,10 +59,10 @@ public static class MyArticleEndpoints
         }
 
         PriceChangedEvent? priceChange = PriceChange(article, request.Price);
-        article.Title = title;
-        article.Description = description;
+        article.Title = input.Title;
+        article.Description = input.Description;
         article.Price = request.Price;
-        article.ShippingCost = parcelSize!.ShippingCost;
+        article.ShippingCost = input.ParcelSize!.ShippingCost;
         article.CategoryId = request.CategoryId;
         ReplacePhotos(article, request.Photos, db);
         if (review)
@@ -85,7 +78,7 @@ public static class MyArticleEndpoints
         {
             await eventBus.PublishAsync(
                 new ArticleSubmittedEvent(
-                    id, article.ShopId, sellerId, title, description, article.Price, article.ShippingCost, DateTimeOffset.UtcNow,
+                    id, article.ShopId, sellerId, input.Title, input.Description, article.Price, article.ShippingCost, DateTimeOffset.UtcNow,
                     [.. article.Photos.Select(p => p.Id)]),
                 CancellationToken.None);
         }
@@ -138,20 +131,6 @@ public static class MyArticleEndpoints
             .Where(a => !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
             .ExecuteUpdateAsync(
                 a => a.SetProperty(x => x.Status, ArticleStatus.PendingReview).SetProperty(x => x.ReviewReason, (string?)null), cancellationToken) > 0;
-
-    private static async Task<string?> FindErrorAsync(
-        UpdateArticleRequest request, string title, string description, ParcelSize? parcelSize, CatalogDbContext db, CancellationToken cancellationToken)
-    {
-        if (title.Length is 0 or > MaxTitleLength) return $"Donnez un titre de {MaxTitleLength} caractères au maximum.";
-        if (description.Length is < MinDescriptionLength or > MaxDescriptionLength)
-        {
-            return $"Écrivez une description de {MinDescriptionLength} à {MaxDescriptionLength} caractères.";
-        }
-        if (!IsValidPrice(request.Price)) return "Indiquez un prix entre 0,01 € et 50 000 €.";
-        if (parcelSize is null) return "Choisissez une taille de colis.";
-        if (request.Photos is not null && ArticlePhotoValidator.Validate(request.Photos) is { } photoError) return photoError;
-        return await db.Categories.AnyAsync(c => c.Id == request.CategoryId, cancellationToken) ? null : "Catégorie introuvable.";
-    }
 
     private static async Task<IResult> Withdraw(
         Guid id, ClaimsPrincipal principal, CatalogDbContext db, PendingOrderCanceller orders, ILogger<Article> logger, CancellationToken cancellationToken)

@@ -36,7 +36,8 @@ humaine **afin de** n'afficher que des articles conformes.
 |---|---|
 | Un article conforme est approuvé, la décision est conservée et le résultat est publié | `Submitted_article_is_approved_persisted_and_result_published` |
 | Un prix nul est refusé | `An_article_with_a_zero_price_is_rejected` |
-| Un prix supérieur à 50 000 € ou un texte douteux est laissé à un administrateur | `A_suspiciously_high_price_is_left_to_an_administrator`, `A_doubtful_text_is_left_to_an_administrator` |
+| Un champ vide, trop long, ou un prix hors limites (0,01 € à 50 000 €) est signalé dans le formulaire et refusé par l'API | `vente.test.tsx`, `A_bad_new_article_is_refused_and_not_saved` |
+| Un texte douteux est laissé à un administrateur | `A_doubtful_text_is_left_to_an_administrator` |
 | Un email, un téléphone ou un lien dans l'annonce est refusé | `Contact_details_or_a_link_are_rejected` |
 | Une description de moins de 10 caractères est refusée | `An_article_with_a_too_short_description_is_rejected` |
 | Une photo choquante est refusée, une photo incertaine est laissée à un administrateur | `The_worst_photo_decides` |

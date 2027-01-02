@@ -43,6 +43,15 @@ function selectPhotos(count: number): void {
   fireEvent.change(screen.getByLabelText(/Photos/), { target: { files } });
 }
 
+function fillIn(): void {
+  type(/Titre/, " Titre ");
+  type(/Description/, "Une longue description");
+  type(/Prix/, "100");
+  type(/Taille du colis/, "medium");
+  type(/Catégorie/, "c1");
+  selectPhotos(1);
+}
+
 // Pas de clic : jsdom ignore les fichiers simulés et bloquerait le champ `required`.
 const submit = (): boolean => fireEvent.submit(screen.getByRole("button", { name: "Soumettre l'article" }));
 
@@ -65,12 +74,7 @@ describe("vendre", () => {
     expect(container).not.toHaveTextContent(/boutique/i);
     await expectNoSeriousViolations(container);
 
-    type(/Titre/, "Titre");
-    type(/Description/, "Une longue description");
-    type(/Prix/, "100");
-    type(/Taille du colis/, "medium");
-    type(/Catégorie/, "c1");
-    selectPhotos(1);
+    fillIn();
     expect(screen.getByRole("status")).toHaveTextContent(/Vous gagnez 95,00.*moins 5,00.*5 %/);
     submit();
 
@@ -84,20 +88,52 @@ describe("vendre", () => {
     (publishArticle as jest.Mock).mockRejectedValue(new Error("Refusé"));
     render(<SellPage />);
     await screen.findByText("Figurines");
+    await screen.findByText(/Moyen/);
     selectPhotos(6);
+    expect(screen.getByText("5 photos au maximum.")).toBeInTheDocument();
     submit();
-    expect(await screen.findByRole("alert")).toHaveTextContent("5 photos au maximum.");
+    expect(screen.getByText("6 / 5 photos")).toBeInTheDocument();
+    expect(screen.getByText("5 photos au maximum.")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Corrigez les champs signalés");
     expect(publishArticle).not.toHaveBeenCalled();
-    selectPhotos(1);
+    fillIn();
     submit();
     expect(await screen.findByText("Refusé")).toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("signale sur le moment un champ vide ou trop long, et bloque l'envoi", async () => {
+    const { container }: RenderResult = render(<SellPage />);
+    await screen.findByText("Figurines");
+    expect(screen.queryByText("Indiquez un titre.")).not.toBeInTheDocument();
+
+    fireEvent.blur(screen.getByLabelText(/Titre/));
+    expect(screen.getByText("Indiquez un titre.")).toBeInTheDocument();
+    type(/Titre/, "a".repeat(201));
+    expect(screen.getByText("Titre trop long : 200 caractères au maximum.")).toBeInTheDocument();
+    type(/Description/, "b".repeat(4001));
+    expect(screen.getByText("Description trop longue : 4000 caractères au maximum.")).toBeInTheDocument();
+    expect(screen.getByText("4001 / 4000 caractères")).toBeInTheDocument();
+    type(/Description/, "   ");
+    expect(screen.getByText("Écrivez une description.")).toBeInTheDocument();
+    expect(screen.queryByText("Indiquez un prix, en chiffres.")).not.toBeInTheDocument();
+
+    submit();
+    for (const error of ["Indiquez un prix, en chiffres.", "Choisissez une taille de colis.", "Choisissez une catégorie.", "Ajoutez au moins une photo."]) {
+      expect(screen.getByText(error)).toBeInTheDocument();
+    }
+    expect(screen.getByLabelText(/Titre/)).toHaveFocus();
+    expect(screen.getByLabelText(/Titre/)).toBeInvalid();
+    await expectNoSeriousViolations(container);
+    expect(publishArticle).not.toHaveBeenCalled();
   });
 
   it("explique pourquoi on ne peut pas publier si les tarifs de port ne chargent pas", async () => {
     (listParcelSizes as jest.Mock).mockRejectedValue(new Error("Tarifs indisponibles."));
     render(<SellPage />);
     expect(await screen.findByRole("alert")).toHaveTextContent("Tarifs indisponibles. Rechargez la page.");
+    submit();
+    expect(screen.getByText("Tarifs indisponibles. Rechargez la page.")).toBeInTheDocument();
   });
 
   it("propose à un acheteur de devenir vendeur, et envoie un visiteur se connecter", async () => {

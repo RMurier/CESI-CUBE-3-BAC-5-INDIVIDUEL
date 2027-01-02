@@ -140,6 +140,31 @@ public sealed class MyArticleTests(CatalogApiFactory factory) : IClassFixture<Ca
     }
 
     [Fact]
+    public async Task A_bad_new_article_is_refused_and_not_saved()
+    {
+        await ArticleAsync();
+        int before = await ReadAsync(db => db.Articles.CountAsync());
+
+        foreach ((string? title, string? description, decimal price, string expected) in new (string?, string?, decimal, string)[]
+        {
+            (null, Description, 10m, "titre"), ("   ", Description, 10m, "titre"), (new string('a', 201), Description, 10m, "titre"),
+            ("Game Boy", null, 10m, "description"), ("Game Boy", "court     ", 10m, "description"),
+            ("Game Boy", new string('a', 4001), 10m, "description"),
+            ("Game Boy", Description, 0m, "prix"), ("Game Boy", Description, 50_001m, "prix"), ("Game Boy", Description, 1.005m, "prix"),
+        })
+        {
+            HttpResponseMessage response = await ClientFor(_sellerId).PostAsJsonAsync("/articles", new
+            {
+                Title = title, Description = description, Price = price, ParcelSize = "small", CategoryId = _categoryId, Photos = TestPhotos.One,
+            });
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+            Assert.Contains(expected, (await response.Content.ReadFromJsonAsync<Dictionary<string, string>>())!["message"]);
+        }
+
+        Assert.Equal(before, await ReadAsync(db => db.Articles.CountAsync()));
+    }
+
+    [Fact]
     public async Task Bad_edits_are_refused()
     {
         Guid id = await ArticleAsync();

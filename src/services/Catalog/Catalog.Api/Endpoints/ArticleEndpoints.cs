@@ -116,7 +116,7 @@ public static class ArticleEndpoints
         if (owner != CurrentUserId(principal)) return Results.Forbid();
 
         if (article.Status == ArticleStatus.Sold) return Results.Conflict(new { message = "Cet article est vendu." });
-        if (!MyArticleEndpoints.IsValidPrice(request.NewPrice)) return Results.BadRequest(new { message = "Prix invalide." });
+        if (!ArticleInput.IsValidPrice(request.NewPrice)) return Results.BadRequest(new { message = "Prix invalide." });
 
         var previousPrice = article.Price;
         article.Price = request.NewPrice;
@@ -129,28 +129,20 @@ public static class ArticleEndpoints
 
     private static async Task<IResult> SubmitArticleAsync(Shop shop, CreateArticleRequest request, CatalogDbContext db, IEventBus eventBus)
     {
-        if (ArticlePhotoValidator.Validate(request.Photos) is { } photoError)
+        ArticleInput input = ArticleInput.From(
+            request.Title, request.Description, request.Price, request.ParcelSize, request.CategoryId, request.Photos);
+        if (await input.FindErrorAsync(photosRequired: true, db, CancellationToken.None) is { } error)
         {
-            return Results.BadRequest(new { message = photoError });
+            return Results.BadRequest(new { message = error });
         }
 
-        if (ParcelSize.Find(request.ParcelSize) is not { } parcelSize)
-        {
-            return Results.BadRequest(new { message = "Choisissez une taille de colis." });
-        }
-
-        if (!await db.Categories.AnyAsync(c => c.Id == request.CategoryId))
-        {
-            return Results.BadRequest(new { message = "Catégorie introuvable." });
-        }
-
-        var article = new Article
+        Article article = new()
         {
             ShopId = shop.Id,
-            Title = request.Title,
-            Description = request.Description,
+            Title = input.Title,
+            Description = input.Description,
             Price = request.Price,
-            ShippingCost = parcelSize.ShippingCost,
+            ShippingCost = input.ParcelSize!.ShippingCost,
             CategoryId = request.CategoryId,
         };
         db.AddPhotos(article, request.Photos!);
