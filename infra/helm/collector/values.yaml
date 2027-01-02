@@ -82,9 +82,12 @@ services:
       - Jwt__SigningKey
       - RabbitMq__UserName
       - RabbitMq__Password
+      - Maintenance__ApiKey
       - Omnia__ProjectId
       - Omnia__Version
       - Omnia__Secret
+    maintenance: true   # /internal/* (sauvegarde quotidienne), sous maintenancePrefix
+    maintenancePrefix: /api/chat
     ingress:
       enabled: true
       pathPrefix: /hubs/chat
@@ -130,10 +133,13 @@ services:
     secrets:
       - RabbitMq__UserName
       - RabbitMq__Password
-      - Maintenance__ApiKey   # lit auprès de Catalog les photos à contrôler
+      - Maintenance__ApiKey   # photos à contrôler (Catalog) et sauvegarde quotidienne
       - Omnia__ProjectId
       - Omnia__Version
       - Omnia__Secret
+    # Seule route publique de ce service, réservée à Airflow (absente si maintenance.allowedCidrs est vide).
+    maintenance: true
+    maintenancePrefix: /api/moderation
     ingress:
       enabled: false   # service interne : consomme/publie RabbitMQ, pas exposé publiquement
       pathPrefix: ""

@@ -73,8 +73,8 @@ Détail des secrets : [README du chart](../infra/helm/collector/README.md).
 ## Données
 
 Les bases ne suivent pas : elles sont recréées vides au premier démarrage. Pour un POC, c'est le plus simple ; il suffit
-de recréer les comptes de démonstration. Pour les conserver, faire un `BACKUP DATABASE` de chaque base **avant**
-d'éteindre l'ancien serveur.
+de recréer les comptes de démonstration. Pour les conserver, lancer le DAG `collector_db_backup` **avant**
+d'éteindre l'ancien serveur, puis restaurer chaque copie (voir `infra/airflow/README.md`).
 
 ## Vérifier
 

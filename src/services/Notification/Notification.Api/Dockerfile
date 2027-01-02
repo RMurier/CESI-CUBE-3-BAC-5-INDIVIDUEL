@@ -6,6 +6,7 @@ WORKDIR /src
 
 COPY global.json .
 COPY src/Directory.Build.props src/Directory.Build.props
+COPY src/shared/Collector.Backup/Collector.Backup.csproj src/shared/Collector.Backup/
 COPY src/shared/Collector.Contracts/Collector.Contracts.csproj src/shared/Collector.Contracts/
 COPY src/shared/Collector.Messaging/Collector.Messaging.csproj src/shared/Collector.Messaging/
 COPY src/shared/Collector.Observability/Collector.Observability.csproj src/shared/Collector.Observability/

@@ -28,14 +28,14 @@ spec:
   routes:
     {{- if .Values.maintenance.allowedCidrs }}
     {{- range $name, $svc := .Values.services }}
-    {{- if and $svc.ingress.enabled $svc.maintenance }}
+    {{- if $svc.maintenance }}
     # Routes /internal/* réservées aux IP autorisées (Airflow) : prioritaires sur la route générale du service.
-    - match: Host(`{{ $root.Values.global.domain }}`) && PathPrefix(`{{ $svc.ingress.pathPrefix }}/internal`)
+    - match: Host(`{{ $root.Values.global.domain }}`) && PathPrefix(`{{ $svc.maintenancePrefix | default $svc.ingress.pathPrefix }}/internal`)
       kind: Rule
       priority: 20
       middlewares:
         - name: collector-maintenance-allow
-        - name: collector-strip-{{ $name }}
+        - name: collector-strip-{{ $name }}{{ if $svc.maintenancePrefix }}-maintenance{{ end }}
       services:
         - name: {{ include "collector.fullname" (dict "serviceName" $name) }}
           port: 80
@@ -87,6 +87,20 @@ spec:
   stripPrefix:
     prefixes:
       - {{ $svc.ingress.apiPrefix }}
+{{- end }}
+{{- end }}
+{{- range $name, $svc := .Values.services }}
+{{- if $svc.maintenancePrefix }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: collector-strip-{{ $name }}-maintenance
+  namespace: {{ $root.Release.Namespace }}
+spec:
+  stripPrefix:
+    prefixes:
+      - {{ $svc.maintenancePrefix }}
 {{- end }}
 {{- end }}
 {{- range $name, $svc := .Values.services }}

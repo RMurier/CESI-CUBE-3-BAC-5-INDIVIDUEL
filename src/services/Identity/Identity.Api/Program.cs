@@ -3,6 +3,7 @@ using System.Text;
 using Identity.Api.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
+using Collector.Backup;
 using Collector.Observability;
 using Collector.Messaging;
 using Microsoft.EntityFrameworkCore;
@@ -97,6 +98,8 @@ using (var scope = app.Services.CreateScope())
     await db.EnsureCreatedAndUpToDateAsync();
 }
 
+if (await app.RestoreDatabaseIfAskedAsync<IdentityDbContext>(args)) return;
+
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
@@ -109,6 +112,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
+app.MapDatabaseBackup<IdentityDbContext>();
 
 app.MapAuthEndpoints();
 

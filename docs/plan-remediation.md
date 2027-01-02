@@ -25,7 +25,7 @@ Source : section « Limites connues / dette assumée » du [README](../README.md
 | L9 | Jetons d'accès et de rafraîchissement dans `localStorage` | Un script injecté lit les deux jetons et prend le compte. Aggravé par L4 | P1 | Jeton de rafraîchissement en cookie `HttpOnly`, `Secure`, `SameSite=Strict` ; jeton d'accès en mémoire seulement |
 | L10 | Clé de signature JWT symétrique, partagée par les quatre services qui vérifient les jetons | Un de ces services compromis peut fabriquer un jeton admin | P1 | Signature asymétrique : clé privée dans Identity seul, clé publique ailleurs |
 | L11 | Une seule instance SQL Server par environnement | Sa panne arrête tous les services de l'environnement ; une requête lourde ralentit les autres | P2 | Choix assumé pour un seul serveur ([ADR 0032](adr/0032-sql-server-unique-par-environnement.md)) ; en production, offre managée ou groupe de disponibilité |
-| L12 | Aucune sauvegarde des bases | La perte du disque du serveur efface comptes, articles et commandes | P1 | `BACKUP DATABASE` quotidien par Airflow vers un stockage hors du serveur, avec un essai de restauration mensuel |
+| L12 | Sauvegarde quotidienne seulement | **Corrigé le 2027-01-02** ([ADR 0038](adr/0038-sauvegarde-quotidienne.md)). Reste : jusqu'à 24 h de données perdues, copies non chiffrées | P3 | Copies plus fréquentes et chiffrées |
 | L13 | Pas de `securityContext` sur les pods applicatifs | L'image tourne déjà sans root (`USER appuser`), mais Kubernetes ne l'impose pas et le système de fichiers reste modifiable | P2 | `runAsNonRoot`, `allowPrivilegeEscalation: false`, `readOnlyRootFilesystem: true`, comme pour kube-state-metrics |
 
 ## Risques de sécurité : cotation et ordre de traitement
@@ -36,12 +36,11 @@ fondé sur le code et les résultats ci-dessous ; aucun test d'intrusion n'a ét
 | Ordre | Risque | Probabilité | Impact | Criticité | Pourquoi |
 |---|---|---|---|---|---|
 | 1 | L4 + L9, XSS et vol de jetons | 2 | 3 | **6** | Les deux se combinent : un script injecté n'est pas bloqué et trouve les jetons |
-| 2 | L12, pas de sauvegarde | 2 | 3 | **6** | Un disque unique ; celui de l'ancien serveur a saturé le 2026-12-13 |
-| 3 | L2, événement perdu si le broker est absent | 2 | 2 | **4** | Redémarrage du broker mesuré à environ 27 s |
-| 4 | L11, SQL Server unique | 2 | 2 | **4** | Un redémarrage coupe tout l'environnement, sans perte de données |
-| 5 | L10, clé JWT partagée | 1 | 3 | **3** | Demande de compromettre un service ; le frontend, le plus exposé, n'a plus la clé |
-| 6 | L7, JWT non révocable | 1 | 2 | **2** | Fenêtre limitée à 15 min |
-| 7 | L13, pas de `securityContext` | 1 | 2 | **2** | Conteneurs déjà sans root |
+| 2 | L2, événement perdu si le broker est absent | 2 | 2 | **4** | Redémarrage du broker mesuré à environ 27 s |
+| 3 | L11, SQL Server unique | 2 | 2 | **4** | Un redémarrage coupe tout l'environnement, sans perte de données |
+| 4 | L10, clé JWT partagée | 1 | 3 | **3** | Demande de compromettre un service ; le frontend, le plus exposé, n'a plus la clé |
+| 5 | L7, JWT non révocable | 1 | 2 | **2** | Fenêtre limitée à 15 min |
+| 6 | L13, pas de `securityContext` | 1 | 2 | **2** | Conteneurs déjà sans root |
 
 **Risques corrigés le 2026-12-27**
 
@@ -57,6 +56,7 @@ fondé sur le code et les résultats ci-dessous ; aucun test d'intrusion n'a ét
 | Deux paiements du même objet | Un index unique n'autorise qu'une commande en attente ou payée par article (L3, réduite) |
 | Article changé après son contrôle | Un nouveau texte ou de nouvelles photos repassent par le contrôle automatique |
 | Texte d'un article refusé lisible par tous | Réservé à son vendeur |
+| Aucune sauvegarde des bases (L12, 2 × 3 = **6**) | Copie quotidienne par Airflow sur un autre serveur, 31 jours gardés, restauration testée ([ADR 0038](adr/0038-sauvegarde-quotidienne.md)) |
 | Aucun moyen de copier ou d'effacer ses données (RGPD) | Export et suppression par la personne ([ADR 0034](adr/0034-donnees-personnelles.md)) |
 
 **Ce que disent les tests et les scans**

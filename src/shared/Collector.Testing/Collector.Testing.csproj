@@ -7,6 +7,8 @@
          détecte comme candidat (il référence xunit) et tente de lancer un test-host pour son .dll,
          qui échoue à la résolution d'assembly car il lui manque Microsoft.NET.Test.Sdk. -->
     <IsTestProject>false</IsTestProject>
+    <!-- Tests partagés : mêmes noms à tirets bas que dans les projets de tests. -->
+    <NoWarn>$(NoWarn);CA1707</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Collector.Backup\Collector.Backup.csproj" />
     <ProjectReference Include="..\Collector.Messaging\Collector.Messaging.csproj" />
   </ItemGroup>
 

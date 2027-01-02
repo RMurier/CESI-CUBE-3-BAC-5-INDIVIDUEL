@@ -3,6 +3,7 @@ using Catalog.Api.Endpoints;
 using Catalog.Api.Payments;
 using Catalog.Api.Infrastructure;
 using Catalog.Api.Messaging;
+using Collector.Backup;
 using Collector.Messaging;
 using Collector.Observability;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -101,6 +102,8 @@ if (metricsPort is not null)
     app.Services.CollectSalesMetrics(app.Logger);
 }
 
+if (await app.RestoreDatabaseIfAskedAsync<CatalogDbContext>(args)) return;
+
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
@@ -111,6 +114,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
+app.MapDatabaseBackup<CatalogDbContext>();
 
 app.MapShopEndpoints();
 app.MapArticleEndpoints();

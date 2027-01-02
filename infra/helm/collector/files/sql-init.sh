@@ -30,6 +30,10 @@ GO
 IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'$service' AND is_read_committed_snapshot_on = 0)
     ALTER DATABASE [$service] SET READ_COMMITTED_SNAPSHOT ON;
 GO
+-- La sauvegarde quotidienne lit toutes les tables au même instant, sans bloquer le site.
+IF EXISTS (SELECT 1 FROM sys.databases WHERE name = N'$service' AND snapshot_isolation_state = 0)
+    ALTER DATABASE [$service] SET ALLOW_SNAPSHOT_ISOLATION ON;
+GO
 IF SUSER_ID(N'collector_$service') IS NULL
     CREATE LOGIN [collector_$service] WITH PASSWORD = N'$password', DEFAULT_DATABASE = [$service];
 ELSE

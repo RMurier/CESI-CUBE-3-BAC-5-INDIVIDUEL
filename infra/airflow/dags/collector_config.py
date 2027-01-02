@@ -56,17 +56,27 @@ ENVIRONMENTS_FILE = Path(__file__).parent / "collector_environments.json"
 HTTP_TIMEOUT_SECONDS = 30
 
 
-def get_environments() -> list[dict]:
+def _read_environments() -> dict:
     if ENVIRONMENTS_FILE.exists():
         envs = json.loads(ENVIRONMENTS_FILE.read_text(encoding="utf-8"))
     else:
         envs = json.loads(Variable.get("collector_environments", default_var="{}"))
     if not envs:
         raise ValueError("Aucun environnement Collector configuré (collector_environments.json / Variable).")
-    return [
-        {"name": name, "base_url": cfg["base_url"].rstrip("/"), "key": Variable.get(cfg["key_variable"])}
-        for name, cfg in envs.items()
-    ]
+    return envs
+
+
+def get_environment_names() -> list[str]:
+    return list(_read_environments())
+
+
+def get_environment(name: str) -> dict:
+    cfg = _read_environments()[name]
+    return {"name": name, "base_url": cfg["base_url"].rstrip("/"), "key": Variable.get(cfg["key_variable"])}
+
+
+def get_environments() -> list[dict]:
+    return [get_environment(name) for name in get_environment_names()]
 
 
 def call_maintenance(method: str, env: dict, path: str, **kwargs) -> dict:

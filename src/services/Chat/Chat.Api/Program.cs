@@ -3,6 +3,7 @@ using System.Text;
 using Chat.Api.Hubs;
 using Chat.Api.Infrastructure;
 using Chat.Api.Messaging;
+using Collector.Backup;
 using Collector.Messaging;
 using Collector.Observability;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -113,6 +114,8 @@ using (var scope = app.Services.CreateScope())
     await db.EnsureCreatedAndUpToDateAsync();
 }
 
+if (await app.RestoreDatabaseIfAskedAsync<ChatDbContext>(args)) return;
+
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
@@ -123,6 +126,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
+app.MapDatabaseBackup<ChatDbContext>();
 
 app.MapHub<ChatHub>("/hubs/chat");
 

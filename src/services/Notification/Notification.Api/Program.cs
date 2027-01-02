@@ -1,5 +1,6 @@
 using Prometheus;
 using System.Text;
+using Collector.Backup;
 using Collector.Messaging;
 using Collector.Observability;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -99,6 +100,8 @@ using (var scope = app.Services.CreateScope())
     await db.EnsureCreatedAndUpToDateAsync();
 }
 
+if (await app.RestoreDatabaseIfAskedAsync<NotificationDbContext>(args)) return;
+
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
@@ -109,6 +112,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
+app.MapDatabaseBackup<NotificationDbContext>();
 
 app.MapNotificationEndpoints();
 app.MapPreferenceEndpoints();

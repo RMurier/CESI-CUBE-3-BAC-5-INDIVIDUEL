@@ -82,6 +82,7 @@ humaine **afin de** n'afficher que des articles conformes.
 | **US9.** En tant qu'acheteur, je veux des articles recommandés selon mes centres d'intérêt | C | fait | Rangée « Pour vous » du catalogue : `Recommendations_follow_the_interests_and_skip_my_own_articles`, `montre les articles des centres d'intérêt, et les cache pendant une recherche` (Jest) |
 | **US11.** En tant que vendeur, je veux modifier ou retirer mon article | S | fait | `A_new_price_or_parcel_applies_at_once_and_is_announced`, `New_content_goes_back_through_the_control_without_announcing_the_article_twice`, `The_seller_withdraws_an_article_unless_it_is_bought` |
 | **US13.** En tant qu'utilisateur, je veux choisir comment je suis prévenu | S | fait | `Each_topic_follows_its_own_choice`, `The_daily_digest_groups_everything_in_one_email_and_is_sent_once`, `An_offer_reaches_the_other_person` |
+| **US17.** En tant que direction, je veux pouvoir retrouver les données après une panne | M | fait | Une copie par jour hors du serveur, 31 gardées (DAG `collector_db_backup`) : `The_service_account_can_back_up_and_restore_its_database`, `A_restored_copy_brings_back_the_data_of_that_moment_photos_included`, `A_copy_that_is_incomplete_or_from_another_service_changes_nothing` |
 
 ## PMV2 : les lots suivants
 
@@ -94,7 +95,6 @@ condition pour ouvrir au public. Les tailles (petite, moyenne, grande) sont des 
 |---|---|---|---|
 | **US15.** En tant qu'acheteur, je veux signaler un problème sur un colis et être remboursé | Un litige ouvert bloque le versement au vendeur ; un remboursement accepté rend l'argent sur la carte et prévient les deux personnes | Catalog, Notification, Stripe | Grande |
 | **US16.** En tant qu'utilisateur, je veux que personne ne puisse voler ma session | Aucun jeton lisible par un script de la page ; un script injecté est refusé par le navigateur (L4, L9 et L10 du [plan de remédiation](plan-remediation.md)) | Identity, site, tous les services | Grande |
-| **US17.** En tant que direction, je veux pouvoir retrouver les données après une panne | Une sauvegarde par jour, gardée hors du serveur ; une restauration est jouée et chronométrée (L12) | Infrastructure, Airflow | Moyenne |
 | **US18.** En tant que vendeur, je veux qu'aucune action ne soit perdue si la messagerie est arrêtée | Un événement publié pendant l'arrêt de RabbitMQ est livré au redémarrage, une seule fois (L2) | Catalog, Identity, Moderation | Moyenne |
 
 ### Lot 2 : fidélisation (S)

@@ -1,4 +1,5 @@
 using Prometheus;
+using Collector.Backup;
 using Collector.Messaging;
 using Collector.Observability;
 using Microsoft.EntityFrameworkCore;
@@ -51,12 +52,15 @@ using (var scope = app.Services.CreateScope())
     await db.Database.EnsureCreatedAsync();
 }
 
+if (await app.RestoreDatabaseIfAskedAsync<ModerationDbContext>(args)) return;
+
 app.UseCorrelationId();
 app.UseOmniaExceptionLogging(app.Environment.IsDevelopment());
 
 app.UseHttpMetrics();
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/health/ready");
+app.MapDatabaseBackup<ModerationDbContext>();
 
 // Endpoint d'audit simple pour consultation back-office (pas d'écriture directe : tout passe par RabbitMQ).
 app.MapGet("/decisions/{articleId:guid}", async (Guid articleId, ModerationDbContext db) =>

@@ -31,6 +31,7 @@ Même convention qu'`omnia-airflow` et `porty-airflow` (voir leur `CLAUDE.md`) :
 | `collector_purge_confirmation_tokens.py` | DAG `collector_purge_confirmation_tokens` |
 | `collector_purge_password_reset_tokens.py` | DAG `collector_purge_password_reset_tokens` |
 | `collector_send_notification_digests.py` | DAG `collector_send_notification_digests` |
+| `collector_db_backup.py` | DAG `collector_db_backup` |
 | `collector_release.json` | Marqueur de release (SHA court) écrit par le déploiement ; repris en tag `release:<sha>` de chaque DAG |
 | `collector_environments.json` | Environnements pilotés par l'instance (copié depuis `environments/<instance>.json`) |
 
@@ -47,6 +48,7 @@ Les horaires (cron) sont en UTC, comme pour les autres DAGs.
 | `collector_purge_confirmation_tokens` | tous les jours 03:00 UTC | Supprime les jetons de confirmation d'email expirés (48 h de validité) |
 | `collector_purge_password_reset_tokens` | tous les jours 03:00 UTC | Supprime les liens « mot de passe oublié » expirés (15 min de validité) |
 | `collector_send_notification_digests` | tous les jours 06:00 UTC | Envoie le résumé quotidien des notifications aux personnes qui l'ont choisi ; ignoré (« skipped ») sur un environnement qui n'a pas encore cette version |
+| `collector_db_backup` | tous les jours 02:00 UTC | Sauvegarde les cinq bases de chaque environnement (voir plus bas) |
 
 ## CI/CD
 
@@ -79,6 +81,25 @@ Une clé par environnement, **même valeur** que `Maintenance__ApiKey` dans le s
 `collector_dev_maintenance_key`, `collector_uat_maintenance_key` (instance dev) ; `collector_prod_maintenance_key` (instance prod).
 Générer : `openssl rand -base64 32 | tr -d '\n'`.
 
+Pour l'email de résumé des sauvegardes : `smtp_host`, `smtp_port`, `smtp_user`, `smtp_password`, `smtp_from`, les mêmes que les
+autres DAGs de sauvegarde. Facultatif : `collector_backup_dir`.
+
+## Sauvegarde et restauration (ADR 0038)
+
+Les copies sont dans `/opt/airflow/backups/collector/<env>/<service>/`, 31 par base. Elles contiennent des données personnelles :
+ne pas les envoyer par email ni les copier sur un poste.
+
+Restaurer **remplace tout le contenu** de la base du service. Sur le serveur du site, avec la copie récupérée du serveur Airflow :
+
+```bash
+kubectl -n collector-dev exec -i deploy/collector-catalog -- dotnet Catalog.Api.dll --restore < catalog_20270103_020000.zip
+```
+
+Mêmes commandes pour `identity`, `chat`, `notification` et `moderation` (`Identity.Api.dll`, ...). Une copie incomplète ou d'un autre
+service est refusée, et la base reste comme avant. Après un vrai sinistre, restaurer les cinq bases de la même nuit.
+La commande s'exécute dans le pod du service et passe par son `/tmp` : pour une copie de plus de 150 Mo, relever d'abord ses limites
+`memory` et `ephemeral-storage`.
+
 ## Cohabitation avec omnia-airflow et porty-airflow
 
 Le préfixe `collector_` garantit l'absence de collision de noms avec `omnia_*` / `porty_*`. Leurs workflows ne font que
@@ -88,10 +109,10 @@ reste sur le serveur jusqu'à suppression manuelle (ex. l'ancien `config.py` d'o
 ## Sécurité
 
 Les endpoints `/internal/*` passent par Traefik comme le reste de l'API :
-- ils exigent la clé `X-Maintenance-Key` (comparaison à temps constant) et sont **désactivés (404) tant que
+- ils exigent la clé `X-Maintenance-Key` (comparaison à temps constant) et sont **désactivés (404, ou 503 pour les sauvegardes et les résumés) tant que
   `Maintenance__ApiKey` n'est pas défini** ;
 - en plus, les serveurs Airflow ayant des IP fixes, tu peux les rendre **injoignables pour tout autre** :
   renseigne leurs IP publiques dans `maintenance.allowedCidrs` (`values-dev.yaml` / `values-prod.yaml`), par exemple
   `maintenance: { allowedCidrs: ["<ip-airflow>/32"] }`. Le chart crée alors un middleware Traefik `ipAllowList`
-  sur `/api/catalog/internal` et `/api/identity/internal`. Prérequis : Traefik v3 (`kubectl -n kube-system get deploy traefik -o jsonpath='{.spec.template.spec.containers[0].image}'`)
+  sur la route `/internal` de chaque service (celles de Chat et de Moderation n'existent que dans ce cas). Prérequis : Traefik v3 (`kubectl -n kube-system get deploy traefik -o jsonpath='{.spec.template.spec.containers[0].image}'`)
   et que Traefik voie la vraie IP source (`externalTrafficPolicy: Local`, voir `docs/migration-serveur.md`), sinon toutes les tâches échouent en 403.
