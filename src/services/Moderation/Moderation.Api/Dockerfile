@@ -25,10 +25,11 @@ RUN apt-get update && apt-get upgrade -y apt && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home appuser
 COPY --from=build /app .
 # Modèle de contrôle des photos (Apache 2.0, ADR 0037) : version et empreinte figées.
+# Dans /app, qui existe déjà : un dossier créé par ADD prendrait les droits 644 du fichier et serait illisible pour appuser.
 ADD --checksum=sha256:bdc941491cd09ae75c5f40b038a5cd64482fa4e2b5297747323c5cda31303920 --chmod=644 \
     https://huggingface.co/onnx-community/nsfw_image_detection-ONNX/resolve/1ceb3c7fe1e9f3f2507e6df577437f23a9149fd5/onnx/model_int8.onnx \
-    /models/photos.onnx
-ENV PhotoAnalysis__ModelPath=/models/photos.onnx
+    /app/photos.onnx
+ENV PhotoAnalysis__ModelPath=/app/photos.onnx
 USER appuser
 
 ENV ASPNETCORE_URLS=http://+:8080
