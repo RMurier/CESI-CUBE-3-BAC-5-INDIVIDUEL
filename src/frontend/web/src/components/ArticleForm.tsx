@@ -178,8 +178,8 @@ export function ArticleForm({ article }: Readonly<{ article?: Article }>) {
         <textarea
           {...fieldProps("description", "count")}
           rows={4}
-          // La zone grandit avec le texte au lieu de défiler.
-          style={{ fieldSizing: "content", minHeight: "7rem" } as CSSProperties}
+          // La zone grandit avec le texte, jusqu'à une hauteur qui laisse le compteur et l'erreur à l'écran.
+          style={{ fieldSizing: "content", minHeight: "7rem", maxHeight: "20rem" } as CSSProperties}
           value={description}
           onChange={(e) => change("description", e.target.value, setDescription)}
         />
