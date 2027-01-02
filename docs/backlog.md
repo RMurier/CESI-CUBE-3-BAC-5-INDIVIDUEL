@@ -82,8 +82,41 @@ humaine **afin de** n'afficher que des articles conformes.
 | **US9.** En tant qu'acheteur, je veux des articles recommandés selon mes centres d'intérêt | C | fait | Rangée « Pour vous » du catalogue : `Recommendations_follow_the_interests_and_skip_my_own_articles`, `montre les articles des centres d'intérêt, et les cache pendant une recherche` (Jest) |
 | **US11.** En tant que vendeur, je veux modifier ou retirer mon article | S | fait | `A_new_price_or_parcel_applies_at_once_and_is_announced`, `New_content_goes_back_through_the_control_without_announcing_the_article_twice`, `The_seller_withdraws_an_article_unless_it_is_bought` |
 | **US13.** En tant qu'utilisateur, je veux choisir comment je suis prévenu | S | fait | `Each_topic_follows_its_own_choice`, `The_daily_digest_groups_everything_in_one_email_and_is_sent_once`, `An_offer_reaches_the_other_person` |
-| **US12.** En tant qu'acheteur, je veux garder des articles en favoris | C | à faire | PMV2 : utile, mais pas indispensable au PMV1 |
-| **US14.** En tant que direction, je veux diffuser des publicités ciblées sur des sites partenaires | C | à faire | PMV2 : demande l'accord des visiteurs pour le suivi publicitaire |
+
+## PMV2 : les lots suivants
+
+Le PMV1 permet de vendre et d'acheter de bout en bout. Le PMV2 est découpé en trois lots, dans cet ordre. Le lot 1 est la
+condition pour ouvrir au public. Les tailles (petite, moyenne, grande) sont des estimations, à affiner avec l'équipe.
+
+### Lot 1 : confiance (M)
+
+| Story | Critères d'acceptation | Services | Taille |
+|---|---|---|---|
+| **US15.** En tant qu'acheteur, je veux signaler un problème sur un colis et être remboursé | Un litige ouvert bloque le versement au vendeur ; un remboursement accepté rend l'argent sur la carte et prévient les deux personnes | Catalog, Notification, Stripe | Grande |
+| **US16.** En tant qu'utilisateur, je veux que personne ne puisse voler ma session | Aucun jeton lisible par un script de la page ; un script injecté est refusé par le navigateur (L4, L9 et L10 du [plan de remédiation](plan-remediation.md)) | Identity, site, tous les services | Grande |
+| **US17.** En tant que direction, je veux pouvoir retrouver les données après une panne | Une sauvegarde par jour, gardée hors du serveur ; une restauration est jouée et chronométrée (L12) | Infrastructure, Airflow | Moyenne |
+| **US18.** En tant que vendeur, je veux qu'aucune action ne soit perdue si la messagerie est arrêtée | Un événement publié pendant l'arrêt de RabbitMQ est livré au redémarrage, une seule fois (L2) | Catalog, Identity, Moderation | Moyenne |
+
+### Lot 2 : fidélisation (S)
+
+| Story | Critères d'acceptation | Services | Taille |
+|---|---|---|---|
+| **US12.** En tant qu'acheteur, je veux garder des articles en favoris | Un article ajouté se retrouve sur tous mes appareils ; une baisse de prix me prévient si je l'ai choisi | Catalog, Notification, site | Petite |
+| **US19.** En tant qu'acheteur, je veux des recommandations selon ce que je regarde | Les articles proposés suivent les catégories vues ; je peux refuser ce suivi et l'effacer. Demandé par la direction pour la V2 | Nouveau service, Catalog | Moyenne |
+| **US20.** En tant que vendeur, je veux plusieurs boutiques | Chaque article appartient à une seule de mes boutiques ; le modèle de données le permet déjà ([ADR 0033](adr/0033-articles-sans-boutique.md)) | Catalog, site | Petite |
+
+### Lot 3 : croissance (C)
+
+| Story | Critères d'acceptation | Services | Taille |
+|---|---|---|---|
+| **US21.** En tant que vendeur, je veux vendre un objet rare aux enchères | Une offre est refusée si elle est trop basse ou arrive après la fin ; le gagnant reçoit la demande de paiement | Nouveau service, Catalog | Grande |
+| **US22.** En tant que direction, je veux suivre les ventes et les commissions | Ventes, commissions et catégories par période, sans aucune donnée personnelle | Catalog, Airflow | Moyenne |
+| **US14.** En tant que direction, je veux diffuser des publicités ciblées sur des sites partenaires | Aucun suivi avant l'accord du visiteur ; l'accord se retire en un clic | Nouveau service, site | Moyenne |
+
+### Plus tard
+
+Vente en direct vidéo pendant des événements, assistant avant-vente, détection des contrefaçons sur les photos.
+Ces idées viennent du contexte ; elles attendent les retours du PMV2.
 
 ## Exigences transverses
 
