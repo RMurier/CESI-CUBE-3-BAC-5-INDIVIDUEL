@@ -36,9 +36,13 @@ humaine **afin de** n'afficher que des articles conformes.
 |---|---|
 | Un article conforme est approuvé, la décision est conservée et le résultat est publié | `Submitted_article_is_approved_persisted_and_result_published` |
 | Un prix nul est refusé | `An_article_with_a_zero_price_is_rejected` |
-| Un prix supérieur à 50 000 € est refusé | `An_article_with_a_suspiciously_high_price_is_rejected` |
+| Un prix supérieur à 50 000 € ou un texte douteux est laissé à un administrateur | `A_suspiciously_high_price_is_left_to_an_administrator`, `A_doubtful_text_is_left_to_an_administrator` |
+| Un email, un téléphone ou un lien dans l'annonce est refusé | `Contact_details_or_a_link_are_rejected` |
 | Une description de moins de 10 caractères est refusée | `An_article_with_a_too_short_description_is_rejected` |
-| Le contenu des photos est contrôlé (contrefaçon, image choquante) | **Non couvert** : seuls le format, le poids et le nombre le sont |
+| Une photo choquante est refusée, une photo incertaine est laissée à un administrateur | `The_worst_photo_decides` |
+| Un article dont les photos ne peuvent pas être analysées ne va jamais en ligne seul | `An_article_whose_photos_cannot_be_checked_never_goes_online_by_itself` |
+| L'administrateur décide des cas douteux, photos à l'appui | `Only_an_admin_sees_a_doubtful_article_and_its_photo`, `An_admin_puts_a_doubtful_article_online_once` |
+| Une contrefaçon est reconnue sur la photo | **Non couvert** : seuls les mots du texte sont vérifiés ([ADR 0037](adr/0037-moderation-automatique-photos.md)) |
 | Un article sans titre est refusé | `An_article_without_a_title_is_rejected` |
 | Un contrôle qui échoue cinq fois est abandonné, sans boucle infinie | `HandleDeliveryAsync_abandons_the_message_after_MaxAttempts_instead_of_looping_forever` et scénario S4 de l'[expérimentation](experimentation.md) |
 

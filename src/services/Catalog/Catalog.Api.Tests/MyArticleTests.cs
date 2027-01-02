@@ -127,6 +127,19 @@ public sealed class MyArticleTests(CatalogApiFactory factory) : IClassFixture<Ca
     }
 
     [Fact]
+    public async Task A_doubtful_article_can_be_corrected_once_while_it_waits_for_an_administrator()
+    {
+        Guid id = await ArticleAsync(ArticleStatus.PendingReview);
+        await ReadAsync(db => db.Articles.Where(a => a.Id == id).ExecuteUpdateAsync(a => a.SetProperty(x => x.ReviewReason, "Une photo est peut-être choquante.")));
+
+        Assert.Equal(HttpStatusCode.OK, (await EditAsync(id, photos: TestPhotos.One)).StatusCode);
+
+        Assert.Null(await ReadAsync(db => db.Articles.Where(a => a.Id == id).Select(a => a.ReviewReason).SingleAsync()));
+        Assert.Contains(factory.EventBus.PublishedOf<ArticleSubmittedEvent>(), e => e.ArticleId == id && e.PhotoIds!.Count == 1);
+        Assert.Equal(HttpStatusCode.Conflict, (await EditAsync(id)).StatusCode);
+    }
+
+    [Fact]
     public async Task Bad_edits_are_refused()
     {
         Guid id = await ArticleAsync();

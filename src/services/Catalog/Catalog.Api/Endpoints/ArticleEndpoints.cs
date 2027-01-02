@@ -160,7 +160,7 @@ public static class ArticleEndpoints
 
         await eventBus.PublishAsync(new ArticleSubmittedEvent(
             article.Id, shop.Id, shop.SellerId, article.Title, article.Description,
-            article.Price, article.ShippingCost, article.SubmittedAt));
+            article.Price, article.ShippingCost, article.SubmittedAt, [.. article.Photos.Select(p => p.Id)]));
 
         return Results.Created($"/articles/{article.Id}", article);
     }

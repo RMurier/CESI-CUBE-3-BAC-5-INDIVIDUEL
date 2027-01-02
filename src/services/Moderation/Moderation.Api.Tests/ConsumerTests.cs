@@ -15,7 +15,7 @@ namespace Moderation.Api.Tests;
 public sealed class ConsumerTests(ModerationApiFactory factory) : IClassFixture<ModerationApiFactory>
 {
     private static ArticleSubmittedEvent Submitted(Guid articleId, decimal price, string description) =>
-        new(articleId, Guid.NewGuid(), Guid.NewGuid(), "Figurine", description, price, 5m, DateTimeOffset.UtcNow);
+        new(articleId, Guid.NewGuid(), Guid.NewGuid(), "Figurine", description, price, 5m, DateTimeOffset.UtcNow, [Guid.NewGuid()]);
 
     [Fact]
     public async Task Submitted_article_is_approved_persisted_and_result_published()
@@ -47,6 +47,21 @@ public sealed class ConsumerTests(ModerationApiFactory factory) : IClassFixture<
         var decision = await db.Decisions.SingleAsync(d => d.ArticleId == articleId);
         Assert.False(decision.Approved);
         Assert.NotNull(decision.RejectionReason);
+    }
+
+    [Fact]
+    public async Task A_doubtful_article_is_sent_to_an_administrator()
+    {
+        ArticleSubmittedConsumer consumer = new(
+            Options.Create(new RabbitMqOptions()), factory.Services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ArticleSubmittedConsumer>.Instance);
+        Guid articleId = Guid.NewGuid();
+
+        using IServiceScope scope = factory.Services.CreateScope();
+        await ConsumerTestHelper.HandleAsync(consumer, Submitted(articleId, 60_000m, "Une belle description"), scope.ServiceProvider);
+
+        ArticleModerationResultEvent result = factory.EventBus.PublishedOf<ArticleModerationResultEvent>().Single(e => e.ArticleId == articleId);
+        Assert.False(result.Approved);
+        Assert.True(result.NeedsReview);
     }
 
     [Theory]

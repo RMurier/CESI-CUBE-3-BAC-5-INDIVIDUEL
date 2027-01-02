@@ -26,8 +26,9 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
 {
     private readonly AcceptanceEnvironment _env = fixture.Env;
 
-    /// <summary>Photo minimale : Catalog reconnaît le format à ces octets.</summary>
-    private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+    /// <summary>Vraie image de 8 x 8 pixels : Moderation l'analyse avec son modèle avant la mise en ligne.</summary>
+    private static readonly byte[] PlainPng = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAFElEQVR4nGOsaOphwAaYsIoOWgkANKcBll5cVZQAAAAASUVORK5CYII=");
 
     [Fact]
     public async Task Article_conforme_est_publie_et_notifie_l_acheteur_abonne()
@@ -59,8 +60,8 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
         TestAccount buyer = await SubscribedBuyerAsync(run, keyword);
         string title = $"{keyword} rare";
 
-        // Au-delà du prix maximal raisonnable de Moderation (50 000 €).
-        (Guid articleId, TestAccount seller) = await SubmitArticleAsync(run, title, price: 60_000m);
+        // Une adresse email dans l'annonce : tentative de vente hors du site.
+        (Guid articleId, TestAccount seller) = await SubmitArticleAsync(run, title, price: 40m, "Très bel objet, écrivez à vendeur@exemple.fr");
 
         // Un article refusé n'est lisible que par son vendeur.
         using HttpClient catalog = _env.Client(AcceptanceService.Catalog, seller.AccessToken);
@@ -94,7 +95,8 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
         return buyer;
     }
 
-    private async Task<(Guid ArticleId, TestAccount Seller)> SubmitArticleAsync(string run, string title, decimal price)
+    private async Task<(Guid ArticleId, TestAccount Seller)> SubmitArticleAsync(
+        string run, string title, decimal price, string description = "Objet de collection en très bon état, boîte d'origine.")
     {
         TestAccount seller = await _env.CreateAccountAsync($"vendeur-{run}", becomeSeller: true);
         using HttpClient catalog = _env.Client(AcceptanceService.Catalog, seller.AccessToken);
@@ -111,11 +113,11 @@ public sealed class ArticleModerationNotificationTests(AdminBootstrap fixture) :
             new
             {
                 title,
-                description = "Objet de collection en très bon état, boîte d'origine.",
+                description,
                 price,
                 parcelSize = "medium",
                 categoryId = fixture.CategoryId,
-                photos = new[] { PngSignature },
+                photos = new[] { PlainPng },
             },
             AcceptanceEnvironment.Json);
         await AcceptanceEnvironment.EnsureSuccessAsync(article, $"soumission de l'article « {title} »");

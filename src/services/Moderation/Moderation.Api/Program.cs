@@ -28,6 +28,14 @@ builder.Services.AddDbContext<ModerationDbContext>(options =>
 
 builder.Services.AddCollectorEventBus(builder.Configuration);
 builder.Services.AddSingleton<IFraudDetector, RuleBasedFraudDetector>();
+builder.Services.AddSingleton<IPhotoAnalyzer, OnnxPhotoAnalyzer>();
+builder.Services.AddHttpClient<IArticlePhotoSource, CatalogPhotoSource>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["Catalog:InternalBaseUrl"]
+        ?? throw new InvalidOperationException("Configuration 'Catalog:InternalBaseUrl' manquante."));
+    client.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddScoped<ArticleModerator>();
 builder.Services.AddHostedService<ArticleSubmittedConsumer>();
 builder.Services.AddHostedService<PriceChangedConsumer>();
 if (builder.Configuration.GetValue<bool>("DataReset:Enabled")) builder.Services.AddHostedService<DataResetConsumer>();

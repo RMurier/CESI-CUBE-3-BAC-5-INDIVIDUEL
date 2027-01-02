@@ -10,11 +10,11 @@ COPY src/shared/Collector.Contracts/Collector.Contracts.csproj src/shared/Collec
 COPY src/shared/Collector.Messaging/Collector.Messaging.csproj src/shared/Collector.Messaging/
 COPY src/shared/Collector.Observability/Collector.Observability.csproj src/shared/Collector.Observability/
 COPY src/services/Moderation/Moderation.Api/Moderation.Api.csproj src/services/Moderation/Moderation.Api/
-RUN dotnet restore src/services/Moderation/Moderation.Api/Moderation.Api.csproj
+RUN dotnet restore src/services/Moderation/Moderation.Api/Moderation.Api.csproj -r linux-x64
 
 COPY src/shared/ src/shared/
 COPY src/services/Moderation/Moderation.Api/ src/services/Moderation/Moderation.Api/
-RUN dotnet publish src/services/Moderation/Moderation.Api/Moderation.Api.csproj -c Release -o /app --no-restore
+RUN dotnet publish src/services/Moderation/Moderation.Api/Moderation.Api.csproj -c Release -r linux-x64 --self-contained false -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -24,6 +24,11 @@ WORKDIR /app
 RUN apt-get update && apt-get upgrade -y apt && rm -rf /var/lib/apt/lists/*
 RUN useradd --create-home appuser
 COPY --from=build /app .
+# Modèle de contrôle des photos (Apache 2.0, ADR 0037) : version et empreinte figées.
+ADD --checksum=sha256:bdc941491cd09ae75c5f40b038a5cd64482fa4e2b5297747323c5cda31303920 --chmod=644 \
+    https://huggingface.co/onnx-community/nsfw_image_detection-ONNX/resolve/1ceb3c7fe1e9f3f2507e6df577437f23a9149fd5/onnx/model_int8.onnx \
+    /models/photos.onnx
+ENV PhotoAnalysis__ModelPath=/models/photos.onnx
 USER appuser
 
 ENV ASPNETCORE_URLS=http://+:8080

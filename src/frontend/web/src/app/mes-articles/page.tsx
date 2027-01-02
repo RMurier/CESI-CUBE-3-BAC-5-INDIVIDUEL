@@ -65,7 +65,8 @@ function WithdrawDialog({ article, onDone, onClose }: Readonly<{ article: Articl
 function MyArticle({ article, rate, onWithdraw }: Readonly<{ article: Article; rate: number | null; onWithdraw: () => void }>) {
   const { t, locale }: I18n = useI18n();
   const currency: Intl.NumberFormat = new Intl.NumberFormat(locale, CURRENCY);
-  const editable: boolean = article.status === ArticleStatus.Published || article.status === ArticleStatus.Rejected;
+  const reviewed: boolean = article.status === ArticleStatus.PendingReview && Boolean(article.reviewReason);
+  const editable: boolean = article.status === ArticleStatus.Published || article.status === ArticleStatus.Rejected || reviewed;
   const visible: boolean = onSaleOrSold(article);
   return (
     <li className="row flex items-center justify-between gap-4">
@@ -84,6 +85,7 @@ function MyArticle({ article, rate, onWithdraw }: Readonly<{ article: Article; r
         )}
         <p className="text-sm text-muted">{currency.format(article.price)}</p>
         {article.rejectionReason && <p className="text-sm text-danger">{t(article.rejectionReason)}</p>}
+        {reviewed && <p className="text-sm text-muted">{t("Un administrateur vérifie votre article.")}</p>}
         {rate !== null && article.status !== ArticleStatus.Rejected && (
           <SellerGain price={article.price} rate={rate} />
         )}

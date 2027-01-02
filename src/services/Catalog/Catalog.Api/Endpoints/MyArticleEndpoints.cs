@@ -45,7 +45,7 @@ public static class MyArticleEndpoints
         if (article is null or { Status: ArticleStatus.Removed }) return Results.NotFound();
         Guid sellerId = UserId(principal);
         if (!await db.Shops.AnyAsync(s => s.Id == article.ShopId && s.SellerId == sellerId, cancellationToken)) return Results.Forbid();
-        if (BlockedBy(article.Status) is { } blocked) return Results.Conflict(new { message = blocked });
+        if (BlockedBy(article) is { } blocked) return Results.Conflict(new { message = blocked });
 
         string title = request.Title?.Trim() ?? "";
         string description = request.Description?.Trim() ?? "";
@@ -55,7 +55,7 @@ public static class MyArticleEndpoints
             return Results.BadRequest(new { message = error });
         }
 
-        bool review = article.Status == ArticleStatus.Rejected || title != article.Title || description != article.Description
+        bool review = article.Status is ArticleStatus.Rejected or ArticleStatus.PendingReview || title != article.Title || description != article.Description
             || request.CategoryId != article.CategoryId || request.Photos is not null;
         if (review && await ReleaseOrdersAsync(id, orders, logger, cancellationToken) is { } refusal) return refusal;
 
@@ -76,6 +76,7 @@ public static class MyArticleEndpoints
         {
             article.Status = ArticleStatus.PendingReview;
             article.RejectionReason = null;
+            article.ReviewReason = null;
         }
         await db.SaveChangesAsync(cancellationToken);
 
@@ -83,7 +84,9 @@ public static class MyArticleEndpoints
         if (review)
         {
             await eventBus.PublishAsync(
-                new ArticleSubmittedEvent(id, article.ShopId, sellerId, title, description, article.Price, article.ShippingCost, DateTimeOffset.UtcNow),
+                new ArticleSubmittedEvent(
+                    id, article.ShopId, sellerId, title, description, article.Price, article.ShippingCost, DateTimeOffset.UtcNow,
+                    [.. article.Photos.Select(p => p.Id)]),
                 CancellationToken.None);
         }
         if (priceChange is not null) await eventBus.PublishAsync(priceChange, CancellationToken.None);
@@ -91,11 +94,11 @@ public static class MyArticleEndpoints
         return Results.Ok(article);
     }
 
-    private static string? BlockedBy(ArticleStatus status) => status switch
+    private static string? BlockedBy(Article article) => article switch
     {
-        ArticleStatus.Sold => "Cet article est vendu.",
+        { Status: ArticleStatus.Sold } => "Cet article est vendu.",
         // Le verdict en route porte sur l'ancien contenu : il ne doit pas mettre en ligne le nouveau.
-        ArticleStatus.PendingReview => "Article en cours de contrôle. Réessayez dans un instant.",
+        { Status: ArticleStatus.PendingReview, ReviewReason: null } => "Article en cours de contrôle. Réessayez dans un instant.",
         _ => null,
     };
 
@@ -130,8 +133,11 @@ public static class MyArticleEndpoints
     /// <summary>Conditionnel : ni achat commencé entre-temps, ni article retiré au même instant par un admin.</summary>
     private static async Task<bool> ClaimForReviewAsync(Guid id, ArticleStatus seen, CatalogDbContext db, CancellationToken cancellationToken) =>
         await db.Articles
-            .Where(a => a.Id == id && a.Status == seen && !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
-            .ExecuteUpdateAsync(a => a.SetProperty(x => x.Status, ArticleStatus.PendingReview), cancellationToken) > 0;
+            // En attente, un seul envoi à la fois : sinon le verdict du premier contenu mettrait en ligne le second.
+            .Where(a => a.Id == id && a.Status == seen && (seen != ArticleStatus.PendingReview || a.ReviewReason != null))
+            .Where(a => !db.Orders.Any(o => o.ArticleId == id && o.Status != OrderStatus.Cancelled))
+            .ExecuteUpdateAsync(
+                a => a.SetProperty(x => x.Status, ArticleStatus.PendingReview).SetProperty(x => x.ReviewReason, (string?)null), cancellationToken) > 0;
 
     private static async Task<string?> FindErrorAsync(
         UpdateArticleRequest request, string title, string description, ParcelSize? parcelSize, CatalogDbContext db, CancellationToken cancellationToken)

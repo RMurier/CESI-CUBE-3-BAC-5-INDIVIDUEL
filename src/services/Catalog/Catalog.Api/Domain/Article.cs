@@ -27,6 +27,9 @@ public sealed class Article
 
     public ArticleStatus Status { get; set; } = ArticleStatus.PendingReview;
     public string? RejectionReason { get; set; }
+
+    /// <summary>Rempli quand le contrôle automatique doute : l'article reste en attente jusqu'à la décision d'un administrateur.</summary>
+    public string? ReviewReason { get; set; }
     public DateTimeOffset SubmittedAt { get; init; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? PublishedAt { get; set; }
 

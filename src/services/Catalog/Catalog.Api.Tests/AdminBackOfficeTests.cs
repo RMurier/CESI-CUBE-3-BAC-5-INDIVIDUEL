@@ -67,6 +67,68 @@ public sealed class AdminBackOfficeTests(CatalogApiFactory factory) : IClassFixt
         Assert.Contains(removed!, a => a.Id == article.Id);
     }
 
+    /// <summary>Article que le contrôle automatique n'a pas pu trancher, avec une photo.</summary>
+    private async Task<(Article Article, Guid PhotoId)> SeedDoubtfulArticleAsync()
+    {
+        Article seeded = await SeedArticleAsync(ArticleStatus.PendingReview);
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        Article article = await db.Articles.SingleAsync(a => a.Id == seeded.Id);
+        article.ReviewReason = "Une photo est peut-être choquante.";
+        db.AddPhotos(article, [[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]]);
+        await db.SaveChangesAsync();
+        return (article, article.Photos[0].Id);
+    }
+
+    [Fact]
+    public async Task Only_an_admin_sees_a_doubtful_article_and_its_photo()
+    {
+        (Article article, Guid photoId) = await SeedDoubtfulArticleAsync();
+        Article automatic = await SeedArticleAsync(ArticleStatus.PendingReview);
+        string photo = $"/admin/articles/{article.Id}/photos/{photoId}";
+
+        List<AdminArticleView> toReview = (await ClientWithRoles("Admin").GetFromJsonAsync<List<AdminArticleView>>("/admin/articles?toReview=true"))!;
+
+        AdminArticleView view = Assert.Single(toReview, a => a.Id == article.Id);
+        Assert.Equal("Une photo est peut-être choquante.", view.ReviewReason);
+        Assert.Equal([photoId], view.PhotoIds);
+        Assert.DoesNotContain(toReview, a => a.Id == automatic.Id);
+        Assert.Equal(HttpStatusCode.OK, (await ClientWithRoles("Admin").GetAsync(photo)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await ClientWithRoles("Buyer", "Seller").GetAsync(photo)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await factory.CreateClient().GetAsync($"/articles/{article.Id}/photos/{photoId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task An_admin_puts_a_doubtful_article_online_once()
+    {
+        (Article article, _) = await SeedDoubtfulArticleAsync();
+        HttpClient admin = ClientWithRoles("Admin");
+
+        HttpResponseMessage first = await admin.PostAsync($"/admin/articles/{article.Id}/approve", null);
+        HttpResponseMessage second = await admin.PostAsync($"/admin/articles/{article.Id}/approve", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(ArticleStatus.Published, await StatusOfAsync(article.Id));
+        Assert.Single(factory.EventBus.PublishedOf<ArticlePublishedEvent>(), e => e.ArticleId == article.Id);
+    }
+
+    [Fact]
+    public async Task An_admin_refuses_a_doubtful_article_with_the_reason_of_the_doubt()
+    {
+        (Article article, _) = await SeedDoubtfulArticleAsync();
+        Article automatic = await SeedArticleAsync(ArticleStatus.PendingReview);
+        HttpClient admin = ClientWithRoles("Admin");
+
+        HttpResponseMessage response = await admin.PostAsync($"/admin/articles/{article.Id}/reject", null);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        List<AdminArticleView> rejected = (await admin.GetFromJsonAsync<List<AdminArticleView>>("/admin/articles?status=Rejected"))!;
+        Assert.Equal("Une photo est peut-être choquante.", Assert.Single(rejected, a => a.Id == article.Id).RejectionReason);
+        // Le contrôle automatique n'a pas encore répondu : l'administrateur ne passe pas devant.
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsync($"/admin/articles/{automatic.Id}/reject", null)).StatusCode);
+    }
+
     [Fact]
     public async Task A_sold_article_cannot_be_removed()
     {
@@ -85,6 +147,8 @@ public sealed class AdminBackOfficeTests(CatalogApiFactory factory) : IClassFixt
 
         Assert.Equal(HttpStatusCode.Forbidden, (await seller.GetAsync("/admin/articles")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsync($"/admin/articles/{article.Id}/remove", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsync($"/admin/articles/{article.Id}/approve", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await seller.PostAsync($"/admin/articles/{article.Id}/reject", null)).StatusCode);
     }
 
     [Fact]

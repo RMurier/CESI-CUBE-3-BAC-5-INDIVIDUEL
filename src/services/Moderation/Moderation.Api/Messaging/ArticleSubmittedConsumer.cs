@@ -21,18 +21,20 @@ public sealed class ArticleSubmittedConsumer(
         var db = scopedServices.GetRequiredService<ModerationDbContext>();
         var eventBus = scopedServices.GetRequiredService<IEventBus>();
 
-        var (approved, reason) = AutomatedModerationRules.Evaluate(message);
+        ModerationVerdict verdict = await scopedServices.GetRequiredService<ArticleModerator>().EvaluateAsync(message, cancellationToken);
+        bool approved = verdict.Outcome == ModerationOutcome.Approved;
+        bool needsReview = verdict.Outcome == ModerationOutcome.NeedsReview;
 
         db.Decisions.Add(new ModerationDecision
         {
             ArticleId = message.ArticleId,
             Approved = approved,
-            RejectionReason = reason,
+            RejectionReason = needsReview ? $"À vérifier : {verdict.Reason}" : verdict.Reason,
         });
         await db.SaveChangesAsync(cancellationToken);
 
         await eventBus.PublishAsync(
-            new ArticleModerationResultEvent(message.ArticleId, approved, reason, DateTimeOffset.UtcNow),
+            new ArticleModerationResultEvent(message.ArticleId, approved, verdict.Reason, DateTimeOffset.UtcNow, needsReview),
             cancellationToken);
     }
 }

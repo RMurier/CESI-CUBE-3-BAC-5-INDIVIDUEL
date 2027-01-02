@@ -26,6 +26,10 @@ export interface AdminArticle {
   status: AdminArticleStatus;
   rejectionReason: string | null;
   submittedAt: string;
+  description: string;
+  /** Rempli quand le contrôle automatique doute : un administrateur doit décider. */
+  reviewReason: string | null;
+  photoIds: string[];
 }
 
 export interface AdminChatMessage {
@@ -66,6 +70,24 @@ export function reactivateUser(token: string, userId: string): Promise<AdminUser
 export function listAdminArticles(token: string, status?: AdminArticleStatus): Promise<AdminArticle[]> {
   const query: string = status ? `?status=${status}` : "";
   return send<AdminArticle[]>(`${apiConfig.catalog}/admin/articles${query}`, token, {}, "Impossible de charger les articles.");
+}
+
+export function listArticlesToReview(token: string): Promise<AdminArticle[]> {
+  return send<AdminArticle[]>(`${apiConfig.catalog}/admin/articles?toReview=true`, token, {}, "Impossible de charger les articles.");
+}
+
+export function decideArticle(token: string, articleId: string, decision: "approve" | "reject"): Promise<void> {
+  return send<void>(`${apiConfig.catalog}/admin/articles/${articleId}/${decision}`, token, { method: "POST" }, "Décision impossible.");
+}
+
+/** Photo d'un article, même pas encore en ligne : l'accès demande le jeton, une simple adresse d'image ne suffit pas. */
+export async function loadArticlePhoto(token: string, articleId: string, photoId: string): Promise<Blob> {
+  const res: Response = await fetch(`${apiConfig.catalog}/admin/articles/${articleId}/photos/${photoId}`, {
+    cache: "no-store",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error("Impossible de charger la photo.");
+  return res.blob();
 }
 
 export function removeArticle(token: string, articleId: string): Promise<void> {

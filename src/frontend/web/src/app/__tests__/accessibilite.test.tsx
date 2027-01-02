@@ -12,6 +12,7 @@ import { getArticle, listCategories, listPublishedArticles, type Article, type C
 import { getPayoutStatus, listMyOrders, type Order } from "@/lib/api/orders";
 import {
   listAdminArticles,
+  listArticlesToReview,
   listRecentMessages,
   listUsers,
   type AdminArticle,
@@ -52,6 +53,9 @@ jest.mock("@/lib/api/admin", () => ({
   suspendUser: jest.fn(),
   reactivateUser: jest.fn(),
   listAdminArticles: jest.fn(),
+  listArticlesToReview: jest.fn(),
+  decideArticle: jest.fn(),
+  loadArticlePhoto: jest.fn(async () => new Blob([])),
   removeArticle: jest.fn(),
   deleteCategory: jest.fn(),
   listRecentMessages: jest.fn(),
@@ -122,6 +126,9 @@ const adminArticle: AdminArticle = {
   status: "Published",
   rejectionReason: null,
   submittedAt: "2026-12-01T10:00:00Z",
+  description: "Affiche signée.",
+  reviewReason: null,
+  photoIds: ["p1"],
 };
 
 const adminUser: AdminUser = {
@@ -153,6 +160,7 @@ beforeEach(() => {
   (getArticle as jest.Mock).mockResolvedValue(article);
   (listMyOrders as jest.Mock).mockResolvedValue([order]);
   (getPayoutStatus as jest.Mock).mockResolvedValue({ state: "None", publishableKey: "pk_test" });
+  jest.mocked(listArticlesToReview).mockResolvedValue([{ ...adminArticle, id: "douteux", status: "PendingReview", reviewReason: "Prix très élevé." }]);
   (listAdminArticles as jest.Mock).mockResolvedValue([adminArticle]);
   (listUsers as jest.Mock).mockResolvedValue([adminUser]);
   (listRecentMessages as jest.Mock).mockResolvedValue([chatMessage]);
@@ -227,7 +235,10 @@ describe("accessibilité (axe-core, impacts serious et critical)", () => {
     await screen.findByText("Vendeur Test");
     await expectNoSeriousViolations(container);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Chat" }));
+    URL.createObjectURL = jest.fn(() => "blob:photo");
+    URL.revokeObjectURL = jest.fn();
+    fireEvent.click(screen.getByRole("tab", { name: "Modération" }));
+    await screen.findAllByRole("img", { name: "Photo de l'article" });
     await screen.findByText("Bonjour");
     await expectNoSeriousViolations(container);
   });

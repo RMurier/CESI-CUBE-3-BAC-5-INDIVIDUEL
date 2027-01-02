@@ -150,6 +150,7 @@ Détail de chaque décision : [docs/adr/](docs/adr/README.md).
 | Langues | **Site en français et en anglais** : bouton dans la barre du haut, sinon langue du navigateur ([ADR 0036](docs/adr/0036-site-en-francais-et-en-anglais.md)) | 2027-01-01 | Exigence du contexte (internationalisation). Remplace le choix « français uniquement » du 2026-12-05. Emails et textes des vendeurs restent en français. |
 | Mot de passe oublié | **Lien de 15 min par email**, purge quotidienne par Airflow ([ADR 0035](docs/adr/0035-mot-de-passe-oublie.md)) | 2026-12-31 | Demande utilisateur. |
 | Authentification | **JWT maison** (pas Keycloak) | 2026-10-11 | Choix utilisateur, à documenter comme solution de sécurité minimale (critère grille #8) |
+| Contrôle des articles | **Automatique, photos comprises** ; un administrateur ne décide que des cas douteux ([ADR 0037](docs/adr/0037-moderation-automatique-photos.md)) | 2027-01-02 | Demande utilisateur, et exigence du sujet : « automatisé le plus possible ». |
 | Message broker | **RabbitMQ** | 2026-10-11 | Sert de "techno d'expérimentation" documentée (phase 1.2.2), events : article publié, prix changé, alerte fraude |
 | CI/CD | **GitHub + GitHub Actions** | 2026-10-11 | Intégration simple, registre d'images GHCR, Dependabot/CodeQL dispo |
 | Qualité de code | **SonarQube auto-hébergé** (serveur déjà existant côté utilisateur) | 2026-10-11 | Déjà en place, pas de nouvel outil à opérer |
@@ -258,7 +259,7 @@ flowchart TB
 - Traits pleins = appels synchrones (Traefik route directement vers le `Service` K8s de chaque
   microservice, pas de passage applicatif intermédiaire).
 - Traits pointillés = événements asynchrones via RabbitMQ, atteint lui aussi en DNS K8s natif
-  (`collector-rabbitmq`). Moderation n'est pas exposé par Traefik : il ne communique que par RabbitMQ.
+  (`collector-rabbitmq`). Moderation n'est pas exposé par Traefik : il communique par RabbitMQ et lit les photos à contrôler auprès de Catalog.
 
 ### Services (tous ASP.NET Core / C#)
 
@@ -293,7 +294,7 @@ flowchart TB
    (sur le site et par email SMTP, selon leurs choix) les acheteurs dont un mot-clé correspond. Consomme aussi `OfferChangedEvent`,
    les événements de commande (payée, envoyée, reçue) et les emails de compte (confirmation, mot de passe oublié).
 5. **Moderation/Fraud** (`src/services/Moderation/Moderation.Api`) : consomme `ArticleSubmittedEvent`
-   (règles auto. : prix/description/titre) et publie `ArticleModerationResultEvent` ; consomme aussi
+   (règles auto. sur le texte et le prix, analyse des photos par un modèle local, ADR 0037) et publie `ArticleModerationResultEvent` ; consomme aussi
    `PriceChangedEvent` pour flaguer les variations de prix suspectes (> 50 %). Trace d'audit persistée
    (`ModerationDecision`) ; la détection passe par l'interface `IFraudDetector` (implémentation par règles
    aujourd'hui) : brancher un outil externe = ajouter une implémentation et changer l'enregistrement DI,
@@ -844,6 +845,7 @@ Un wildcard `*.collector.romainmurier.com` couvre les quatre sous-domaines, pas 
 | 2027-01-01 | **Choix des notifications** (demande utilisateur) : email immédiat, résumé quotidien ou rien, par sujet ; une offre de prix prévient l'autre personne sur le site et par email ; les notifications mènent à la page concernée. |
 | 2027-01-01 | **Site en français et en anglais** (demande utilisateur) : toutes les pages, messages d'erreur et notifications, prix et dates au format de la langue. Un test échoue si un texte du site n'a pas sa traduction. Publicité ciblée gardée pour le PMV2. |
 | 2027-01-01 | **Test de charge et défauts graves** : 50 visiteurs sur dev, p95 de 194 ms, 0 erreur ; `requests` CPU de Catalog relevé à 250m en dev, égal à sa limite : 100 % est tout le CPU alloué au pod. Second passage avec ce réglage : p95 de 468 ms, 0 erreur. Grafana : filtre par environnement sur les trois tableaux. L'indicateur « ratio de dette » est remplacé par le nombre de défauts graves ; les 14 ouverts sont corrigés et le pipeline bloque dès qu'il y en a un. |
+| 2027-01-02 | **Modération automatisée au maximum** : trois verdicts (accepté, refusé, à vérifier), photos analysées par un modèle local, coordonnées refusées dans les annonces, onglet « Modération » du back-office avec photos (ADR 0037). |
 
 *Ce README doit rester synchronisé avec les décisions prises en conversation. En cas de doute,
 relire la section 12 (Questions ouvertes) avant de scaffolder du code.*

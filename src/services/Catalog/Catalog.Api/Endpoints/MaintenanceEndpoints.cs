@@ -46,6 +46,9 @@ public static class MaintenanceEndpoints
             return Results.Ok(new { cancelled });
         });
 
+        // Moderation contrôle les photos avant la mise en ligne.
+        group.MapGet("/articles/{articleId:guid}/photos/{photoId:guid}", ArticlePhotoEndpoints.ServeForReviewAsync);
+
         // Rapprochement : commissions encaissées sur une période (contrôle comptable quotidien).
         group.MapGet("/reports/commissions", async (DateTimeOffset from, DateTimeOffset to, CatalogDbContext db, CancellationToken cancellationToken) =>
         {

@@ -25,6 +25,8 @@ export interface Article {
   categoryId: string | null;
   status: ArticleStatusCode;
   rejectionReason: string | null;
+  /** Le contrôle automatique doute : un administrateur va décider. */
+  reviewReason?: string | null;
   submittedAt: string;
   publishedAt: string | null;
   /** Dans l'ordre d'envoi ; vide pour les articles antérieurs aux photos. */

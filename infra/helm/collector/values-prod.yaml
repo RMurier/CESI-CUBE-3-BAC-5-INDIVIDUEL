@@ -47,8 +47,8 @@ services:
   moderation:
     replicas: 1
     resources:
-      requests: { cpu: 50m, memory: 256Mi }
-      limits: { cpu: 500m, memory: 512Mi }
+      requests: { cpu: 50m, memory: 384Mi }
+      limits: { cpu: 500m, memory: 768Mi }
   frontend:
     replicas: 2
     resources:

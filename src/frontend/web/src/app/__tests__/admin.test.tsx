@@ -4,8 +4,10 @@ import { useAuth } from "@/lib/auth-context";
 import { isDemoDataEnabled } from "@/lib/demo-data";
 import { listCategories } from "@/lib/api/catalog";
 import {
+  decideArticle,
   deleteMessage,
   listAdminArticles,
+  listArticlesToReview,
   listRecentMessages,
   listUsers,
   reactivateUser,
@@ -30,6 +32,9 @@ jest.mock("@/lib/api/admin", () => ({
   suspendUser: jest.fn(),
   reactivateUser: jest.fn(),
   listAdminArticles: jest.fn(),
+  listArticlesToReview: jest.fn(async () => []),
+  decideArticle: jest.fn(),
+  loadArticlePhoto: jest.fn(async () => new Blob(["photo"])),
   removeArticle: jest.fn(),
   deleteCategory: jest.fn(),
   listRecentMessages: jest.fn(),
@@ -50,6 +55,9 @@ const article: AdminArticle = {
   status: "Published",
   rejectionReason: null,
   submittedAt: "2026-12-01T10:00:00Z",
+  description: "Affiche signée de 1982.",
+  reviewReason: null,
+  photoIds: ["p1"],
 };
 
 const seller: AdminUser = {
@@ -140,7 +148,26 @@ describe("back-office admin", () => {
     expect(removeArticle).not.toHaveBeenCalled();
   });
 
-  it("supprime un message depuis l'onglet Chat", async () => {
+  it("laisse l'admin décider d'un article douteux, photo à l'appui", async () => {
+    URL.createObjectURL = jest.fn(() => "blob:photo");
+    URL.revokeObjectURL = jest.fn();
+    const doubtful: AdminArticle = { ...article, id: "a2", title: "Casque", status: "PendingReview", reviewReason: "Prix très élevé." };
+    (useAuth as jest.Mock).mockReturnValue(signedInWith(["Admin"]));
+    (listArticlesToReview as jest.Mock).mockResolvedValueOnce([doubtful]).mockResolvedValue([]);
+    (decideArticle as jest.Mock).mockResolvedValue(undefined);
+    render(<AdminPage />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Modération" }));
+    expect(await screen.findByText("Doute : Prix très élevé.")).toBeInTheDocument();
+    expect(await screen.findAllByRole("img", { name: "Photo de l'article" })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Refuser Casque" }));
+
+    await waitFor(() => expect(decideArticle).toHaveBeenCalledWith("t", "a2", "reject"));
+    expect(await screen.findByText("Rien à vérifier : le contrôle automatique a tout traité.")).toBeInTheDocument();
+    expect(screen.getByText("Poster dédicacé")).toBeInTheDocument();
+  });
+
+  it("supprime un message depuis l'onglet Modération", async () => {
     (useAuth as jest.Mock).mockReturnValue(signedInWith(["Admin"]));
     (listRecentMessages as jest.Mock).mockResolvedValue([
       { id: "m1", conversationId: "a1:b1", senderId: "u2", content: "Message insultant", sentAt: "2026-12-01T10:00:00Z", deletedAt: null },
@@ -148,7 +175,7 @@ describe("back-office admin", () => {
     (deleteMessage as jest.Mock).mockResolvedValue(undefined);
     render(<AdminPage />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Chat" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Modération" }));
     fireEvent.click(await screen.findByRole("button", { name: "Supprimer ce message" }));
 
     await waitFor(() => expect(deleteMessage).toHaveBeenCalledWith("t", "m1"));

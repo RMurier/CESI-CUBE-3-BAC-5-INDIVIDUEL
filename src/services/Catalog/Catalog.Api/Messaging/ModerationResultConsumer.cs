@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 namespace Catalog.Api.Messaging;
 
 /// <summary>
-/// Consomme le verdict du service Moderation et fait passer l'article en ligne (ou rejeté).
-/// Publie ensuite ArticlePublishedEvent pour que Notification avertisse les acheteurs intéressés.
+/// Consomme le verdict du service Moderation : article en ligne, refusé, ou laissé à un administrateur.
+/// Une mise en ligne publie ArticlePublishedEvent, pour que Notification avertisse les acheteurs intéressés.
 /// </summary>
 public sealed class ModerationResultConsumer(
     IOptions<RabbitMqOptions> options,
@@ -22,27 +22,19 @@ public sealed class ModerationResultConsumer(
         IServiceProvider scopedServices,
         CancellationToken cancellationToken)
     {
-        var db = scopedServices.GetRequiredService<CatalogDbContext>();
-        var eventBus = scopedServices.GetRequiredService<IEventBus>();
-
-        // Conditionnel : seul un article encore en attente prend le verdict. Un article retiré entre-temps par un admin, son
-        // vendeur ou une suspension ne revient pas en ligne.
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        CatalogDbContext db = scopedServices.GetRequiredService<CatalogDbContext>();
         IQueryable<Article> waiting = db.Articles.Where(a => a.Id == message.ArticleId && a.Status == ArticleStatus.PendingReview);
-        if (!message.Approved)
+        if (message.Approved)
         {
-            await waiting.ExecuteUpdateAsync(
-                a => a.SetProperty(x => x.Status, ArticleStatus.Rejected).SetProperty(x => x.RejectionReason, message.RejectionReason), cancellationToken);
-            return;
+            await scopedServices.GetRequiredService<ArticleReview>().ApproveAsync(message.ArticleId, waiting, cancellationToken);
         }
-
-        int published = await waiting.ExecuteUpdateAsync(
-            a => a.SetProperty(x => x.Status, ArticleStatus.Published).SetProperty(x => x.PublishedAt, x => x.PublishedAt ?? now), cancellationToken);
-        if (published == 0) return;
-
-        Article article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == message.ArticleId, cancellationToken);
-        // Une annonce modifiée puis contrôlée à nouveau n'est pas une nouveauté : on ne prévient personne une deuxième fois.
-        if (article.PublishedAt != now) return;
-        await eventBus.PublishAsync(new ArticlePublishedEvent(article.Id, article.ShopId, article.Title, article.Price, now), cancellationToken);
+        else if (message.NeedsReview)
+        {
+            await waiting.ExecuteUpdateAsync(a => a.SetProperty(x => x.ReviewReason, message.RejectionReason), cancellationToken);
+        }
+        else
+        {
+            await ArticleReview.RejectAsync(waiting, message.RejectionReason, cancellationToken);
+        }
     }
 }

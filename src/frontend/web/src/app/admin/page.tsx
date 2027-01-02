@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { ArticleReviewPanel } from "@/components/ArticleReviewPanel";
 import { DataResetPanel } from "@/components/DataResetPanel";
 import { DemoDataPanel } from "@/components/DemoDataPanel";
 import { useAuth } from "@/lib/auth-context";
@@ -24,13 +25,13 @@ import {
 import { useI18n, type I18n } from "@/lib/i18n";
 import { translateMessage } from "@/lib/i18n/translate";
 
-type Tab = "categories" | "articles" | "users" | "chat" | "demo";
+type Tab = "categories" | "articles" | "users" | "moderation" | "demo";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "categories", label: "Catégories" },
   { id: "articles", label: "Articles" },
   { id: "users", label: "Utilisateurs" },
-  { id: "chat", label: "Chat" },
+  { id: "moderation", label: "Modération" },
 ];
 
 /** Proposé seulement là où DEMO_DATA_ENABLED est activé (dev et uat). */
@@ -133,7 +134,7 @@ export default function AdminPage() {
         {tab === "categories" && <CategoriesPanel run={run} />}
         {tab === "articles" && <ArticlesPanel run={run} />}
         {tab === "users" && <UsersPanel run={run} currentUserId={auth.userId} />}
-        {tab === "chat" && <ChatPanel run={run} />}
+        {tab === "moderation" && <ModerationPanel run={run} />}
         {/* Gardé monté : changer d'onglet ne doit pas faire perdre l'avancement. */}
         {demoEnabled && (
           <div hidden={tab !== "demo"} className="space-y-6">
@@ -372,6 +373,16 @@ function UsersPanel({ run, currentUserId }: { run: Run; currentUserId: string })
       </table>
       </div>
     </Section>
+  );
+}
+
+function ModerationPanel({ run }: Readonly<{ run: Run }>) {
+  const { busyId, act } = usePanelAction(run);
+  return (
+    <div className="flex flex-col gap-6">
+      <ArticleReviewPanel run={run} busyId={busyId} act={act} />
+      <ChatPanel run={run} />
+    </div>
   );
 }
 

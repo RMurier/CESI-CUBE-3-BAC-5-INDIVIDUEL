@@ -116,6 +116,11 @@ public static class CatalogSchemaUpgrades
                 ALTER TABLE [Articles] ADD [CategoryId] uniqueidentifier NULL;
             END
 
+            IF COL_LENGTH(N'Articles', N'ReviewReason') IS NULL
+            BEGIN
+                ALTER TABLE [Articles] ADD [ReviewReason] nvarchar(max) NULL;
+            END
+
             IF OBJECT_ID(N'[ArticlePhotos]', N'U') IS NULL
             BEGIN
                 CREATE TABLE [ArticlePhotos] (

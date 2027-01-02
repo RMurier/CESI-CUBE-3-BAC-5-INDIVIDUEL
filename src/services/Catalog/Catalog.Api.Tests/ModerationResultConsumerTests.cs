@@ -60,6 +60,22 @@ public sealed class ModerationResultConsumerTests(CatalogApiFactory factory) : I
     }
 
     [Fact]
+    public async Task A_doubtful_result_keeps_the_article_offline_with_its_reason()
+    {
+        using IServiceScope scope = factory.Services.CreateScope();
+        CatalogDbContext db = scope.ServiceProvider.GetRequiredService<CatalogDbContext>();
+        Article article = await SeedArticleAsync(db);
+
+        await ConsumerTestHelper.HandleAsync(
+            CreateConsumer(), new ArticleModerationResultEvent(article.Id, false, "Prix très élevé.", DateTimeOffset.UtcNow, NeedsReview: true), scope.ServiceProvider);
+
+        Article reloaded = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == article.Id);
+        Assert.Equal(ArticleStatus.PendingReview, reloaded.Status);
+        Assert.Equal("Prix très élevé.", reloaded.ReviewReason);
+        Assert.Null(reloaded.RejectionReason);
+    }
+
+    [Fact]
     public async Task Result_for_unknown_article_is_ignored()
     {
         using var scope = factory.Services.CreateScope();

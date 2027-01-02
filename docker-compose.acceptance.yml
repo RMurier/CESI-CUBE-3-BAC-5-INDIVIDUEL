@@ -93,6 +93,7 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__Default: "Server=sql,1433;Database=catalog;User Id=collector_catalog;Password=${ACCEPTANCE_SQL_PASSWORD}_catalog;TrustServerCertificate=True"
+      Maintenance__ApiKey: "${ACCEPTANCE_SQL_PASSWORD}_maintenance"
     ports: ["5102:8080"]
     depends_on: *service-depends
 
@@ -103,6 +104,9 @@ services:
     environment:
       <<: *service-env
       ConnectionStrings__Default: "Server=sql,1433;Database=moderation;User Id=collector_moderation;Password=${ACCEPTANCE_SQL_PASSWORD}_moderation;TrustServerCertificate=True"
+      # Moderation lit les photos auprès de Catalog, avec la même clé.
+      Catalog__InternalBaseUrl: "http://catalog:8080"
+      Maintenance__ApiKey: "${ACCEPTANCE_SQL_PASSWORD}_maintenance"
     ports: ["5103:8080"]
     depends_on: *service-depends
 
