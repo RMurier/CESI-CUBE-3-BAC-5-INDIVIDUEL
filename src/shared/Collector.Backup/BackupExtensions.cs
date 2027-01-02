@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -18,9 +19,14 @@ public static class BackupExtensions
     /// cluster, réservée à l'adresse du serveur Airflow (maintenance.allowedCidrs).
     /// </summary>
     public static void MapDatabaseBackup<TContext>(this IEndpointRouteBuilder app) where TContext : DbContext =>
-        app.MapGet("/internal/backup", (HttpContext context) => Results.Stream(
-                output => DatabaseBackup.WriteAsync(context.RequestServices.GetRequiredService<TContext>(), output, context.RequestAborted),
-                "application/zip"))
+        app.MapGet("/internal/backup", (HttpContext context) =>
+            {
+                // ZipArchive termine chaque fichier par une écriture synchrone, refusée par défaut : autorisée pour cette seule réponse.
+                context.Features.GetRequiredFeature<IHttpBodyControlFeature>().AllowSynchronousIO = true;
+                return Results.Stream(
+                    output => DatabaseBackup.WriteAsync(context.RequestServices.GetRequiredService<TContext>(), output, context.RequestAborted),
+                    "application/zip");
+            })
             .AddEndpointFilter(RequireMaintenanceKey);
 
     /// <summary>
